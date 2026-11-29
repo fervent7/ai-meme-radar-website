@@ -20,6 +20,12 @@
   return new Intl.DateTimeFormat('en-GB',{dateStyle:'medium',timeStyle:'medium',timeZone:'UTC'}).format(date)+' UTC';
  }
 
+ function pviSummary(row){
+  const checks=row.checks||[];
+  return {name:'Proof of Verified Intelligence',issuance_status:'NOT_ISSUED',
+   current:checks.filter(c=>c.state==='CURRENT_RECORDED_CHECK').length,required:3,
+   evidence_state:row.state,proof_verified:false,security_clearance:false,transaction_authorized:false};
+ }
  function viewModel(document,key){
   if(document?.data_classification!=='SYNTHETIC_TEST_DATA_NOT_LIVE')throw Error('Invalid example');
   const row=document.cases?.[key];
@@ -64,6 +70,26 @@
     content.replaceChildren();
     content.append(element('p','Controlled example clock: '+displayTime(model.row.evaluated_at_utc)),
      element('p','Network: '+model.row.identity.chain+' · Token: '+model.row.identity.token_address));
+    const pvi=pviSummary(model.row),inspector=element('section','');inspector.className='pvi-inspector';
+    inspector.setAttribute('aria-label','PVI source inspector');
+    inspector.append(element('h3','Proof of Verified Intelligence (PVI)'),
+     element('p','IN DEVELOPMENT · Proof not issued · '+pvi.current+' of 3 source records current in this example.'),
+     element('p','A source record is not an independently verified proof or a safety guarantee.'));
+    const choices=element('div','');choices.className='pvi-source-choices';
+    const detail=element('div','');detail.className='pvi-source-detail';detail.setAttribute('role','status');detail.setAttribute('aria-live','polite');
+    const buttons=[];
+    function inspect(check,button){
+     for(const b of buttons)b.setAttribute('aria-pressed',String(b===button));
+     detail.replaceChildren(element('h4',check.kind.replaceAll('_',' ')),
+      element('p','Evidence state: '+explain(check).state),
+      element('p','Scope: '+model.row.identity.chain+' · Token '+model.row.identity.token_address+' · Pool '+(model.row.identity.pool_address||'Unavailable')),
+      element('p','Source: '+(check.source||'Unavailable')),element('p','Reference: '+(check.reference||'Unavailable')),
+      element('p','Observed: '+displayTime(check.observed_at_utc)),element('p','Expires: '+displayTime(check.expires_at_utc)),
+      element('p',explain(check).reason));
+    }
+    for(const check of model.row.checks){const b=element('button',check.kind.replaceAll('_',' '));b.type='button';b.setAttribute('aria-pressed','false');
+     b.addEventListener('click',()=>inspect(check,b));buttons.push(b);choices.append(b);}
+    inspector.append(choices,detail);content.append(inspector);inspect(model.row.checks[0],buttons[0]);
     for(const check of model.row.checks){
      const card=element('article','');card.className='passport-check';
      const human=explain(check);
@@ -94,7 +120,7 @@
   }
   select.addEventListener('change',render);retry.addEventListener('click',load);await load();
  }
- const api={viewModel,mount,explain,displayTime};
+ const api={viewModel,mount,explain,displayTime,pviSummary};
  if(typeof module!=='undefined'&&module.exports)module.exports=api;
  else {root.RadarPassportPreview=api;mount();}
 })(typeof window!=='undefined'?window:globalThis);

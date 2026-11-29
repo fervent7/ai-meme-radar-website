@@ -157,6 +157,14 @@ try:
                 page.locator(('footer' if secondary else '#nav')+' a[href="'+name+'"]').click()
                 page.wait_for_url(origin+'/'+name)
                 assert page.locator('main h1').count()==1
+                if name == 'roadmap.html':
+                    phases=page.locator('.phase-inspect')
+                    assert phases.count()==8
+                    phases.nth(2).click()
+                    assert phases.nth(2).get_attribute('aria-expanded')=='true'
+                    phases.nth(2).focus();page.keyboard.press('Enter')
+                    assert phases.nth(2).get_attribute('aria-expanded')=='false'
+                    no_overflow(page)
                 if name == 'intelligence.html':
                     example = page.locator('#developer-contract details')
                     example.locator('summary').click()
@@ -172,6 +180,14 @@ try:
                     passport.locator('#passport-scenario').select_option('current')
                     passport.get_by_text('Recorded checks current (example)',exact=True).wait_for()
                     assert passport.locator('.passport-check').count()==3
+                    inspector=passport.locator('.pvi-inspector')
+                    assert inspector.get_by_role('button').count()==3
+                    inspector.get_by_role('button',name='token security',exact=True).click()
+                    assert 'token security' in inspector.locator('.pvi-source-detail').inner_text()
+                    assert 'Proof not issued' in inspector.inner_text()
+                    inspector.get_by_role('button',name='holder distribution',exact=True).focus()
+                    page.keyboard.press('Enter')
+                    assert inspector.get_by_role('button',name='holder distribution',exact=True).get_attribute('aria-pressed')=='true'
                     assert 'PRODUCER_ASSERTION_NOT_INDEPENDENT_ATTESTATION' not in passport.inner_text()
                     assert passport.get_by_text('Current source record',exact=True).count()==3
                     first_check=passport.locator('.passport-check').first

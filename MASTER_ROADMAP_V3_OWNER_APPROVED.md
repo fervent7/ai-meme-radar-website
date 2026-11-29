@@ -1,3 +1,7 @@
+## PVI restored explicitly — 29 November 2026
+
+Phase1 core intelligence includes Proof of Verified Intelligence (PVI) and Living Token Passport: scoped chain/token/pool evidence, provenance, original timestamps, finite expiry, revocation and unknown/incomplete states. Phase2 integrates this into authenticated research interfaces; phase3 may build Continuous Verification after genuine API/issuer acceptance. Current source-record preview issues no PVI and guarantees no safety. Intelligence Automation Layer is the generic architecture label; no external project branding. See [implemented interface and acceptance gates](PVI_INSPECTOR_REVIEW.md).
+
 # AI Meme Radar — owner-approved V3 and roadmap extension
 
 Updated25November2026 from PR3 owner instructions and current task. External projects are internal references only; public interfaces use AI Meme Radar's independent evidence model and branding.
