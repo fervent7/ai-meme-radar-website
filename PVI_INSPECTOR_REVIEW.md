@@ -1,6 +1,6 @@
-## Verified first CI defect and correction
+## Second browser assertion correction
 
-Run46220397675 failed in responsive-browser at check-responsive-browser.py:162, eight-phase control count. Verified code cause: website-test-server.cjs ASSETS omitted pvi.css and roadmap-inspector.js, so both new resources returned404 rather than loading. Added only these fixed local assets, preserving authentication, no-store, CSP and unknown-path restrictions. Added authenticated GET/401/MIME/no-store integration test; browser waits for exactly8controls then tests interaction. Inspector now spans its grid. Initial run is FAIL, not mobile acceptance; corrected exact-head CI must pass before screenshot claims.
+Run46220537904 reached PVI source selection after the static assets fix, then failed a case-sensitive inner_text substring assertion. The heading uses CSS text-transform:capitalize, so rendered innerText capitalization differs from authored token security text. The check now asserts exact DOM heading text with Playwright and selected button aria-pressed, retaining actual selection verification. Initial/second runs remain FAIL; final exact-head browser acceptance required.
 
 # PVI source inspector and eight-phase interaction — 29 November 2026
 

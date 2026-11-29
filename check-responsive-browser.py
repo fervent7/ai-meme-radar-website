@@ -183,7 +183,8 @@ try:
                     inspector=passport.locator('.pvi-inspector')
                     assert inspector.get_by_role('button').count()==3
                     inspector.get_by_role('button',name='token security',exact=True).click()
-                    assert 'token security' in inspector.locator('.pvi-source-detail').inner_text()
+                    expect(inspector.locator('.pvi-source-detail h4')).to_have_text('token security')
+                    assert inspector.get_by_role('button',name='token security',exact=True).get_attribute('aria-pressed')=='true'
                     assert 'Proof not issued' in inspector.inner_text()
                     inspector.get_by_role('button',name='holder distribution',exact=True).focus()
                     page.keyboard.press('Enter')
