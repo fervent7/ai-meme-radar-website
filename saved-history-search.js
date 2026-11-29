@@ -38,7 +38,6 @@
   finally{clearTimeout(timer);if(run===generation)button.disabled=false;}
  }
  button.addEventListener('click',()=>lookup());
- doc.getElementById('searchBtn')?.addEventListener('click',()=>lookup());
  const query=new URLSearchParams(root.location?.search||'');
  if(query.get('source')==='saved'){
   doc.getElementById('address').value=query.get('address')||'';doc.getElementById('network').value=query.get('chain')||'';lookup(query.get('pool')||undefined);

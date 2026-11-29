@@ -75,3 +75,10 @@ Pinned Gitleaks8.24.3 independently reproduced them at check-saved-history-brows
 and test-history-transport.cjs:5: public CAKE asset addresses labelled TOKEN/token.
 Clarified ASSET_ADDRESS/assetAddress variable names; no address/value, credential,
 allowlist, suppression or scanner rule changed. Clean pinned local rescan passed.
+
+Browser correction: initial run46278934832 identified two identically labelled
+history buttons after a market search also auto-opened the independent saved view.
+Removed the market-search coupling: Open saved history and source=saved links own
+the independent saved context and still auto-load their exact selected pool. Market
+search alone retains its existing single manual history panel. No assertion was
+removed or made less strict.
