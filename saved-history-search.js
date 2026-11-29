@@ -10,15 +10,16 @@
   if(!root.RADAR_CACHED_HISTORY_ENABLED){status.textContent='Saved research requires the authenticated test gateway.';return;}
   const chain=doc.getElementById('network').value,address=doc.getElementById('address').value.trim();
   if(!['bsc','solana','base','ethereum'].includes(chain)||!valid(chain,address)){status.textContent='Select one supported network and enter its exact token address for saved history.';return;}
+  if(preferredPool&&!valid(chain,preferredPool)){status.textContent='Requested pool address is malformed. No pool was substituted or requested.';return;}
   if(Date.now()<retryAt){status.textContent='Saved-history cooldown remains active. Retry after '+Math.ceil((retryAt-Date.now())/1000)+' seconds.';return;}
-  const run=++generation;controller?.abort();controller=new AbortController();const signal=controller.signal;
+  const run=++generation;controller?.abort();const activeController=new AbortController();controller=activeController;const signal=activeController.signal;
   button.disabled=true;host.replaceChildren();status.textContent='Loading saved pool identities; market refresh is not required…';
-  const timer=setTimeout(()=>controller.abort(),8500);
+  const timer=setTimeout(()=>activeController.abort(),8500);
   try{
    const response=await fetch('/api/radar/history-pools?'+new URLSearchParams({chain,address}),{credentials:'same-origin',cache:'no-store',signal});
    if(response.status===429){const diagnostic=(await response.json().catch(()=>null))?.diagnostic;
     const origin={GATEWAY_COOLDOWN:'gateway cooldown',UPSTREAM_UNATTRIBUTED:'upstream layer unconfirmed',RADAR_APPLICATION:'Radar application'}[diagnostic?.origin]||'origin unconfirmed';
-    const raw=Number(response.headers.get('Retry-After'));retryAt=Date.now()+(Number.isSafeInteger(raw)&&raw>0?raw:30)*1000;status.textContent='Saved-history service returned HTTP429. No market-provider cause is established. Retry after '+Math.ceil((retryAt-Date.now())/1000)+' seconds. Source: '+origin+'.'+(typeof diagnostic?.request_id==='string'&&/^[a-f0-9-]{36}$/.test(diagnostic.request_id)?' Request: '+diagnostic.request_id+'.':'');return;}
+    const header=response.headers.get('Retry-After')||'';const raw=/^\d+$/.test(header)?Number(header):Math.ceil((Date.parse(header)-Date.now())/1000);retryAt=Date.now()+(Number.isSafeInteger(raw)&&raw>0?raw:30)*1000;status.textContent='Saved-history service returned HTTP429. No market-provider cause is established. Retry after '+Math.ceil((retryAt-Date.now())/1000)+' seconds. Source: '+origin+'.'+(typeof diagnostic?.request_id==='string'&&/^[a-f0-9-]{36}$/.test(diagnostic.request_id)?' Request: '+diagnostic.request_id+'.':'');return;}
    if(response.status===401||response.status===403){status.textContent='Sign in to the authenticated test gateway to read saved history.';return;}
    const data=await response.json();if(run!==generation)return;
    if(!response.ok||!['READY','EMPTY'].includes(data.status))throw Error('Unavailable');

@@ -346,7 +346,8 @@
             return;
           }
           if (response.status === 429) {
-            const delay = Number(response.headers.get('Retry-After'));
+            const rawRetry=response.headers.get('Retry-After')||'';
+          const delay = /^\d+$/.test(rawRetry)?Number(rawRetry):Math.ceil((Date.parse(rawRetry)-Date.now())/1000);
             onchainRetryAt = Date.now() + (Number.isSafeInteger(delay) && delay > 0 ? delay : 30) * 1000;
             showOnchainCooldown();
             return;
@@ -433,7 +434,8 @@
         }
         if (response.status === 429) {
           const failure=await response.json?.().catch(()=>null);
-          const delay = Number(response.headers.get('Retry-After'));
+          const rawRetry=response.headers.get('Retry-After')||'';
+          const delay = /^\d+$/.test(rawRetry)?Number(rawRetry):Math.ceil((Date.parse(rawRetry)-Date.now())/1000);
           const origins={GATEWAY_COOLDOWN:'gateway cooldown',UPSTREAM_UNATTRIBUTED:'upstream layer unconfirmed',RADAR_APPLICATION:'Radar application'};
           const id=failure?.diagnostic?.request_id;
           historyOrigin=origins[failure?.diagnostic?.origin]||'response origin unconfirmed';

@@ -44,7 +44,7 @@ UNATTRIBUTED. Do not diagnose Gecko, RPC cap or database failure from the retry 
   requested pool never falls back to another. Original dates/unknowns remain.
 - Existing manual history retry now displays safe correlation/origin on429.
 
-107 Node tests passed locally. New CAKE-address fixtures are explicitly SYNTHETIC,
+108 Node tests passed locally. New CAKE-address fixtures are explicitly SYNTHETIC,
 not85 genuine observations. New360/390/1440 browser selection test runs in CI and
 labels its screenshots as synthetic. Existing wider browser suite retained.
 Genuine CAKE85-record retrieval: NOT_RUN_AUTHENTICATED_ACCESS_UNAVAILABLE.
@@ -82,3 +82,9 @@ Removed the market-search coupling: Open saved history and source=saved links ow
 the independent saved context and still auto-load their exact selected pool. Market
 search alone retains its existing single manual history panel. No assertion was
 removed or made less strict.
+
+Additional bounded reliability correction: both history interfaces now honor HTTP-date
+Retry-After even when429 is returned before the Node gateway. A90second header is
+not reduced to30seconds; the regression confirms no second request after35seconds.
+Independent lookups capture their own abort controller and reject malformed preferred
+pools before requesting data. No automatic retry loop was introduced.
