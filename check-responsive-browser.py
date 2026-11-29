@@ -159,7 +159,7 @@ try:
                 assert page.locator('main h1').count()==1
                 if name == 'roadmap.html':
                     phases=page.locator('.phase-inspect')
-                    assert phases.count()==8
+                    expect(phases).to_have_count(8)
                     phases.nth(2).click()
                     assert phases.nth(2).get_attribute('aria-expanded')=='true'
                     phases.nth(2).focus();page.keyboard.press('Enter')

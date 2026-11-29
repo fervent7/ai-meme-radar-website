@@ -1,3 +1,7 @@
+## Verified first CI defect and correction
+
+Run46220397675 failed in responsive-browser at check-responsive-browser.py:162, eight-phase control count. Verified code cause: website-test-server.cjs ASSETS omitted pvi.css and roadmap-inspector.js, so both new resources returned404 rather than loading. Added only these fixed local assets, preserving authentication, no-store, CSP and unknown-path restrictions. Added authenticated GET/401/MIME/no-store integration test; browser waits for exactly8controls then tests interaction. Inspector now spans its grid. Initial run is FAIL, not mobile acceptance; corrected exact-head CI must pass before screenshot claims.
+
 # PVI source inspector and eight-phase interaction — 29 November 2026
 
 Parentbdc4fefa896dda7633da1c2a8b1388afa9463d90, review/verified-research-terminal, PR3.

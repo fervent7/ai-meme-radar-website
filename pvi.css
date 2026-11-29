@@ -7,3 +7,5 @@
 .pvi-source-detail{border-left:3px solid #59d6df;padding:4px 16px;background:#0b192a;min-width:0}.pvi-source-detail p{overflow-wrap:anywhere}.pvi-source-detail h4{text-transform:capitalize;color:#94f2df}
 
 .phase-inspect{width:100%;text-align:left;min-height:48px;padding:14px 18px;border:1px solid #3a697e;border-radius:12px;background:#102638;color:#c7f6f3;font:inherit;cursor:pointer}.phase-inspect[aria-expanded=true]{border-color:#4bd8bf;background:#143b44}.phase-inspect:focus-visible{outline:3px solid #9de4ff;outline-offset:3px}
+
+.pvi-inspector{grid-column:1/-1}

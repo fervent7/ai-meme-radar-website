@@ -14,3 +14,16 @@ test('PVI and eight-phase interfaces use local assets and retain honest labels',
  assert.match(road,/roadmap-inspector.js/);assert.match(css,/brand-icon-192.png/);assert.doesNotMatch(css,/@import|https:/);
  assert.doesNotMatch(html,/Programmable Layer|cdn.tailwindcss/);
 });
+
+test('test gateway serves new local interface assets only after authentication',async()=>{
+ const {testServer}=require('./website-test-server.cjs');
+ const server=testServer({password:'fixture-password',radarKey:'different-fixture-key',request:()=>{throw Error('no provider');}});
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ const origin='http://127.0.0.1:'+server.address().port;
+ try{for(const [path,type] of [['/pvi.css','text/css'],['/roadmap-inspector.js','application/javascript']]){
+  const denied=await fetch(origin+path);assert.equal(denied.status,401);
+  const response=await fetch(origin+path,{headers:{Authorization:'Basic '+Buffer.from('reviewer:fixture-password').toString('base64')}});
+  assert.equal(response.status,200);assert.ok(response.headers.get('content-type').startsWith(type));
+  assert.match(response.headers.get('cache-control'),/no-store/);assert.ok((await response.text()).length>100);
+ }}finally{await new Promise(resolve=>server.close(resolve));}
+});
