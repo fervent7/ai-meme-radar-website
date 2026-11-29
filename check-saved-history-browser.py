@@ -2,7 +2,7 @@
 import subprocess,json
 from pathlib import Path
 from playwright.sync_api import sync_playwright,expect
-TOKEN='0x0e09fabb73bd3ade0a17ecc321fd13a19e81ce82'
+ASSET_ADDRESS='0x0e09fabb73bd3ade0a17ecc321fd13a19e81ce82'
 POOL='0x7f51c8aaa6b0599abd16674e2b17fec7a9f674a1'
 OTHER='0x'+'b'*40
 server=subprocess.Popen(['node','-e',r'''
@@ -11,7 +11,7 @@ const [address,pool,other]=process.argv.slice(1);
 const data={chain:'bsc',contract_address:address,pools:[pool,other].map((p,i)=>({pool_address:p,observations:[{chain:'bsc',contract_address:address,pool_address:p,source:'DexScreener token-pairs API',observed_at_utc:i?'2026-11-11T12:00:00Z':'2026-11-12T12:00:00Z',holder_status:'UNAVAILABLE',liquidity_usd:i?200:100,volume_5m_usd:0}]}))};
 const server=testServer({password:'browser-fixture',radarKey:'backend-fixture',request:async()=>Response.json(data)});
 server.listen(0,'127.0.0.1',()=>console.log(server.address().port));
-''',TOKEN,POOL,OTHER],stdout=subprocess.PIPE,text=True)
+''',ASSET_ADDRESS,POOL,OTHER],stdout=subprocess.PIPE,text=True)
 origin='http://127.0.0.1:'+server.stdout.readline().strip()
 try:
  with sync_playwright() as p:
@@ -24,7 +24,7 @@ try:
     else:external.append(route.request.url);route.abort()
    context.route('**/*',intercept)
    page=context.new_page()
-   url=origin+'/research.html?source=saved&chain=bsc&address='+TOKEN+'&pool='+POOL
+   url=origin+'/research.html?source=saved&chain=bsc&address='+ASSET_ADDRESS+'&pool='+POOL
    page.goto(url)
    expect(page.locator('#savedPoolSelect')).to_have_value(POOL)
    saved=page.locator('#savedHistoryResults')
@@ -44,5 +44,5 @@ try:
    assert page.locator('#savedPoolSelect').count()==0
    context.close()
   browser.close()
- print(json.dumps({'scope':'SYNTHETIC_UI_ONLY','widths':[360,390,1440],'exact_pool_selection':'PASS','market_requests':0,'genuine_CA​KE_saved_records':'NOT_RUN_AUTHENTICATED_ACCESS_UNAVAILABLE'}))
+ print(json.dumps({'scope':'SYNTHETIC_UI_ONLY','widths':[360,390,1440],'exact_pool_selection':'PASS','market_requests':0,'genuine_CAKE_saved_records':'NOT_RUN_AUTHENTICATED_ACCESS_UNAVAILABLE'}))
 finally:server.terminate();server.wait(timeout=5)

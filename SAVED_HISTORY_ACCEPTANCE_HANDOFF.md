@@ -69,3 +69,9 @@ repeatedly. No owner scan or paid provider setup is needed for saved-history rea
 
 Full launch-critical genuine intelligence and private auto-trading remain NOT_READY.
 This run changed review code only; no deployment/restart/DB mutation/paid call/signing.
+
+Security correction: initial run46278934844 reported2 generic-api-key findings.
+Pinned Gitleaks8.24.3 independently reproduced them at check-saved-history-browser.py:5
+and test-history-transport.cjs:5: public CAKE asset addresses labelled TOKEN/token.
+Clarified ASSET_ADDRESS/assetAddress variable names; no address/value, credential,
+allowlist, suppression or scanner rule changed. Clean pinned local rescan passed.
