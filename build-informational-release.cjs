@@ -1,7 +1,7 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const FILES=['index.html','research.html','intelligence.html','liquidity.html','roadmap.html','community.html','products.html','investors.html',
- 'styles.css','pvi.css','site.js','app.js','config.js','ecosystem.js','market-identity.js','cached-history.js','saved-history-search.js','wallet-network.js','holder-history.js',
+ 'styles.css','pvi.css','site.js','app.js','config.js','ecosystem.js','market-identity.js','cached-history.js','saved-history-search.js','unified-search.js','wallet-network.js','holder-history.js',
  'research-workspace.js','passport-preview.js','roadmap-inspector.js','research-copy.js','passport-preview-fixture.json','site.webmanifest',
  'brand-wordmark.webp','brand-icon-64.png','brand-icon-192.png','brand-icon-512.png'];
 function informationalHome(html){

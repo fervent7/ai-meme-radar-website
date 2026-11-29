@@ -1,46 +1,93 @@
 (function(root){
  'use strict';
- const doc=root.document,button=doc?.getElementById('savedHistorySearch'),status=doc?.getElementById('savedHistoryStatus'),host=doc?.getElementById('savedHistoryResults');
- if(!button||!status||!host)return;
- let generation=0,controller=null,retryAt=0;
- const valid=(chain,value)=>typeof value==='string'&&(chain==='solana'?/^[1-9A-HJ-NP-Za-km-z]{32,44}$/:/^0x[a-fA-F0-9]{40}$/).test(value);
- const same=(chain,a,b)=>chain==='solana'?a===b:a.toLowerCase()===b.toLowerCase();
+ const doc=root.document,button=doc?.getElementById('savedHistorySearch'),status=doc?.getElementById('savedHistoryStatus'),host=doc?.getElementById('savedHistoryResults'),M=root.RadarUnifiedSearch;
+ if(!button||!status||!host||!M)return;
+ let generation=0,controller=null,retryAt=0,state=null;
  const element=(tag,text)=>{const e=doc.createElement(tag);if(text)e.textContent=text;return e;};
- async function lookup(preferredPool){
+ const fallbackMessage='No indexed or returned saved pools matched this exact address. Missing evidence does not mean zero liquidity or a safe contract.';
+ function render(){
+  if(!state||state.marketPending||state.savedPending)return;
+  const current=state;host.replaceChildren();
+  let rows;try{rows=M.merge(current.address,current.pairs,current.targets);}catch{status.textContent='Discovery identities conflict or exceed the request budget. Evidence is unavailable.';return;}
+  const choice=M.choose(rows,current.chosenChain||current.chain);
+  if(!rows.length){status.textContent=current.savedOK?(current.savedOnly||current.marketStatus==='READY'?fallbackMessage:'No saved pools returned. Indexed discovery is unavailable, so no complete search result or zero value is inferred.'):'Saved evidence is unavailable; no complete discovery result can be established.';return;}
+  let chainChoice=null;
+  if(!current.chain&&choice.chains.length>1){
+   const label=element('label','Matching networks — choose one evidence context');chainChoice=element('select');chainChoice.id='savedChainSelect';label.htmlFor=chainChoice.id;
+   const empty=element('option','Choose a network');empty.value='';chainChoice.append(empty);
+   for(const chain of choice.chains){const option=element('option',chain);option.value=chain;chainChoice.append(option);}
+   chainChoice.value=choice.chain;host.append(label,chainChoice);
+   chainChoice.addEventListener('change',()=>{current.chosenChain=chainChoice.value;current.preferredPool=null;render();});
+  }
+  if(choice.requires_choice){status.textContent='This address matches '+choice.chains.length+' networks. Choose a network; histories are never merged across chains.';return;}
+  if(!choice.pools.length){status.textContent='No matching pool returned for the selected network. Other chains were not substituted.';return;}
+  const select=element('select'),label=element('label','Selected pool — ranked by available reported liquidity');select.id='savedPoolSelect';label.htmlFor=select.id;
+  for(const pool of choice.pools){
+   const value=pool.liquidity_usd===null?'Liquidity unknown':'$'+pool.liquidity_usd.toLocaleString('en-US',{maximumFractionDigits:2});
+   const option=element('option',pool.pool_address+' · '+value+' · '+pool.liquidity_basis+(pool.saved?' · saved':' · indexed only'));
+   option.value=pool.pool_address;select.append(option);
+  }
+  if(current.preferredPool){
+   const match=choice.pools.find(x=>M.same(choice.chain,x.pool_address,current.preferredPool));
+   if(!match){status.textContent='The exact requested pool has no returned saved evidence. Another pool was not substituted.';host.replaceChildren();return;}
+   select.value=match.pool_address;
+  }
+  const detail=element('div');host.append(label,select,detail);
+  function show(){
+   const selected=choice.pools.find(x=>M.same(choice.chain,x.pool_address,select.value));if(!selected)return;
+   const card=element('article');card.className='research-pool selected-evidence-context';card.dataset.chain=choice.chain;card.dataset.token=current.address;card.dataset.pool=selected.pool_address;
+   card.append(element('h3','Selected evidence context'),element('p',choice.chain+' · Token '+current.address+' · Pool '+selected.pool_address),element('p','Available liquidity is provider-reported and may be historical. Unknown is not zero. Saved windows do not establish current holders, buyer growth, security or a passport.'));
+   if(selected.observed_at_utc)card.append(element('p','Original saved metadata time: '+selected.observed_at_utc));
+   detail.replaceChildren(card);
+   if(!selected.saved)card.append(element('p',current.savedOK?'No returned saved observations match this exact pool. An indexed listing is not saved evidence.':'Saved evidence could not be checked for this pool; it is not labelled empty.'));
+   root.RadarCachedHistory?.mount(card,{auto:current.savedOK&&selected.saved});
+  }
+  select.addEventListener('change',()=>{const query=new URLSearchParams({source:current.savedOnly?'saved':'unified',chain:choice.chain,address:current.address,pool:select.value});root.history.replaceState(null,'',root.location.pathname+'?'+query+(root.location.hash||''));current.preferredPool=select.value;show();});
+  show();status.textContent=(current.savedOnly?'Saved pools loaded independently of market refresh.':current.marketStatus==='READY'?'Indexed and saved discovery completed for the selected evidence context.':'Saved target discovery completed; indexed discovery remains unavailable.')+(current.savedOK?' Original times remain authoritative.':' Saved evidence remains unavailable.');
+ }
+ async function begin({address,chain='',seq=null,pairs=[],marketPending=false,savedOnly=true,preferredPool=null,marketStatus='READY'}){
   if(!root.RADAR_CACHED_HISTORY_ENABLED){status.textContent='Saved research requires the authenticated test gateway.';return;}
-  const chain=doc.getElementById('network').value,address=doc.getElementById('address').value.trim();
-  if(!['bsc','solana','base','ethereum'].includes(chain)||!valid(chain,address)){status.textContent='Select one supported network and enter its exact token address for saved history.';return;}
-  if(preferredPool&&!valid(chain,preferredPool)){status.textContent='Requested pool address is malformed. No pool was substituted or requested.';return;}
+  chain=M.canonical(chain);
+  if(!M.CHAINS.some(c=>M.valid(c,address))||(chain&&!M.CHAINS.includes(chain))){status.textContent='Enter an exact supported token address or choose a supported network.';return;}
+  if(chain&&!M.valid(chain,address)){status.textContent='Address format does not match the selected network.';return;}
+  if(preferredPool&&!M.CHAINS.some(c=>M.valid(c,preferredPool))){status.textContent='Requested pool address is malformed. No pool was substituted or requested.';return;}
   if(Date.now()<retryAt){status.textContent='Saved-history cooldown remains active. Retry after '+Math.ceil((retryAt-Date.now())/1000)+' seconds.';return;}
   const run=++generation;controller?.abort();const activeController=new AbortController();controller=activeController;const signal=activeController.signal;
-  button.disabled=true;host.replaceChildren();status.textContent='Loading saved pool identities; market refresh is not required…';
+  state={run,seq,address,chain,pairs,targets:[],marketPending,savedPending:true,savedOK:false,savedOnly,preferredPool,marketStatus};
+  const current=state;button.disabled=true;host.replaceChildren();status.textContent='Discovering exact chain and pool identities with bounded requests…';
   const timer=setTimeout(()=>activeController.abort(),8500);
   try{
-   const response=await fetch('/api/radar/history-pools?'+new URLSearchParams({chain,address}),{credentials:'same-origin',cache:'no-store',signal});
-   if(response.status===429){const diagnostic=(await response.json().catch(()=>null))?.diagnostic;
-    const origin={GATEWAY_COOLDOWN:'gateway cooldown',UPSTREAM_UNATTRIBUTED:'upstream layer unconfirmed',RADAR_APPLICATION:'Radar application'}[diagnostic?.origin]||'origin unconfirmed';
-    const header=response.headers.get('Retry-After')||'';const raw=/^\d+$/.test(header)?Number(header):Math.ceil((Date.parse(header)-Date.now())/1000);retryAt=Date.now()+(Number.isSafeInteger(raw)&&raw>0?raw:30)*1000;status.textContent='Saved-history service returned HTTP429. No market-provider cause is established. Retry after '+Math.ceil((retryAt-Date.now())/1000)+' seconds. Source: '+origin+'.'+(typeof diagnostic?.request_id==='string'&&/^[a-f0-9-]{36}$/.test(diagnostic.request_id)?' Request: '+diagnostic.request_id+'.':'');return;}
+   const url=chain?'/api/radar/history-pools?'+new URLSearchParams({chain,address}):'/api/radar/history-targets?'+new URLSearchParams({address});
+   const response=await fetch(url,{credentials:'same-origin',cache:'no-store',signal});
+   if(run!==generation)return;
+   if(response.status===429){const failure=await response.json().catch(()=>null),text=response.headers.get('Retry-After')||'',seconds=/^\d+$/.test(text)?Number(text):Math.ceil((Date.parse(text)-Date.now())/1000);retryAt=Date.now()+(Number.isSafeInteger(seconds)&&seconds>0?seconds:30)*1000;status.textContent='Saved-history service returned HTTP429. Retry after '+Math.ceil((retryAt-Date.now())/1000)+' seconds. Source: '+({GATEWAY_COOLDOWN:'gateway cooldown',RADAR_APPLICATION:'Radar application'}[failure?.diagnostic?.origin]||'upstream layer unconfirmed')+'.';return;}
    if(response.status===401||response.status===403){status.textContent='Sign in to the authenticated test gateway to read saved history.';return;}
    const data=await response.json();if(run!==generation)return;
    if(!response.ok||!['READY','EMPTY'].includes(data.status))throw Error('Unavailable');
-   if(data.status==='EMPTY'){status.textContent='No saved pools returned for '+chain+' · '+address+'. This does not establish current market or security status.';return;}
-   if(data.chain!==chain||!same(chain,data.token_address,address)||!Array.isArray(data.pools)||!data.pools.length||data.pools.length>200||data.pools.some(p=>!valid(chain,p.pool_address)))throw Error('Wrong identity');
-   const select=element('select'),label=element('label','Saved pool (original evidence only)');select.id='savedPoolSelect';label.htmlFor=select.id;
-   for(const pool of data.pools){const option=element('option',pool.pool_address+' · '+pool.status+' · '+pool.returned_observations+' returned observations');option.value=pool.pool_address;select.append(option);}
-   if(preferredPool){const found=data.pools.find(p=>same(chain,p.pool_address,preferredPool));if(!found){status.textContent='The exact requested pool has no returned saved evidence. Another pool was not substituted.';return;}select.value=found.pool_address;}
-   const detail=element('div');host.append(label,select,detail);
-   function show(){
-    const card=element('article');card.className='research-pool';card.dataset.chain=chain;card.dataset.token=address;card.dataset.pool=select.value;
-    card.append(element('h3','Saved evidence context'),element('p',chain+' · Token '+address+' · Pool '+select.value),element('p','Historical records only. Returned observations are a bounded window, not a total SQL count or current verification.'));
-    detail.replaceChildren(card);root.RadarCachedHistory.mount(card,{auto:true});
+   if(chain){
+    if(data.chain!==chain||!M.same(chain,data.token_address,address)||!Array.isArray(data.pools)||data.pools.length>200)throw Error('Wrong identity');
+    current.targets=data.pools.map(x=>({...x,chain,asset_address:address,status:x.status==='EVIDENCE_HELD'?'EVIDENCE_HELD':'SAVED'}));
+   }else{
+    if(data.asset_address!==address||!Array.isArray(data.targets)||data.targets.length>200)throw Error('Wrong identity');current.targets=data.targets;
    }
-   select.addEventListener('change',()=>{const query=new URLSearchParams({source:'saved',chain,address,pool:select.value});root.history.replaceState(null,'',root.location.pathname+'?'+query+root.location.hash);show();});show();status.textContent='Saved pools loaded independently of market refresh. Selected pool identity is shown below.';
+   M.merge(address,[],current.targets);current.savedOK=true;
   }catch{if(run===generation)status.textContent=signal.aborted?'Saved-history request timed out. No empty result is inferred.':'Saved-history retrieval is unavailable or its identity could not be validated.';}
-  finally{clearTimeout(timer);if(run===generation)button.disabled=false;}
+  finally{clearTimeout(timer);if(run===generation){current.savedPending=false;button.disabled=false;if(current.savedOK||current.pairs.length)render();}}
  }
- button.addEventListener('click',()=>lookup());
+ function manual(){
+  if(typeof root.dispatchEvent==='function'&&typeof Event==='function')root.dispatchEvent(new Event('radar:saved-only'));
+  return begin({address:doc.getElementById('address').value.trim(),chain:doc.getElementById('network').value,savedOnly:true});
+ }
+ function market(detail){
+  if(detail.phase==='loading')return begin({address:detail.address,chain:detail.chain,seq:detail.seq,marketPending:true,savedOnly:false});
+  if(!state||state.savedOnly||state.seq!==detail.seq)return;
+  state.pairs=detail.pairs||[];state.marketStatus=detail.market_status||'READY';state.marketPending=false;render();
+ }
+ button.addEventListener('click',manual);
+ root.addEventListener?.('radar:market-search',event=>market(event.detail));
  const query=new URLSearchParams(root.location?.search||'');
  if(query.get('source')==='saved'){
-  doc.getElementById('address').value=query.get('address')||'';doc.getElementById('network').value=query.get('chain')||'';lookup(query.get('pool')||undefined);
- }
+  doc.getElementById('address').value=query.get('address')||'';doc.getElementById('network').value=query.get('chain')||'';
+  begin({address:query.get('address')||'',chain:query.get('chain')||'',preferredPool:query.get('pool'),savedOnly:true});
+ }else if(root.RadarUnifiedMarketState){const detail=root.RadarUnifiedMarketState;begin({address:detail.address,chain:detail.chain,seq:detail.seq,pairs:detail.pairs||[],marketPending:detail.phase==='loading',savedOnly:false,preferredPool:query.get('pool'),marketStatus:detail.market_status||'READY'});}
 })(window);

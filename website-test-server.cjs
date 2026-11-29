@@ -4,14 +4,14 @@ const { createHash, timingSafeEqual } = require('node:crypto');
 const { readFile } = require('node:fs/promises');
 const { createServer } = require('node:http');
 const { join } = require('node:path');
-const { readTarget, readAsset, loadHistory } = require('./radar-history.cjs');
+const { readTarget, readAsset, loadHistory, loadSavedTargets } = require('./radar-history.cjs');
 
 const { createSnapshotLoader } = require('./radar-snapshot.cjs');
 
 const {createHistoryTransport}=require('./history-transport.cjs');
 
 const ASSETS = new Map([
-  ['/saved-history-search.js','saved-history-search.js'],
+  ['/saved-history-search.js','saved-history-search.js'], ['/unified-search.js','unified-search.js'],
   ['/products.html','products.html'], ['/research.html','research.html'], ['/intelligence.html','intelligence.html'],
   ['/liquidity.html','liquidity.html'], ['/roadmap.html','roadmap.html'],
   ['/community.html','community.html'], ['/site.js','site.js'],
@@ -76,6 +76,15 @@ function testServer({ password, radarKey, request, revision, historyCacheMs=3000
         const snapshot = await loadSnapshot(radarKey);
         const code = {READY:200, STALE:200, EMPTY:200, DEGRADED:200, RETRY_LATER:429, BACKEND_TIMEOUT:504}[snapshot.status] ?? 503;
         return json(code, snapshot, code === 429 ? {'Retry-After':String(snapshot.retry_after_seconds)} : undefined);
+      }
+      if(url.pathname==='/api/radar/history-targets'){
+        if(req.method!=='GET')return json(405,{status:'METHOD_NOT_ALLOWED'});
+        const address=url.searchParams.get('address');
+        const model=require('./unified-search.js');
+        if(url.searchParams.size!==1||!model.CHAINS.some(chain=>model.valid(chain,address)))return json(400,{status:'INVALID_TARGET'});
+        const result=await loadSavedTargets(address,radarKey,historyRequest);
+        const code={READY:200,EMPTY:200,RETRY_LATER:429,BACKEND_TIMEOUT:504}[result.status]??503;
+        return json(code,result,code===429?{'Retry-After':String(result.retry_after_seconds)}:undefined);
       }
       const onchain = url.pathname === '/api/radar/onchain-history';
       const index=url.pathname==='/api/radar/history-pools';

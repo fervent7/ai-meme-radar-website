@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  const supportedChains = new Set(['solana', 'bsc', 'base', 'ethereum']);
+  const supportedChains = new Set(window.RadarUnifiedSearch?.CHAINS||['solana', 'bsc', 'base', 'ethereum']);
   const create = (tag, value) => {
     const element = document.createElement(tag);
     if (value !== undefined) element.textContent = value;

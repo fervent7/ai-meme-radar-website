@@ -7,6 +7,7 @@
  function mount(){
   const doc=root.document,tabs=doc?.getElementById('research-view-tabs'),results=doc?.getElementById('researchResults');
   if(!tabs||!results)return;
+  const evidenceRoot=doc.getElementById('researchEvidenceWorkspace')||results;
   const status=doc.getElementById('research-view-status'),context=doc.getElementById('research-view-context');
   const buttons=[...tabs.querySelectorAll('[role="tab"]')];let active=viewFromHash(root.location.hash);
   const notes={overview:'Indexed market and saved research evidence. Labels and original times remain authoritative.',
@@ -18,11 +19,12 @@
   function apply(){
    for(const item of results.querySelectorAll('.research-primary > .research-stats'))item.setAttribute('data-research-views','overview');
    for(const item of results.querySelectorAll('.research-primary > section.research-note'))item.setAttribute('data-research-views','liquidity risk');
-   for(const item of results.querySelectorAll('[data-research-views]'))item.hidden=!visibleFor(active,item.getAttribute('data-research-views'));
-   results.setAttribute('aria-labelledby','research-tab-'+active);
-   const card=results.querySelector('.research-primary');
+   for(const item of evidenceRoot.querySelectorAll('[data-research-views]'))item.hidden=!visibleFor(active,item.getAttribute('data-research-views'));
+   evidenceRoot.setAttribute('aria-labelledby','research-tab-'+active);
+   const choice=doc.getElementById('savedChainSelect');
+   const card=choice&&choice.value===''?null:evidenceRoot.querySelector('.selected-evidence-context')||results.querySelector('.research-primary');
    context.textContent=card?'Selected evidence context: '+card.dataset.chain+' · Token '+card.dataset.token+' · Pool '+card.dataset.pool:
-    'No selected evidence context. Research a token to load indexed pools; missing evidence stays unavailable.';
+    'No selected evidence context. Choose a matching network when an address is ambiguous; missing evidence stays unavailable.';
   }
   function select(view,focus=false){
    active=VIEWS.includes(view)?view:'overview';
@@ -42,8 +44,8 @@
     root.history.replaceState(null,'',root.location.pathname+root.location.search+'#view-'+active);
    });
   }
-  results.setAttribute('role','tabpanel');
-  new root.MutationObserver(apply).observe(results,{childList:true,subtree:true});
+  evidenceRoot.setAttribute('role','tabpanel');
+  new root.MutationObserver(apply).observe(evidenceRoot,{childList:true,subtree:true});
   root.addEventListener('hashchange',()=>select(viewFromHash(root.location.hash)));
   select(active);
  }

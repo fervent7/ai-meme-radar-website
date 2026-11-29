@@ -373,3 +373,6 @@ footer .community-links { justify-content: flex-end; }
 #savedHistoryResults,#savedHistoryResults article{min-width:0;overflow-wrap:anywhere}
 #savedHistoryResults select{display:block;max-width:100%;min-height:44px;margin:10px 0;background:#0b1828;color:#e7f2ff;border:1px solid #3c6d80;padding:10px}
 .saved-history-controls{padding:12px 0;border-top:1px solid #254455}
+
+#savedHistoryResults label{display:block;margin-top:12px;font-weight:600}
+#researchEvidenceWorkspace{min-width:0}

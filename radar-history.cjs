@@ -4,7 +4,7 @@ const {projectRelationships} = require('./wallet-relationships.cjs');
 
 const HISTORY_URL = 'https://ai-meme-radar-verify-test.onrender.com/api/research/risk-history';
 const ONCHAIN_URL = new URL('/api/research/onchain-history', HISTORY_URL);
-const CHAINS = new Set(['solana', 'bsc', 'base', 'ethereum']);
+const CHAINS = new Set(require('./unified-search.js').CHAINS);
 const MAX_BYTES = 1024 * 1024;
 
 function validAddress(chain, value) {
@@ -319,7 +319,9 @@ async function loadHistory(target, key, request = fetch, onchain = false, index 
         if(seen.has(canonical))throw Error('Duplicate pool identity');seen.add(canonical);
         const history=projectHistory(data,{...target,pool:entry.pool_address});
         pools.push({pool_address:entry.pool_address,status:history.status,returned_observations:history.observations.length,
-          latest_observed_at_utc:history.observations[0]?.observed_at_utc||null});
+          latest_observed_at_utc:history.observations[0]?.observed_at_utc||null,
+          liquidity_usd:history.observations[0]?.liquidity_usd??null,
+          liquidity_source:history.observations[0]?.market_source==='DexScreener token-pairs API'?'HISTORICAL_DEXSCREENER_REPORTED':'UNAVAILABLE'});
       }
       pools.sort((a,b)=>(b.latest_observed_at_utc||'').localeCompare(a.latest_observed_at_utc||'')||a.pool_address.localeCompare(b.pool_address));
       return {status:pools.length?'READY':'EMPTY',chain:target.chain,token_address:target.address,pools,diagnostic};
@@ -337,5 +339,25 @@ function readAsset(params){
  if(params.size!==2||!CHAINS.has(params.get('chain'))||!validAddress(params.get('chain'),params.get('address')))return null;
  return {chain:params.get('chain'),address:params.get('address')};
 }
-module.exports = { readTarget, readAsset, loadHistory };
+async function loadSavedTargets(address,key,request=fetch){
+ const upstream=new URL('/api/research/saved-targets',HISTORY_URL);upstream.search=new URLSearchParams({address});
+ const signal=AbortSignal.timeout(6500);
+ try{
+  const response=await request(upstream,{headers:{Accept:'application/json','X-Radar-Test-Key':key},redirect:'manual',signal});
+  if(!response.ok){
+   await response.body?.cancel();
+   if(response.status===429){const raw=response.headers.get('Retry-After')||'';const seconds=/^\d+$/.test(raw)?Number(raw):Math.ceil((Date.parse(raw)-Date.now())/1000);return {status:'RETRY_LATER',retry_after_seconds:Number.isSafeInteger(seconds)&&seconds>0?seconds:30};}
+   return {status:[401,403].includes(response.status)?'BACKEND_AUTH_REQUIRED':response.status===404?'BACKEND_ROUTE_UNAVAILABLE':'UNAVAILABLE'};
+  }
+  const data=await readBounded(response);
+  if(!['READY','EMPTY'].includes(data?.status)||data.scope!=='SAVED_CANDIDATE_METADATA_ONLY'||data.asset_address!==address||data.security_clearance!==false||data.transaction_authorized!==false||!Array.isArray(data.targets)||data.targets.length>200)throw Error('Invalid saved targets');
+  const model=require('./unified-search.js');model.merge(address,[],data.targets);
+  if((data.status==='EMPTY')!==(data.targets.length===0))throw Error('Contradictory empty state');
+  return {status:data.status,asset_address:address,targets:data.targets.map(x=>({chain:x.chain,asset_address:x.asset_address,pool_address:x.pool_address,status:['SAVED','EVIDENCE_HELD'].includes(x.status)?x.status:'EVIDENCE_HELD',
+    returned_observations:Number.isSafeInteger(x.returned_observations)&&x.returned_observations>=0&&x.returned_observations<=24?x.returned_observations:null,
+    liquidity_usd:timestamp(x.latest_observed_at_utc)&&Date.parse(x.latest_observed_at_utc)<=Date.now()?model.amount(x.liquidity_usd):null,
+    liquidity_source:x.liquidity_source==='HISTORICAL_DEXSCREENER_REPORTED'?x.liquidity_source:'UNAVAILABLE',latest_observed_at_utc:timestamp(x.latest_observed_at_utc)}))};
+ }catch{return {status:signal.aborted?'BACKEND_TIMEOUT':'UNAVAILABLE'};}
+}
+module.exports = { readTarget, readAsset, loadHistory, loadSavedTargets };
 

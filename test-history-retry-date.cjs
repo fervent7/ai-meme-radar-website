@@ -5,7 +5,7 @@ const address='0x'+'a'.repeat(40),pool='0x'+'b'.repeat(40);
 test('existing history and independent lookup respect HTTP-date Retry-After at an upstream edge',async()=>{
  for(const independent of [false,true]){
   let now=0,calls=0;const button=element(),status=element(),host=element();
-  const window={RADAR_CACHED_HISTORY_ENABLED:true,location:{search:''}};
+  const window={RadarUnifiedSearch:require('./unified-search.js'),RADAR_CACHED_HISTORY_ENABLED:true,location:{search:''}};
   const document={createElement:element,getElementById:id=>({savedHistorySearch:button,savedHistoryStatus:status,savedHistoryResults:host,network:{value:'bsc'},address:{value:address}})[id]};
   window.document=document;
   const context={window,document,URLSearchParams,AbortController,setTimeout,clearTimeout,

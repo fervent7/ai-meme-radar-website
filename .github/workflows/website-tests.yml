@@ -39,6 +39,7 @@ jobs:
         run: |
           python check-responsive-browser.py
           python check-saved-history-browser.py
+          python check-unified-search-browser.py
       - name: Build and verify informational release candidate
         run: |
           node build-informational-release.cjs release-candidate
