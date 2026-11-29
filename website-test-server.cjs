@@ -6,6 +6,8 @@ const { createServer } = require('node:http');
 const { join } = require('node:path');
 const { readTarget, loadHistory } = require('./radar-history.cjs');
 
+const { createSnapshotLoader } = require('./radar-snapshot.cjs');
+
 const ASSETS = new Map([
   ['/products.html','products.html'], ['/research.html','research.html'], ['/intelligence.html','intelligence.html'],
   ['/liquidity.html','liquidity.html'], ['/roadmap.html','roadmap.html'],
@@ -29,7 +31,7 @@ const digest = value => createHash('sha256').update(value).digest();
 const TEST_HEADERS = {
   'Content-Security-Policy': [
     "default-src 'self'",
-    "connect-src 'self' https://api.dexscreener.com https://ai-meme-radar-005g.onrender.com",
+    "connect-src 'self' https://api.dexscreener.com",
     "frame-ancestors 'none'",
     "base-uri 'none'",
     "object-src 'none'",
@@ -43,6 +45,7 @@ const TEST_HEADERS = {
 
 function testServer({ password, radarKey, request, revision }) {
   if (!password || !radarKey || password === radarKey) throw Error('Set distinct website and Radar test credentials');
+  const loadSnapshot = createSnapshotLoader({ request });
   const commit = typeof revision === 'string' && /^[a-f0-9]{40}$/.test(revision) ? revision : null;
   const expected = digest('Basic ' + Buffer.from('reviewer:' + password).toString('base64'));
 
@@ -63,6 +66,13 @@ function testServer({ password, radarKey, request, revision }) {
     }
 
     try {
+      if (url.pathname === '/api/radar/snapshot') {
+        if (req.method !== 'GET') return json(405, { status: 'METHOD_NOT_ALLOWED' });
+        if (url.search) return json(400, { status: 'INVALID_TARGET' });
+        const snapshot = await loadSnapshot(radarKey);
+        const code = {READY:200, STALE:200, EMPTY:200, DEGRADED:200, RETRY_LATER:429, BACKEND_TIMEOUT:504}[snapshot.status] ?? 503;
+        return json(code, snapshot, code === 429 ? {'Retry-After':String(snapshot.retry_after_seconds)} : undefined);
+      }
       const onchain = url.pathname === '/api/radar/onchain-history';
       if (onchain || url.pathname === '/api/radar/history') {
         if (req.method !== 'GET') return json(405, { status: 'METHOD_NOT_ALLOWED' });
@@ -80,7 +90,7 @@ function testServer({ password, radarKey, request, revision }) {
       if (!file) return json(404, { status: 'NOT_FOUND' });
       let body = await readFile(join(__dirname, file));
       if (file === 'config.js') {
-        body = body + '\nwindow.RADAR_CACHED_HISTORY_ENABLED = true;\n';
+        body = body + '\nwindow.RADAR_CACHED_HISTORY_ENABLED = true;\nwindow.RADAR_READONLY_SNAPSHOT_ENABLED = true;\n';
       }
       return send(200, TYPES[file.split('.').pop()], body);
     } catch {

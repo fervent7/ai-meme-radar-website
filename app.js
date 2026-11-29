@@ -1,4 +1,46 @@
-(()=>{'use strict';const $=id=>document.getElementById(id);const base=String(window.RADAR_API_BASE||'').trim().replace(/\/+$/,'');const configured=/^https:\/\/[a-z0-9.-]+(?::\d+)?$/i.test(base);const set=(id,v)=>{const e=$(id);if(e)e.textContent=v};const money=n=>typeof n==='number'&&Number.isFinite(n)&&n>=0?'$'+Number(n).toLocaleString('en-US',{maximumFractionDigits:0}):'Unavailable';const node=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=String(text);return e};async function load(){if(!configured){set('healthBadge','SET API URL');set('connection','Not connected');return}set('connection','Connecting…');set('healthBadge','CONNECTING');try{const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),14000);let data;try{const response=await fetch(base+'/api/status',{signal:controller.signal,cache:'no-store'});if(!response.ok)throw Error('Backend HTTP '+response.status);data=await response.json()}finally{clearTimeout(timer)}set('connection','Connected');set('healthBadge','BACKEND ONLINE');set('statusText','Monitoring');set('scansText',data.scans??'—');set('alertsText',data.successes??'—');set('fresh',data.telegram?.discovered_count??data.discovery?.unique_addresses??'—');set('candidates',data.telegram?.candidate_count??'—');set('eligible',data.telegram?.pipeline?.final_eligible_count??'—');set('updated','Updated '+new Date().toLocaleTimeString());set('radarNotice','Live data from the configured Radar backend. Eligibility and safety are determined independently by its verification gates.');const tbody=$('tokenRows');tbody.replaceChildren();const tokens=Array.isArray(data.tokens)?data.tokens.slice(0,12):[];if(!tokens.length){const tr=node('tr','');const td=node('td','No recent token snapshots available.');td.colSpan=6;td.className='empty';tr.append(td);tbody.append(tr)}for(const t of tokens){const tr=document.createElement('tr');const identity=node('td',t.symbol||'Unknown');identity.append(node('small',t.name&&t.name!==t.symbol?' · '+t.name:''));tr.append(identity,node('td',t.chain||'—'),node('td',money(t.liquidity_usd)),node('td',money(t.volume_5m_usd)),node('td',t.safety_status||'UNKNOWN'));const td=document.createElement('td');const link=node('a','View ↗');link.className='tablelink';link.href='research.html?'+new URLSearchParams({address:t.address||'',chain:t.chain||''})+'#research';td.append(link);tr.append(td);tbody.append(tr)}}catch(e){set('connection','Unavailable');set('healthBadge','BACKEND OFFLINE');set('statusText','Unavailable');set('radarNotice','Could not load live Radar data. Check the backend URL, service availability and cross-origin access (CORS). '+(e.name==='AbortError'?'Request timed out.':'Request failed.'))}}const refresh=$('refresh');if(refresh){refresh.addEventListener('click',load);load()}const results=$('researchResults');if(!results)return;
+(()=>{'use strict';const $=id=>document.getElementById(id);const base=String(window.RADAR_API_BASE||'').trim().replace(/\/+$/,'');const configured=/^https:\/\/[a-z0-9.-]+(?::\d+)?$/i.test(base);const set=(id,v)=>{const e=$(id);if(e)e.textContent=v};const money=n=>typeof n==='number'&&Number.isFinite(n)&&n>=0?'$'+Number(n).toLocaleString('en-US',{maximumFractionDigits:0}):'Unavailable';const node=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=String(text);return e};let loading=false;async function load(){
+ if(window.RADAR_READONLY_SNAPSHOT_ENABLED!==true){
+  set('healthBadge','GATEWAY REQUIRED');set('connection','Static test website');
+  set('statusText','Unavailable');set('radarNotice','Authenticated research requires the server-backed test gateway. This static preview does not connect to production Radar.');return;
+ }
+ if(loading)return;loading=true;
+ const oldRows=$('tokenRows');if(oldRows)oldRows.replaceChildren();
+ set('updated','No current result while reading cached research');
+ set('connection','Reading cached research…');set('healthBadge','CONNECTING');
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),10000);
+ try{
+  const response=await fetch('/api/radar/snapshot',{signal:controller.signal,cache:'no-store',credentials:'same-origin'});
+  const data=await response.json();
+  const ready=response.ok&&data.status==='READY';
+  set('connection',ready?'Authenticated cache connected':'Research unavailable');
+  set('healthBadge',ready?'CACHE RECENT':String(data.status||'UNAVAILABLE'));
+  set('statusText',ready?'Cached discovery':'Unavailable');
+  for(const id of ['scansText','alertsText','fresh','candidates','eligible'])set(id,'—');
+  set('updated',data.scan_completed_at_utc?'Scan completed '+data.scan_completed_at_utc:'No verified scan time');
+  const notices={
+   BACKEND_AUTH_REQUIRED:'The gateway cannot authenticate to the Radar test service. Only the service owner can correct server-side access.',
+   BACKEND_ROUTE_UNAVAILABLE:'The Radar test service does not expose the required cached research route.',
+   BACKEND_TIMEOUT:'Radar test service timed out. No fresh result is available.',
+   RETRY_LATER:'Shared provider cooldown is active. Retry later; repeated clicks will not start new requests.',
+   STALE:'The original scan has expired. Historical metadata is withheld from current discovery.',
+   EMPTY:'No completed scan is available. Reading this page does not start a scanner.',
+   DEGRADED:'The cached scan is degraded. Current discovery is withheld.'
+  };
+  set('radarNotice',ready?'Cached candidate metadata only. Scan freshness does not verify token-specific liquidity, holders or security; those fields remain unavailable.':notices[data.status]||'Research is unavailable. No current result can be verified.');
+  const tbody=$('tokenRows');if(!tbody)return;tbody.replaceChildren();
+  const tokens=ready&&Array.isArray(data.tokens)?data.tokens.slice(0,12):[];
+  if(!tokens.length){const tr=node('tr'),td=node('td','No current authenticated candidates available.');td.colSpan=6;td.className='empty';tr.append(td);tbody.append(tr);}
+  for(const t of tokens){
+   const tr=node('tr'),identity=node('td',t.symbol||'Unknown');
+   identity.append(node('small',t.name&&t.name!==t.symbol?' · '+t.name:''));
+   tr.append(identity,node('td',t.chain||'—'),node('td','Unavailable'),node('td','Unavailable'),node('td','UNVERIFIED'));
+   const td=node('td'),link=node('a','View ↗');link.className='tablelink';link.href='research.html?'+new URLSearchParams({address:t.address||'',chain:t.chain||''})+'#research';td.append(link);tr.append(td);tbody.append(tr);
+  }
+ }catch(error){set('connection','Unavailable');set('healthBadge','UNAVAILABLE');set('statusText','Unavailable');set('radarNotice',error.name==='AbortError'?'Cached research request timed out.':'Cached research could not be read.');}
+ finally{clearTimeout(timer);loading=false;}
+}
+const refresh=$('refresh');if(refresh){refresh.addEventListener('click',load);load()}
+const results=$('researchResults');if(!results)return;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>!Number.isFinite(n)||n<0?'Unavailable':n>0&&n<0.01?'Less than $0.01':'$'+n.toLocaleString('en-US',{maximumFractionDigits:2});
 const short=s=>String(s||'—').length>22?String(s).slice(0,10)+'…'+String(s).slice(-8):String(s||'—');

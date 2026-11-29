@@ -44,7 +44,10 @@ const onchain = {
  })]
 };
 const server = testServer({password:'browser-fixture', radarKey:'backend-fixture',
- request: async url => Response.json(url.pathname === '/api/research/onchain-history' ? onchain :
+ request: async url => Response.json(new URL(url).pathname === '/api/research/snapshot' ? {
+  status:'READY',scan_completed_at_utc:new Date(Date.now()-1000).toISOString(),
+  stale_after_seconds:45,stale:false,tokens:[{chain,address,symbol:'WHALE',name:'Whale Pad'}]
+ } : new URL(url).pathname === '/api/research/onchain-history' ? onchain :
   {chain, contract_address: address, pools: [{pool_address: pool, observations}]})});
 server.listen(0, '127.0.0.1', () => console.log(server.address().port));
 """, mint, pool], stdout=subprocess.PIPE, text=True)
@@ -59,7 +62,7 @@ def intercept(route):
     if route.request.url.startswith(origin + '/'):
         route.continue_()
     elif '/api/status' in route.request.url:
-        route.fulfill(json={'tokens':[{'name':'Whale Pad','symbol':'WHALE','chain':'solana','address':mint,'liquidity_usd':3164.21,'volume_5m_usd':0}]},headers={'access-control-allow-origin':'*'})
+        raise AssertionError('Homepage must not call production /api/status')
     elif route.request.url.startswith('https://api.dexscreener.com/'):
         route.fulfill(json={'pairs':[pair]},headers={'access-control-allow-origin':'*'})
     else:
