@@ -53,3 +53,9 @@ Functional research launch remains NOT_READY. Holder/security independent eviden
 buyer growth, Wallet DNA/PVI service acceptance and sustained hosted scanner reliability
 remain separate gates; current interface inventory stays7/14 rather than claiming a new
 product from this UX integration. Private BSC bot remains separate and disabled.
+
+Initial CI46301844982 found two integration defects before release: the new saved-target
+transport allowlist change was missing from the committed file set (the coalescing test
+observed zero upstream calls), and a broad saved-result select rule reduced nested
+Wallet DNA controls below48px. Included the exact fixed upstream path and scoped
+styles to direct pool/chain controls. Assertions/security gates remain unchanged.

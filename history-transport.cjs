@@ -1,6 +1,6 @@
 'use strict';
 const {randomUUID,createHash}=require('node:crypto');
-const PATHS=new Set(['/api/research/risk-history','/api/research/onchain-history']);
+const PATHS=new Set(['/api/research/risk-history','/api/research/onchain-history','/api/research/saved-targets']);
 const SHA=/^[a-f0-9]{40}$/;
 const ID=/^[a-f0-9-]{36}$/;
 function createHistoryTransport({request=fetch,clock=Date.now,cacheMs=3000,log=()=>{}}={}){
