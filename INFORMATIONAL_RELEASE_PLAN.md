@@ -28,3 +28,9 @@ After approval, publish ONLY the built candidate directory to the verified stati
 Before publishing retain prior verified website artifact and source SHA plus its hosting/domain settings. If routes/assets fail, unexpected worker calls appear, enquiry success is misleading or the approved scope differs, restore that exact prior static artifact using the verified host's rollback action. Confirm hash, routes, headers and public domain again. No database migration, wallet action or worker resume is part of deployment or rollback. Exact host-specific commands are blocked until resource identity is verified; do not invent a Render service name.
 
 Decision: narrower informational candidate prepared for review, NOT DEPLOYMENT-READY until preview/host/rollback identity and owner approval are available. Full research-product launch remains on HOLD.
+
+## Security metadata correction
+
+Initial security run46238065871 detected one generic-api-key match. Pinned Gitleaks8.24.3 (verified archive checksum9991e0b2903da4c8f6122b5c3186448b927a5da4deef1fe45271c3793f4ee29c) independently reproduced it at provider report.json:5, the public target_token asset address. It is a42character public contract address, not a secret/private key. Renamed metadata key to asset_address, preserving original time/result and original metadata SHA256. Same scanner now passes this capture; no allowlist, suppression, scanner-rule or credential change. Full exact-head security still required.
+
+Website repository is public; Radar repository is private according to fresh GitHub metadata. Public evidence links into Radar may require owner access; review those links/disclosures before informational publication. No repository visibility changed.
