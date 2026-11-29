@@ -33,7 +33,7 @@ try:
    expect(saved).to_contain_text('2026-11-12')
    page.locator('#savedPoolSelect').select_option(OTHER)
    expect(saved).to_contain_text('2026-11-11')
-   assert '2026-11-12' not in saved.locator('article').inner_text()
+   assert '2026-11-12' not in page.locator('#savedHistoryResults > div > article.research-pool').inner_text()
    assert page.evaluate('document.documentElement.scrollWidth === innerWidth')
    assert external==[],external
    page.evaluate("document.body.insertAdjacentHTML('afterbegin','<p style=\"padding:16px;color:#f6c65b\">SYNTHETIC SAVED-HISTORY UI TEST — NOT GENUINE CAKE RECORDS</p>')")

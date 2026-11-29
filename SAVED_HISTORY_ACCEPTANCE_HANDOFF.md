@@ -88,3 +88,9 @@ Retry-After even when429 is returned before the Node gateway. A90second header i
 not reduced to30seconds; the regression confirms no second request after35seconds.
 Independent lookups capture their own abort controller and reject malformed preferred
 pools before requesting data. No automatic retry loop was introduced.
+
+Browser run46279219955 passed the full existing8route/11viewport flow, then the
+new test's broad article locator matched nested evidence articles. Scoped that
+assertion to the selected outer research-pool card; retained the assertion that
+the old pool timestamp is absent after switching pools. This is a test selector
+correction, not evidence of a hosted or provider failure.
