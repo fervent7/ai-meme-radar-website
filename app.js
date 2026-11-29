@@ -221,7 +221,7 @@ renderLivePair=(pair)=>pairCard(pair,true);for(const [chain,pairs] of groups){pa
 }}
 $('searchBtn').addEventListener('click',()=>research({chain:$('network')?.value || undefined}));
 $('address').addEventListener('keydown',e=>{if(e.key==='Enter')research({chain:$('network')?.value || undefined})});
-if (typeof window.location?.search === 'string') {
+if (typeof window.location?.search === 'string' && new URLSearchParams(window.location.search).get('source') !== 'saved') {
  const params = new URLSearchParams(window.location.search);
  const address = params.get('address');
  const chain = params.get('chain');

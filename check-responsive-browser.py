@@ -43,7 +43,7 @@ const onchain = {
   ]
  })]
 };
-const server = testServer({password:'browser-fixture', radarKey:'backend-fixture',
+const server = testServer({password:'browser-fixture', radarKey:'backend-fixture', historyCacheMs:0,
  request: async url => Response.json(new URL(url).pathname === '/api/research/snapshot' ? {
   status:'READY',scan_completed_at_utc:new Date(Date.now()-1000).toISOString(),
   stale_after_seconds:45,stale:false,tokens:[{chain,address,symbol:'WHALE',name:'Whale Pad'}]

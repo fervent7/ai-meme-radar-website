@@ -36,7 +36,9 @@ jobs:
           python -m pip install playwright==1.62.0
           python -m playwright install --with-deps chromium
       - name: Test six routes and authenticated history at nine viewport sizes
-        run: python check-responsive-browser.py
+        run: |
+          python check-responsive-browser.py
+          python check-saved-history-browser.py
       - name: Build and verify informational release candidate
         run: |
           node build-informational-release.cjs release-candidate

@@ -32,7 +32,7 @@ function historyFixture() {
 }
 
 async function start(t, request, revision) {
-  const server = testServer({ password: 'website-fixture', radarKey: 'upstream-fixture', request, revision });
+  const server = testServer({ password: 'website-fixture', radarKey: 'upstream-fixture', request, revision, historyCacheMs:0 });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   t.after(() => new Promise(resolve => server.close(resolve)));
@@ -107,8 +107,12 @@ test('throttling and conflicting saved evidence produce controlled error states'
   const throttled = await get();
   assert.equal(throttled.status, 429);
   assert.equal(throttled.headers.get('Retry-After'), '45');
-  assert.deepEqual(await throttled.json(), { status: 'RETRY_LATER', observations: [], retry_after_seconds: 45 });
-  const conflict = await get();
+  const payload=await throttled.json();
+  assert.equal(payload.status,'RETRY_LATER');assert.equal(payload.retry_after_seconds,45);
+  assert.equal(payload.diagnostic.origin,'UPSTREAM_UNATTRIBUTED');
+  assert.equal((await get()).status,429);assert.equal(calls,1);
+  const conflictOrigin=await start(t,async()=>{const data=historyFixture();data.pools[0].observations[1].holder_count=76;return Response.json(data);});
+  const conflict=await fetch(conflictOrigin+path,{headers:{authorization}});
   assert.equal(conflict.status, 503);
   assert.deepEqual(await conflict.json(), { status: 'UNAVAILABLE' });
 });
@@ -118,7 +122,7 @@ test('Radar authentication failure is separate from website sign-in', async t =>
   const response = await fetch(origin + path, { headers: { authorization } });
   assert.equal(response.status, 503);
   assert.equal(response.headers.get('www-authenticate'), null);
-  assert.deepEqual(await response.json(), { status: 'BACKEND_AUTH_REQUIRED', observations: [] });
+  const body=await response.json();assert.equal(body.status,'BACKEND_AUTH_REQUIRED');assert.equal(body.diagnostic.upstream_http_status,401);
 });
 
 test('the test gateway identifies its revision and recovers from an upstream timeout', async t => {
@@ -481,7 +485,7 @@ test('history gateway refuses upstream redirects and withholds destination detai
   assert.equal(calls, 1);
   assert.equal(response.status, 503);
   assert.equal(response.headers.get('location'), null);
-  assert.deepEqual(await response.json(), { status: 'UNAVAILABLE', observations: [] });
+  const body=await response.json();assert.equal(body.status,'UNAVAILABLE');assert.deepEqual(body.observations,[]);
 });
 
 test('gateway preserves the authenticated Radar SQLite response contract', async t => {

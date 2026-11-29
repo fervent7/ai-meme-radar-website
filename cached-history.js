@@ -290,7 +290,7 @@
     }
   }
 
-  function mount(card) {
+  function mount(card, {auto=false} = {}) {
     const { chain, pool, token } = card.dataset;
     if (!window.RADAR_CACHED_HISTORY_ENABLED || !supportedChains.has(chain) || !pool || !token) return;
     const wrapper = create('section');
@@ -399,10 +399,12 @@
       });
     }
 
-    let retryAt = 0;
+    let retryAt = 0, historyOrigin = '', requestId = '';
     function showCooldown() {
       const seconds = Math.ceil((retryAt - Date.now()) / 1000);
       status.textContent = 'History service is busy. Try again in ' + seconds + (seconds === 1 ? ' second.' : ' seconds.');
+      if(historyOrigin)status.textContent+=' Source: '+historyOrigin+'.';
+      if(requestId)status.textContent+=' Request: '+requestId+'.';
       if (panel.childElementCount) status.textContent += ' Showing the last saved observations loaded.';
     }
 
@@ -430,7 +432,12 @@
           return;
         }
         if (response.status === 429) {
+          const failure=await response.json?.().catch(()=>null);
           const delay = Number(response.headers.get('Retry-After'));
+          const origins={GATEWAY_COOLDOWN:'gateway cooldown',UPSTREAM_UNATTRIBUTED:'upstream layer unconfirmed',RADAR_APPLICATION:'Radar application'};
+          const id=failure?.diagnostic?.request_id;
+          historyOrigin=origins[failure?.diagnostic?.origin]||'response origin unconfirmed';
+          requestId=typeof id==='string'&&/^[a-f0-9-]{36}$/.test(id)?id:'';
           retryAt = Date.now() + (Number.isSafeInteger(delay) && delay > 0 ? delay : 30) * 1000;
           showCooldown();
           return;
@@ -478,6 +485,7 @@
         button.disabled = false;
       }
     });
+    if(auto)button.click();
   }
 
   window.RadarCachedHistory = { mount };

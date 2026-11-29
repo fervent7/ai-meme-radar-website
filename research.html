@@ -63,6 +63,11 @@
         <button class="primary search-btn" id="searchBtn" type="button">Research token</button>
       </div>
       <p class="search-help" id="searchHelp" role="status">Search Solana, BNB Smart Chain, Base, Ethereum and other indexed networks.</p>
+      <div class="saved-history-controls">
+        <button id="savedHistorySearch" class="outline" type="button">Open saved history</button>
+        <p id="savedHistoryStatus" class="search-help" role="status">Read saved observations independently of market refresh. Select one network first.</p>
+        <div id="savedHistoryResults" class="research-results" aria-live="polite"></div>
+      </div>
       <div class="live-market-controls">
         <button id="liveRefreshToggle" class="outline" type="button" aria-pressed="false" aria-controls="researchResults" aria-describedby="liveRefreshHelp">Pause automatic refresh</button>
         <p id="liveRefreshHelp" class="search-help">Pause market requests while reviewing saved evidence. This control applies only to this page.</p>
@@ -97,6 +102,7 @@
 </section>
   </main>
   <footer class="wrap"><p>© <span id="year"></span> AI Meme Radar · Research Before Risk</p><nav class="footer-links" aria-label="More information"><a href="community.html">Community</a><a href="roadmap.html">Roadmap</a><a href="liquidity.html">Liquidity Intelligence</a><a href="intelligence.html">Intelligence examples</a><a href="products.html">Commercial ecosystem</a><a href="research.html">Research Terminal</a><a href="index.html">Home</a><a href="investors.html">Investors</a><a href="roadmap.html#wallet-portfolio">Wallet &amp; Portfolio · planned</a><a href="roadmap.html#automated-trading">Public trading · future</a><a href="community.html#support">Support &amp; About</a></nav><div class="community-links"><a href="https://x.com/aimemeradar">X</a><a href="https://t.me/AIMemeRadarCommunity">Telegram</a></div></footer>
+<script src="saved-history-search.js" defer></script>
 </body>
 </html>
 

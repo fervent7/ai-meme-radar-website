@@ -281,7 +281,7 @@ function projectOnchain(data, target) {
       synthetic_example:data.fixture_scope==='SYNTHETIC_CONTRACT_ONLY_NOT_CHAIN_OBSERVATION'} };
 }
 
-async function loadHistory(target, key, request = fetch, onchain = false) {
+async function loadHistory(target, key, request = fetch, onchain = false, index = false) {
   const upstream = new URL(onchain ? ONCHAIN_URL : HISTORY_URL);
   upstream.search = new URLSearchParams(onchain ? { address: target.address, pool: target.pool }
     : { chain: target.chain, address: target.address });
@@ -292,22 +292,39 @@ async function loadHistory(target, key, request = fetch, onchain = false) {
       redirect: 'manual',
       signal
     });
+    const diagnostic={origin:response.headers.get('X-Radar-History-Hop')||'UNATTRIBUTED',
+      request_id:response.headers.get('X-Radar-Request-Id')||null,
+      backend_revision:response.headers.get('X-Radar-Backend-Revision')||'UNREPORTED',upstream_http_status:response.status};
     if (!response.ok) {
       await response.body?.cancel();
       if (response.status === 401 || response.status === 403) {
-        return { status: 'BACKEND_AUTH_REQUIRED', observations: [] };
+        return { status: 'BACKEND_AUTH_REQUIRED', observations: [], diagnostic };
       }
       if (response.status === 429) {
         const header = response.headers.get('Retry-After') ?? '';
         const seconds = /^\d+$/.test(header) ? Number(header)
           : Math.ceil((Date.parse(header) - Date.now()) / 1000);
         const retryAfter = Number.isSafeInteger(seconds) && seconds > 0 ? seconds : 30;
-        return { status: 'RETRY_LATER', observations: [], retry_after_seconds: retryAfter };
+        return { status: 'RETRY_LATER', observations: [], retry_after_seconds: retryAfter, diagnostic };
       }
-      return { status: 'UNAVAILABLE', observations: [] };
+      return { status: 'UNAVAILABLE', observations: [], diagnostic };
     }
     const data = await readBounded(response);
-    return onchain ? projectOnchain(data, target) : projectHistory(data, target);
+    if(index){
+      if(data?.chain!==target.chain||!matches(target.chain,data.contract_address,target.address)||!Array.isArray(data.pools)||data.pools.length>200||data.storage_error)throw Error('Invalid pool index');
+      const pools=[],seen=new Set();
+      for(const entry of data.pools){
+        if(!validAddress(target.chain,entry?.pool_address))throw Error('Invalid pool identity');
+        const canonical=target.chain==='solana'?entry.pool_address:entry.pool_address.toLowerCase();
+        if(seen.has(canonical))throw Error('Duplicate pool identity');seen.add(canonical);
+        const history=projectHistory(data,{...target,pool:entry.pool_address});
+        pools.push({pool_address:entry.pool_address,status:history.status,returned_observations:history.observations.length,
+          latest_observed_at_utc:history.observations[0]?.observed_at_utc||null});
+      }
+      pools.sort((a,b)=>(b.latest_observed_at_utc||'').localeCompare(a.latest_observed_at_utc||'')||a.pool_address.localeCompare(b.pool_address));
+      return {status:pools.length?'READY':'EMPTY',chain:target.chain,token_address:target.address,pools,diagnostic};
+    }
+    return {...(onchain ? projectOnchain(data, target) : projectHistory(data, target)),diagnostic};
   } catch (error) {
     if (signal.aborted || error?.name === 'TimeoutError') {
       return { status: 'BACKEND_TIMEOUT', observations: [] };
@@ -316,5 +333,9 @@ async function loadHistory(target, key, request = fetch, onchain = false) {
   }
 }
 
-module.exports = { readTarget, loadHistory };
+function readAsset(params){
+ if(params.size!==2||!CHAINS.has(params.get('chain'))||!validAddress(params.get('chain'),params.get('address')))return null;
+ return {chain:params.get('chain'),address:params.get('address')};
+}
+module.exports = { readTarget, readAsset, loadHistory };
 

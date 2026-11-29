@@ -4,11 +4,14 @@ const { createHash, timingSafeEqual } = require('node:crypto');
 const { readFile } = require('node:fs/promises');
 const { createServer } = require('node:http');
 const { join } = require('node:path');
-const { readTarget, loadHistory } = require('./radar-history.cjs');
+const { readTarget, readAsset, loadHistory } = require('./radar-history.cjs');
 
 const { createSnapshotLoader } = require('./radar-snapshot.cjs');
 
+const {createHistoryTransport}=require('./history-transport.cjs');
+
 const ASSETS = new Map([
+  ['/saved-history-search.js','saved-history-search.js'],
   ['/products.html','products.html'], ['/research.html','research.html'], ['/intelligence.html','intelligence.html'],
   ['/liquidity.html','liquidity.html'], ['/roadmap.html','roadmap.html'],
   ['/community.html','community.html'], ['/site.js','site.js'],
@@ -43,9 +46,10 @@ const TEST_HEADERS = {
   'Referrer-Policy': 'no-referrer'
 };
 
-function testServer({ password, radarKey, request, revision }) {
+function testServer({ password, radarKey, request, revision, historyCacheMs=3000 }) {
   if (!password || !radarKey || password === radarKey) throw Error('Set distinct website and Radar test credentials');
   const loadSnapshot = createSnapshotLoader({ request });
+  const historyRequest=createHistoryTransport({request,cacheMs:historyCacheMs,log:entry=>console.info(JSON.stringify(entry))});
   const commit = typeof revision === 'string' && /^[a-f0-9]{40}$/.test(revision) ? revision : null;
   const expected = digest('Basic ' + Buffer.from('reviewer:' + password).toString('base64'));
 
@@ -74,16 +78,19 @@ function testServer({ password, radarKey, request, revision }) {
         return json(code, snapshot, code === 429 ? {'Retry-After':String(snapshot.retry_after_seconds)} : undefined);
       }
       const onchain = url.pathname === '/api/radar/onchain-history';
-      if (onchain || url.pathname === '/api/radar/history') {
+      const index=url.pathname==='/api/radar/history-pools';
+      if (index || onchain || url.pathname === '/api/radar/history') {
         if (req.method !== 'GET') return json(405, { status: 'METHOD_NOT_ALLOWED' });
-        const target = readTarget(url.searchParams);
+        const target = index?readAsset(url.searchParams):readTarget(url.searchParams);
         if (!target || (onchain && target.chain !== 'solana')) return json(400, { status: 'INVALID_TARGET' });
-        const history = await loadHistory(target, radarKey, request, onchain);
+        const history = await loadHistory(target, radarKey, historyRequest, onchain, index);
         const code = {
           READY: 200, EMPTY: 200, RETRY_LATER: 429, BACKEND_TIMEOUT: 504
         }[history.status] ?? 503;
         const headers = code === 429 ? { 'Retry-After': String(history.retry_after_seconds) } : undefined;
-        return json(code, history, headers);
+        return json(code, history, {...headers,'X-Radar-Gateway-Revision':commit||'UNREPORTED',
+         'X-Radar-History-Hop':history.diagnostic?.origin||'GATEWAY_VALIDATION',
+         ...(history.diagnostic?.request_id?{'X-Radar-Request-Id':history.diagnostic.request_id}:{})});
       }
       if (!['GET', 'HEAD'].includes(req.method)) return json(405, { status: 'METHOD_NOT_ALLOWED' });
       const file = ASSETS.get(url.pathname);

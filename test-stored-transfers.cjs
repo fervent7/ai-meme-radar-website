@@ -45,7 +45,7 @@ test('journal errors stay visible without payload, and legacy responses have no 
 test('authenticated server withholds a malformed transfer response as503 without partial evidence',async t=>{
   const {testServer}=require('./website-test-server.cjs');const {once}=require('node:events');
   const d=fixture();let calls=0;
-  const server=testServer({password:'fixture',radarKey:'backend-fixture',request:async()=>{calls++;return Response.json(d);}});
+  const server=testServer({password:'fixture',radarKey:'backend-fixture',historyCacheMs:0,request:async()=>{calls++;return Response.json(d);}});
   server.listen(0,'127.0.0.1');await once(server,'listening');
   t.after(()=>new Promise(resolve=>server.close(resolve)));
   const url='http://127.0.0.1:'+server.address().port+'/api/radar/onchain-history?'+new URLSearchParams(target);
