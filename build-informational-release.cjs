@@ -14,6 +14,7 @@ function build(output,{source=__dirname,revision=process.env.GITHUB_SHA||null}={
  const dir=path.resolve(output);fs.mkdirSync(dir,{recursive:false});
  for(const name of FILES){let bytes=fs.readFileSync(path.join(source,name));
   if(name==='index.html')bytes=Buffer.from(informationalHome(bytes.toString()));
+  if(name.endsWith('.html'))bytes=Buffer.from(bytes.toString().replace(/<a\b[^>]*href="https:\/\/github\.com\/fervent7\/(?:ai-meme-radar|personal-bsc-auto-trader)(?=\/|")[^"]*"[^>]*>[\s\S]*?<\/a>/g,'<span>Backend/private-project evidence requires owner access; public service acceptance remains pending.</span>'));
   if(name==='config.js')bytes=Buffer.from('// Informational candidate: no worker/gateway connection or credentials.\nwindow.RADAR_API_BASE = "";\nwindow.RADAR_CACHED_HISTORY_ENABLED = false;\n');
   fs.writeFileSync(path.join(dir,name),bytes,{flag:'wx'});
  }
