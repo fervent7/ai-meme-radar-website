@@ -37,7 +37,17 @@ jobs:
           python -m playwright install --with-deps chromium
       - name: Test six routes and authenticated history at nine viewport sizes
         run: python check-responsive-browser.py
+      - name: Build and verify informational release candidate
+        run: |
+          node build-informational-release.cjs release-candidate
+          python check-informational-release.py
       - uses: actions/upload-artifact@v4
         with:
           name: responsive-whale-pad
-          path: browser-evidence/*.png
+          path: |
+            browser-evidence/*.png
+            browser-evidence/informational-browser-report.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: informational-release-candidate
+          path: release-candidate/
