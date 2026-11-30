@@ -51,6 +51,20 @@ try:
    assert len(calls)==before,'Saved-only mode requested indexed provider'
    page.goto(origin+'/research.html?source=saved&address='+MISSING)
    expect(page.locator('#savedHistoryStatus')).to_contain_text('Missing evidence does not mean zero')
+   held_calls=[]
+   def held_metadata(route):
+    route.fulfill(json={'status':'READY','asset_address':ASSET,'targets':[{'chain':'bsc','asset_address':ASSET,'pool_address':POOL,'status':'EVIDENCE_HELD','liquidity_usd':999999,'liquidity_source':'HISTORICAL_DEXSCREENER_REPORTED'}]})
+   def unexpected_history(route):
+    held_calls.append(route.request.url);route.abort()
+   page.route('**/api/radar/history-targets?*',held_metadata)
+   page.route('**/api/radar/history?*',unexpected_history)
+   page.goto(origin+'/research.html?source=saved&address='+ASSET)
+   expect(page.locator('#savedHistoryResults')).to_contain_text('Saved evidence HELD')
+   expect(page.locator('#savedPoolSelect')).to_contain_text('Liquidity unknown')
+   assert len(calls)==before,'Held saved-only lookup requested market provider'
+   assert held_calls==[],'Held metadata auto-loaded history'
+   page.unroute('**/api/radar/history-targets?*',held_metadata)
+   page.unroute('**/api/radar/history?*',unexpected_history)
    rate_calls=[]
    def limited(route):
     rate_calls.append(1);route.fulfill(status=429,json={'status':'RETRY_LATER'},headers={'Retry-After':'90'})

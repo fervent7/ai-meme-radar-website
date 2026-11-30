@@ -25,7 +25,7 @@
   const select=element('select'),label=element('label','Selected pool — ranked by available reported liquidity');select.id='savedPoolSelect';label.htmlFor=select.id;
   for(const pool of choice.pools){
    const value=pool.liquidity_usd===null?'Liquidity unknown':'$'+pool.liquidity_usd.toLocaleString('en-US',{maximumFractionDigits:2});
-   const option=element('option',pool.pool_address+' · '+value+' · '+pool.liquidity_basis+(pool.saved?' · saved':' · indexed only'));
+   const option=element('option',pool.pool_address+' · '+value+' · '+pool.liquidity_basis+(pool.saved_held?' · saved evidence HELD':pool.saved?' · saved':' · indexed only'));
    option.value=pool.pool_address;select.append(option);
   }
   if(current.preferredPool){
@@ -41,10 +41,14 @@
    if(selected.observed_at_utc)card.append(element('p','Original saved metadata time: '+selected.observed_at_utc));
    detail.replaceChildren(card);
    if(!selected.saved)card.append(element('p',current.savedOK?'No returned saved observations match this exact pool. An indexed listing is not saved evidence.':'Saved evidence could not be checked for this pool; it is not labelled empty.'));
-   root.RadarCachedHistory?.mount(card,{auto:current.savedOK&&selected.saved});
+   if(selected.saved_held){
+    const held=element('p','Saved evidence HELD: conflicting or unvalidated records cannot be loaded automatically. Any indexed liquidity shown is a separate provider-reported observation, not clearance.');
+    held.className='history-held';held.setAttribute('role','alert');card.append(held);
+   }else root.RadarCachedHistory?.mount(card,{auto:current.savedOK&&selected.saved});
+   status.textContent=(selected.saved_held?'Discovery completed; saved evidence HELD for this exact chain and pool.':current.savedOnly?'Saved pools loaded independently of market refresh.':current.marketStatus==='READY'?'Indexed and saved discovery completed for the selected evidence context.':'Saved target discovery completed; indexed discovery remains unavailable.')+(current.savedOK?' Original times remain authoritative.':' Saved evidence remains unavailable.')+savedNote;
   }
   select.addEventListener('change',()=>{const query=new URLSearchParams({source:current.savedOnly?'saved':'unified',chain:choice.chain,address:current.address,pool:select.value});root.history.replaceState(null,'',root.location.pathname+'?'+query+(root.location.hash||''));current.preferredPool=select.value;show();});
-  show();status.textContent=(current.savedOnly?'Saved pools loaded independently of market refresh.':current.marketStatus==='READY'?'Indexed and saved discovery completed for the selected evidence context.':'Saved target discovery completed; indexed discovery remains unavailable.')+(current.savedOK?' Original times remain authoritative.':' Saved evidence remains unavailable.')+savedNote;
+  show();
  }
  async function begin({address,chain='',seq=null,pairs=[],marketPending=false,savedOnly=true,preferredPool=null,marketStatus='READY'}){
   if(!root.RADAR_CACHED_HISTORY_ENABLED){status.textContent='Saved research requires the authenticated test gateway.';return;}

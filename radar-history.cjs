@@ -353,10 +353,14 @@ async function loadSavedTargets(address,key,request=fetch){
   if(!['READY','EMPTY'].includes(data?.status)||data.scope!=='SAVED_CANDIDATE_METADATA_ONLY'||data.asset_address!==address||data.security_clearance!==false||data.transaction_authorized!==false||!Array.isArray(data.targets)||data.targets.length>200)throw Error('Invalid saved targets');
   const model=require('./unified-search.js');model.merge(address,[],data.targets);
   if((data.status==='EMPTY')!==(data.targets.length===0))throw Error('Contradictory empty state');
-  return {status:data.status,asset_address:address,targets:data.targets.map(x=>({chain:x.chain,asset_address:x.asset_address,pool_address:x.pool_address,status:['SAVED','EVIDENCE_HELD'].includes(x.status)?x.status:'EVIDENCE_HELD',
-    returned_observations:Number.isSafeInteger(x.returned_observations)&&x.returned_observations>=0&&x.returned_observations<=24?x.returned_observations:null,
-    liquidity_usd:timestamp(x.latest_observed_at_utc)&&Date.parse(x.latest_observed_at_utc)<=Date.now()?model.amount(x.liquidity_usd):null,
-    liquidity_source:x.liquidity_source==='HISTORICAL_DEXSCREENER_REPORTED'?x.liquidity_source:'UNAVAILABLE',latest_observed_at_utc:timestamp(x.latest_observed_at_utc)}))};
+  return {status:data.status,asset_address:address,targets:data.targets.map(x=>{
+    const usable=x.status==='SAVED'&&timestamp(x.latest_observed_at_utc)&&Date.parse(x.latest_observed_at_utc)<=Date.now();
+    return {chain:x.chain,asset_address:x.asset_address,pool_address:x.pool_address,status:usable?'SAVED':'EVIDENCE_HELD',
+      returned_observations:usable&&Number.isSafeInteger(x.returned_observations)&&x.returned_observations>=0&&x.returned_observations<=24?x.returned_observations:0,
+      liquidity_usd:usable?model.amount(x.liquidity_usd):null,
+      liquidity_source:usable&&x.liquidity_source==='HISTORICAL_DEXSCREENER_REPORTED'?x.liquidity_source:'UNAVAILABLE',
+      latest_observed_at_utc:usable?timestamp(x.latest_observed_at_utc):null};
+  })};
  }catch{return {status:signal.aborted?'BACKEND_TIMEOUT':'UNAVAILABLE'};}
 }
 module.exports = { readTarget, readAsset, loadHistory, loadSavedTargets };

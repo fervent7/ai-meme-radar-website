@@ -45,3 +45,22 @@ test('repeated indexed queries coalesce and cache; Retry-After blocks other addr
  let rateCalls=0;const limited=M.createIndexedReader({clock:()=>now,request:async()=>{rateCalls++;return new Response('',{status:429,headers:{'Retry-After':'90'}});}});
  assert.equal((await limited(asset)).status,429);now=35000;assert.equal((await limited(other)).headers.get('Retry-After'),'55');assert.equal(rateCalls,1);
 });
+
+test('held metadata cannot rank from saved values or silently become usable',()=>{
+ for(const status of ['EVIDENCE_HELD','UNKNOWN',undefined]){
+  const row=M.merge(asset,[],[{...saved('bsc',pool,999),status}])[0];
+  assert.equal(row.saved_held,true);assert.equal(row.saved_liquidity,null);
+  assert.equal(row.observed_at_utc,null);assert.equal(row.liquidity_usd,null);
+ }
+ const row=M.merge(asset,[pair('bsc',pool,100)],[{...saved('bsc',pool,999),status:'EVIDENCE_HELD'}])[0];
+ assert.equal(row.saved_held,true);assert.equal(row.liquidity_usd,100);
+ assert.equal(row.liquidity_basis,'INDEXED_REPORTED');
+});
+test('gateway held metadata strips liquidity and clocks before browser projection',async()=>{
+ const {loadSavedTargets}=require('./radar-history.cjs');
+ const result=await loadSavedTargets(asset,'fixture',async()=>Response.json({
+  status:'READY',scope:'SAVED_CANDIDATE_METADATA_ONLY',asset_address:asset,
+  targets:[{...saved('bsc',pool,999),status:'EVIDENCE_HELD'}],security_clearance:false,transaction_authorized:false}));
+ assert.equal(result.targets[0].status,'EVIDENCE_HELD');assert.equal(result.targets[0].liquidity_usd,null);
+ assert.equal(result.targets[0].latest_observed_at_utc,null);assert.equal(result.targets[0].returned_observations,0);
+});
