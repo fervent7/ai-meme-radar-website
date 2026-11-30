@@ -15,7 +15,7 @@
    holders:'Load saved research or on-chain evidence. Exact holder counts and growth require their own verified source records.',
    liquidity:'Reported pool balances and saved reserves are research evidence. Executable depth and price impact remain unavailable.',
    risk:'Inspect the original evidence and unknowns. This view does not independently clear a token or authorize trading.',
-   passport:'Token-specific passport service is unavailable. The separate passport example is synthetic and does not use this token.'};
+   passport:'Load exact saved research to inspect this token’s evidence dossier and original timeline. PVI is not issued; missing security, expiry or revocation evidence stays unavailable. The separate example remains synthetic.'};
   function apply(){
    for(const item of results.querySelectorAll('.research-primary > .research-stats'))item.setAttribute('data-research-views','overview');
    for(const item of results.querySelectorAll('.research-primary > section.research-note'))item.setAttribute('data-research-views','liquidity risk');

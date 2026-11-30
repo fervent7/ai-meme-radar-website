@@ -56,16 +56,15 @@ changed SDK/API. Do not copy the SDK-version rule across unrelated language SDKs
 No fixed public price amounts are embedded or published. The owner-created EUR
 sandbox amounts remain private draft proposals, not approved binding prices.
 
-## Missing values and server-only environment names
+## Owner-supplied Price IDs and remaining server-only configuration
 
-All are absent from this repository; no secret values should be committed or sent
-in chat. There are no active placeholder Price IDs, guessed products or fallback
+The owner supplied both sandbox Price IDs on30November. They are known configuration inputs, not missing information; sandbox API verification has NOT_RUN. Do not request them again. Server-only runtime configuration remains unverified; no secret values should be committed or sent in chat. There are no active placeholder Price IDs, guessed products or fallback
 keys. Missing configuration fails closed.
 
 | Name | Missing input / scope |
 | --- | --- |
-| STRIPE_TEST_PRICE_PRO | exact price_ identifier for Intelligence Pro, EUR/month, correct sandbox |
-| STRIPE_TEST_PRICE_STUDIO | exact distinct price_ identifier for Intelligence Studio, EUR/month, same sandbox |
+| STRIPE_TEST_PRICE_PRO | owner-supplied Intelligence Pro Price ID known; set only in approved sandbox backend, then verify EUR/month and correct sandbox |
+| STRIPE_TEST_PRICE_STUDIO | owner-supplied distinct Intelligence Studio Price ID known; verify same sandbox and EUR/month |
 | STRIPE_SECRET_KEY | that sandbox's test secret; live keys rejected |
 | STRIPE_WEBHOOK_SECRET | signing secret for the exact snapshot event destination |
 | STRIPE_TEST_RETURN_ORIGIN | approved HTTPS origin, no path/query/fragment/userinfo; existing TEST gateway is a candidate only |
@@ -100,16 +99,31 @@ password and Radar backend key stay separate from billing keys and customer auth
    multi-instance reconciliation, real sandbox API lifecycle and customer-facing
    invoice/account/portal UX acceptance remain outstanding. No live graduation.
 
-## Android owner steps — safe now
+## Owner setup state — no repeated mobile customer or Price ID request
 
-1. Open Stripe Dashboard and select the **same Sandbox** used to create the two
-   recurring products. Do not switch to live mode or activate real payments.
-2. Product catalogue → Intelligence Pro → its recurring EUR monthly price →
-   copy **Price ID** (price_, not prod_). Repeat for Intelligence Studio.
-3. The two Price IDs are non-secret configuration and may be supplied for review.
-   Do not send API keys or signing secrets, screenshots showing them, or card data.
-4. Do not change Render settings or deploy yet. Account/store integration and
-   separately approved TEST deployment must precede hosted checkout testing.
+The owner has supplied both Price IDs, activated the sandbox customer portal and
+configured branding. These are owner-reported setup facts, not verified API or
+hosted lifecycle acceptance. Manual customer creation on Android is unnecessary.
+The current fixture adapter still requires a prebound customer; **first Checkout
+customer creation is NOT_IMPLEMENTED** and is an engineering blocker, not an
+owner action. Implement durable authenticated checkout intents, Stripe-created
+customer binding and signed canonical reconciliation before requesting a trial.
+A redirect or browser-provided user/customer ID must never establish ownership.
+
+Do not change Render settings or deploy now. After genuine account authentication,
+approved isolated durable storage and owner-approved TEST deployment exist, set
+STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET server-side in that same sandbox;
+never send values through chat. Set the two known IDs in STRIPE_TEST_PRICE_PRO and
+STRIPE_TEST_PRICE_STUDIO and pin STRIPE_TEST_RETURN_ORIGIN to the approved HTTPS
+origin. No publishable key is needed. The default profile remains disconnected.
+
+Immediate prorated upgrades, period-end downgrades and portal cancellation settings
+are **NOT_IMPLEMENTED / NOT_VERIFIED**. The existing portal session creator does
+not prove these behaviours. Add SDK-validated lifecycle operations and durable
+scheduled-change/reconciliation tests, then verify genuine sandbox invoices and
+webhooks before claiming acceptance. Existing signed failure/renewal fixture tests
+are partial evidence only. Free Research requires no card; Enterprise/API remains
+contact-sales planning. No public prices or real checkout are approved here.
 
 ## Webhook setup — only after approved connected TEST candidate
 

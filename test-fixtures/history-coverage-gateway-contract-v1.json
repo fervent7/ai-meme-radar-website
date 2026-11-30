@@ -65,7 +65,8 @@
               "source": "DexScreener token-pairs API",
               "observed_at_utc": "2026-11-11T11:59:00+00:00",
               "reason": "EVIDENCE_ACCEPTED",
-              "freshness": "WITHIN_BOUND"
+              "freshness": "WITHIN_BOUND",
+              "fresh_until_utc": "2026-11-11T12:01:00+00:00"
             },
             "volume_5m_usd": {
               "verification": "REPORTED",
@@ -73,7 +74,8 @@
               "source": "DexScreener token-pairs API",
               "observed_at_utc": "2026-11-11T11:59:00+00:00",
               "reason": "EVIDENCE_ACCEPTED",
-              "freshness": "WITHIN_BOUND"
+              "freshness": "WITHIN_BOUND",
+              "fresh_until_utc": "2026-11-11T12:01:00+00:00"
             },
             "buys_5m": {
               "verification": "UNAVAILABLE",
@@ -81,7 +83,8 @@
               "source": null,
               "observed_at_utc": null,
               "reason": "METRIC_MISSING",
-              "freshness": "MISSING"
+              "freshness": "MISSING",
+              "fresh_until_utc": null
             },
             "sells_5m": {
               "verification": "UNAVAILABLE",
@@ -89,7 +92,8 @@
               "source": null,
               "observed_at_utc": null,
               "reason": "METRIC_MISSING",
-              "freshness": "MISSING"
+              "freshness": "MISSING",
+              "fresh_until_utc": null
             },
             "holder_count": {
               "verification": "VERIFIED",
@@ -97,7 +101,8 @@
               "source": "Helius getTokenAccounts",
               "observed_at_utc": "2026-11-11T11:59:00+00:00",
               "reason": "EVIDENCE_ACCEPTED",
-              "freshness": "WITHIN_BOUND"
+              "freshness": "WITHIN_BOUND",
+              "fresh_until_utc": "2026-11-11T12:01:00+00:00"
             },
             "unique_buyers_5m": {
               "verification": "UNAVAILABLE",
@@ -105,7 +110,8 @@
               "source": null,
               "observed_at_utc": null,
               "reason": "METRIC_MISSING",
-              "freshness": "MISSING"
+              "freshness": "MISSING",
+              "fresh_until_utc": null
             },
             "holder_growth_pct": {
               "verification": "VERIFIED",
@@ -114,6 +120,7 @@
               "observed_at_utc": "2026-11-11T11:59:00+00:00",
               "reason": "EVIDENCE_ACCEPTED",
               "freshness": "WITHIN_BOUND",
+              "fresh_until_utc": "2026-11-11T12:01:00+00:00",
               "window": {
                 "verified_observations": 2,
                 "start_observed_at_utc": "2026-11-11T11:58:00+00:00",
@@ -125,6 +132,9 @@
           "transaction_authorized": false,
           "input_basis": "SAVED_HISTORY",
           "current_security_clearance": false,
+          "pvi_issuance_status": "NOT_ISSUED",
+          "revocation_status": "NOT_CHECKED",
+          "freshness_basis": "SOURCE_OBSERVATION_TIME_NOT_PVI_EXPIRY",
           "reported_liquidity_window": {
             "verification": "REPORTED",
             "historical_only": true,
@@ -184,7 +194,8 @@
               "source": null,
               "observed_at_utc": null,
               "reason": "METRIC_MISSING",
-              "freshness": "MISSING"
+              "freshness": "MISSING",
+              "fresh_until_utc": null
             },
             "volume_5m_usd": {
               "verification": "UNAVAILABLE",
@@ -192,7 +203,8 @@
               "source": null,
               "observed_at_utc": null,
               "reason": "METRIC_MISSING",
-              "freshness": "MISSING"
+              "freshness": "MISSING",
+              "fresh_until_utc": null
             },
             "buys_5m": {
               "verification": "UNAVAILABLE",
@@ -200,7 +212,8 @@
               "source": null,
               "observed_at_utc": null,
               "reason": "METRIC_MISSING",
-              "freshness": "MISSING"
+              "freshness": "MISSING",
+              "fresh_until_utc": null
             },
             "sells_5m": {
               "verification": "UNAVAILABLE",
@@ -208,7 +221,8 @@
               "source": null,
               "observed_at_utc": null,
               "reason": "METRIC_MISSING",
-              "freshness": "MISSING"
+              "freshness": "MISSING",
+              "fresh_until_utc": null
             },
             "holder_count": {
               "verification": "UNAVAILABLE",
@@ -216,7 +230,8 @@
               "source": null,
               "observed_at_utc": null,
               "reason": "METRIC_MISSING",
-              "freshness": "MISSING"
+              "freshness": "MISSING",
+              "fresh_until_utc": null
             },
             "unique_buyers_5m": {
               "verification": "UNAVAILABLE",
@@ -224,7 +239,8 @@
               "source": null,
               "observed_at_utc": null,
               "reason": "METRIC_MISSING",
-              "freshness": "MISSING"
+              "freshness": "MISSING",
+              "fresh_until_utc": null
             },
             "holder_growth_pct": {
               "verification": "UNAVAILABLE",
@@ -232,13 +248,17 @@
               "source": null,
               "observed_at_utc": null,
               "reason": "METRIC_MISSING",
-              "freshness": "MISSING"
+              "freshness": "MISSING",
+              "fresh_until_utc": null
             }
           },
           "source_assurance": "TRUSTED_PRODUCER_ASSERTIONS",
           "transaction_authorized": false,
           "input_basis": "SAVED_HISTORY",
           "current_security_clearance": false,
+          "pvi_issuance_status": "NOT_ISSUED",
+          "revocation_status": "NOT_CHECKED",
+          "freshness_basis": "SOURCE_OBSERVATION_TIME_NOT_PVI_EXPIRY",
           "reported_liquidity_window": null,
           "evidence_reason": "CONFLICTING_RECORDS",
           "coverage": {

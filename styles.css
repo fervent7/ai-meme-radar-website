@@ -383,3 +383,11 @@ footer .community-links { justify-content: flex-end; }
 .saved-window-controls button{min-height:48px;flex:1;padding:.6rem}
 .saved-observation-explorer dt{color:#a6bbc9;margin-top:.5rem}
 .saved-observation-explorer dd{margin-left:0}
+
+.selected-passport{margin-top:1.5rem;padding:1rem;border:1px solid var(--border,#244657);border-radius:14px;overflow-wrap:anywhere}
+.selected-passport .saved-window-controls{display:flex;flex-wrap:wrap;gap:.5rem}
+.selected-passport button,.selected-passport select{min-height:48px;max-width:100%}
+.selected-passport button[aria-pressed="true"]{outline:2px solid #6cdae9;outline-offset:2px}
+.selected-passport label{display:block;margin-top:1rem}
+.selected-passport select{display:block;width:100%;margin-top:.5rem;background:#112535;color:#e5f6ff;padding:.5rem}
+.selected-passport dl{margin-top:.75rem}

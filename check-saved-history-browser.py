@@ -9,6 +9,12 @@ server=subprocess.Popen(['node','-e',r'''
 const {testServer}=require('./website-test-server.cjs');
 const [address,pool,other]=process.argv.slice(1);
 const data={chain:'bsc',contract_address:address,pools:[pool,other].map((p,i)=>({pool_address:p,observations:[0,1].map(j=>({chain:'bsc',contract_address:address,pool_address:p,source:'DexScreener token-pairs API',observed_at_utc:(i?'2026-11-11':'2026-11-12')+(j?'T12:00:00Z':'T11:00:00Z'),holder_status:'UNAVAILABLE',liquidity_usd:i?200:100,volume_5m_usd:j?0:null}))}))};
+for(const p of data.pools){
+ const time=p.observations.at(-1).observed_at_utc;
+ const metrics=Object.fromEntries(['liquidity_usd','volume_5m_usd','buys_5m','sells_5m','holder_count','unique_buyers_5m','holder_growth_pct'].map(name=>[name,{verification:'UNAVAILABLE',value:null,source:null,observed_at_utc:null,fresh_until_utc:null,freshness:'MISSING',reason:'METRIC_MISSING'}]));
+ metrics.liquidity_usd={verification:'UNAVAILABLE',value:null,source:'DexScreener token-pairs API',observed_at_utc:time,fresh_until_utc:new Date(Date.parse(time)+120000).toISOString(),freshness:'STALE',reason:'STALE_EVIDENCE'};
+ p.evidence_coverage={schema_version:1,scope:'RESEARCH_ONLY',input_basis:'SAVED_HISTORY',identity:{chain:'bsc',token_address:address,pool_address:p.pool_address},transaction_authorized:false,current_security_clearance:false,pvi_issuance_status:'NOT_ISSUED',revocation_status:'NOT_CHECKED',freshness_basis:'SOURCE_OBSERVATION_TIME_NOT_PVI_EXPIRY',evaluated_at_utc:new Date().toISOString(),max_age_seconds:120,metrics};
+}
 const server=testServer({password:'browser-fixture',radarKey:'backend-fixture',request:async()=>Response.json(data)});
 server.listen(0,'127.0.0.1',()=>console.log(server.address().port));
 ''',ASSET_ADDRESS,POOL,OTHER],stdout=subprocess.PIPE,text=True)
@@ -25,6 +31,8 @@ try:
    context.route('**/*',intercept)
    page=context.new_page()
    url=origin+'/research.html?source=saved&chain=bsc&address='+ASSET_ADDRESS+'&pool='+POOL
+   requests=[]
+   page.on('request',lambda request:requests.append(request.url))
    page.goto(url)
    expect(page.locator('#savedPoolSelect')).to_have_value(POOL)
    saved=page.locator('#savedHistoryResults')
@@ -37,8 +45,24 @@ try:
    expect(page.locator('.saved-observation-explorer')).to_contain_text('2026-11-12T11:00:00Z')
    slider.press('End')
    expect(page.locator('.saved-observation-explorer')).to_contain_text('Observation 2 of 2')
+   page.get_by_role('tab',name='Passport',exact=True).click()
+   dossier=page.get_by_role('region',name='Selected token passport evidence')
+   expect(dossier).to_contain_text('PVI NOT ISSUED')
+   expect(dossier).to_contain_text(POOL)
+   dossier.get_by_role('button',name='Unique buyer wallets',exact=True).click()
+   expect(dossier).to_contain_text('Evidence state: UNAVAILABLE')
+   expect(dossier).to_contain_text('Value at that assessment: Unavailable')
+   dossier.get_by_role('button',name='Reported liquidity',exact=True).click()
+   expect(dossier).to_contain_text('STALE')
+   expect(dossier).to_contain_text('2026-11-12T12:02:00.000Z')
+   before=len(requests)
+   page.get_by_label('Passport saved observation',exact=True).select_option('0')
+   expect(dossier.locator('dl')).to_contain_text('2026-11-12T11:00:00Z')
+   assert len(requests)==before
    page.locator('#savedPoolSelect').select_option(OTHER)
    expect(saved).to_contain_text('2026-11-11')
+   expect(page.get_by_role('region',name='Selected token passport evidence')).to_contain_text(OTHER)
+   expect(page.get_by_role('region',name='Selected token passport evidence')).not_to_contain_text(POOL)
    assert '2026-11-12' not in page.locator('#savedHistoryResults > div > article.research-pool').inner_text()
    assert page.evaluate('document.documentElement.scrollWidth === innerWidth')
    assert external==[],external

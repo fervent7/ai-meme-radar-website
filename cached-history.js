@@ -97,8 +97,53 @@
         create('p','At least two consecutive same-source liquidity observations are required. Missing values and source changes break the comparison.'));
     }
     movement.append(create('p','Historical reported values only. A change does not establish current reserves, a liquidity drain, coordinated selling or sellability.'));
-    section.append(grid, audit, movement, observationExplorer(observations));
+    section.append(grid, audit, movement, observationExplorer(observations), selectedPassport(history, identity));
     return section;
+  }
+
+  function selectedPassport(history, identity) {
+    const section=create('section');section.className='selected-passport';
+    section.setAttribute('data-research-views','passport');
+    section.setAttribute('aria-label','Selected token passport evidence');
+    section.append(create('h5','Living Token Passport · saved evidence dossier'),
+      create('strong','INCOMPLETE · PVI NOT ISSUED'),
+      create('p',identity.chain+' · Token '+identity.token+' · Pool '+identity.pool),
+      create('p','Original saved records for this exact selection. Research freshness deadlines are not PVI expiry. Independent attestation, trusted revocation checks and current security clearance are unavailable. No trading permission.'));
+    const inventory=history.evidence_inventory;
+    const sourceDetails=create('div');sourceDetails.setAttribute('role','status');sourceDetails.setAttribute('aria-live','polite');
+    const choices=create('div');choices.className='saved-window-controls';
+    const labels={liquidity_usd:'Reported liquidity',volume_5m_usd:'Five-minute volume',buys_5m:'Buy count',sells_5m:'Sell count',holder_count:'Holder count',unique_buyers_5m:'Unique buyer wallets',holder_growth_pct:'Holder growth'};
+    if(inventory?.status==='SAVED_SOURCE_INVENTORY'){
+      section.append(create('p','Backend evidence assessment: '+inventory.evaluated_at_utc+' · Producer assertions, not independent verification.'));
+      const buttons=[];
+      const inspect=(row,button)=>{
+        const expired=row.fresh_until_utc && Date.parse(row.fresh_until_utc)<=Date.now();
+        const verification=expired?'UNAVAILABLE':row.verification, freshness=expired?'STALE':row.freshness;
+        for(const item of buttons)item.setAttribute('aria-pressed',String(item===button));
+        sourceDetails.replaceChildren(create('h6',labels[row.name]),
+          create('p','Evidence state: '+verification+' · '+freshness),
+          create('p','Value at that assessment: '+(expired||row.value===null?'Unavailable':String(row.value))),
+          create('p','Source: '+(row.source||'Unavailable')),
+          create('p','Original source time: '+(row.observed_at_utc||'Unavailable')),
+          create('p','Research freshness deadline: '+(row.fresh_until_utc||'Unavailable')),
+          create('p','Buyer identity, security, revocation and PVI are not established by market volume or a holder count.'));
+      };
+      for(const row of inventory.metrics){const button=create('button',labels[row.name]);button.type='button';
+        button.setAttribute('aria-pressed','false');buttons.push(button);button.addEventListener('click',()=>inspect(row,button));choices.append(button);}
+      section.append(choices,sourceDetails);if(buttons.length)inspect(inventory.metrics[0],buttons[0]);
+    }else section.append(create('p','Source validity assessment unavailable from this backend revision. Historical values below do not establish current evidence or an issued passport.'));
+    const label=create('label','Original saved evidence timeline');
+    const select=create('select');select.setAttribute('aria-label','Passport saved observation');
+    const samples=history.observations.slice().reverse(),detail=create('dl');
+    for(let i=0;i<samples.length;i++){const option=create('option',samples[i].observed_at_utc);option.value=String(i);select.append(option);}
+    select.value=String(samples.length-1);
+    const show=()=>{const row=samples[Number(select.value)];if(!row)return;detail.replaceChildren();
+      for(const [key,value]of [['Market observation',row.observed_at_utc],['Market source',row.market_source||'Unavailable'],
+        ['Historical reported liquidity',formatUsd(row.liquidity_usd)],['Historical five-minute volume',formatUsd(row.volume_5m_usd)],
+        ['Saved holder lookup',row.holder_observed_at_utc||'Unavailable']])detail.append(create('dt',key),create('dd',value));};
+    select.addEventListener('change',show);label.append(select);section.append(label,detail,
+      create('p','Returned cache window only; not total token or pool history. Inspecting this timeline makes no new provider request.'));
+    show();return section;
   }
 
   function render(panel, history, identity) {

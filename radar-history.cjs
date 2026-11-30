@@ -87,6 +87,36 @@ function reportedLiquidityWindow(observations) {
     security_inference:'NOT_ESTABLISHED'};
 }
 
+const COVERAGE_METRICS = ['liquidity_usd','volume_5m_usd','buys_5m','sells_5m','holder_count','unique_buyers_5m','holder_growth_pct'];
+function projectCoverage(value, target) {
+  const missing = {status:'UNAVAILABLE',metrics:[],pvi_issuance_status:'NOT_ISSUED',revocation_status:'NOT_CHECKED'};
+  if (!value) return missing; // Legacy hosted history remains usable, never upgraded to a passport.
+  if (coverageHold(value,target,0) || value.pvi_issuance_status !== 'NOT_ISSUED' ||
+      value.revocation_status !== 'NOT_CHECKED' || value.freshness_basis !== 'SOURCE_OBSERVATION_TIME_NOT_PVI_EXPIRY' ||
+      !timestamp(value.evaluated_at_utc) || Date.parse(value.evaluated_at_utc)>Date.now() ||
+      !Number.isSafeInteger(value.max_age_seconds) || value.max_age_seconds<1 || value.max_age_seconds>86400 ||
+      !value.metrics || Object.keys(value.metrics).length!==COVERAGE_METRICS.length) return missing;
+  const metrics = [];
+  for (const name of COVERAGE_METRICS) {
+    const row=value.metrics[name];
+    if (!row || !['VERIFIED','REPORTED','UNAVAILABLE'].includes(row.verification)) return missing;
+    const observed=timestamp(row.observed_at_utc),until=timestamp(row.fresh_until_utc);
+    const source=['DexScreener token-pairs API','Helius getTokenAccounts'].includes(row.source) ? row.source : null;
+    const usable=source && observed && until && Date.parse(observed)<=Date.parse(value.evaluated_at_utc) &&
+      Date.parse(until)===Date.parse(observed)+value.max_age_seconds*1000 && Date.parse(until)>Date.now() &&
+      row.freshness==='WITHIN_BOUND' && row.reason==='EVIDENCE_ACCEPTED' &&
+      row.verification!=='UNAVAILABLE' && Number.isFinite(row.value) &&
+      (name==='holder_growth_pct' || row.value>=0) &&
+      (!['buys_5m','sells_5m','holder_count','unique_buyers_5m'].includes(name)||Number.isSafeInteger(row.value)) &&
+      (!['holder_count','holder_growth_pct','unique_buyers_5m'].includes(name)||row.verification==='VERIFIED');
+    const expired=until && Date.parse(until)<=Date.now();
+    metrics.push({name,verification:usable?row.verification:'UNAVAILABLE',value:usable?row.value:null,
+      source,observed_at_utc:observed,fresh_until_utc:until && observed && Date.parse(until)===Date.parse(observed)+value.max_age_seconds*1000?until:null,
+      freshness:usable?'WITHIN_BOUND':expired?'STALE':'UNAVAILABLE'});
+  }
+  return {...missing,status:'SAVED_SOURCE_INVENTORY',evaluated_at_utc:value.evaluated_at_utc,metrics};
+}
+
 function projectHistory(data, { chain, address, pool }) {
   if (data?.chain !== chain || !matches(chain, data.contract_address, address) ||
       !Array.isArray(data.pools) || data.pools.length > 200) throw Error('Invalid history');
@@ -158,6 +188,7 @@ function projectHistory(data, { chain, address, pool }) {
   return {
     status: observations.length ? 'READY' : 'EMPTY',
     observations, reported_liquidity_window: reportedLiquidityWindow(observations),
+    evidence_inventory: projectCoverage(matching[0].evidence_coverage,{chain,address,pool}),
     holder_trend: holderTrend, latest_holder_observation: latest ?? null
   };
 }
