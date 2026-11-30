@@ -455,7 +455,11 @@ try:
                 page.get_by_role('tab',name='Liquidity',exact=True).click()
                 expect(page.get_by_role('heading',name='Pool reserve history',exact=True)).to_be_visible()
                 page.get_by_role('tab',name='Passport',exact=True).click()
-                assert 'Token-specific passport service is unavailable' in page.locator('#research-view-status').inner_text()
+                assert 'PVI is not issued' in page.locator('#research-view-status').inner_text()
+                dossier=page.get_by_role('region',name='Selected token passport evidence')
+                expect(dossier).to_be_visible()
+                expect(dossier).to_contain_text('PVI NOT ISSUED')
+                expect(dossier).to_contain_text('Source validity assessment unavailable from this backend revision')
                 expect(page.locator('#passport-example-link')).to_be_visible()
                 assert page.locator('#address').input_value()==address_before
                 assert page.locator('#network').input_value()==network_before
