@@ -64,3 +64,18 @@ test('gateway held metadata strips liquidity and clocks before browser projectio
  assert.equal(result.targets[0].status,'EVIDENCE_HELD');assert.equal(result.targets[0].liquidity_usd,null);
  assert.equal(result.targets[0].latest_observed_at_utc,null);assert.equal(result.targets[0].returned_observations,0);
 });
+
+test('research page loads complete chain model before saved-history initialization',()=>{
+ const html=require('node:fs').readFileSync(require.resolve('./research.html'),'utf8');
+ assert.ok(html.indexOf('src="unified-search.js"')<html.indexOf('src="cached-history.js"'));
+ assert.equal((html.match(/src="unified-search.js"/g)||[]).length,1);
+});
+
+test('saved window metadata preserves original bounds without claiming total SQL rows',()=>{
+ const metadata={...saved('bsc',pool,10),first_observed_at_utc:'2026-11-28T14:23:38Z',returned_observations:2,window_basis:'RETURNED_CACHE_WINDOW_NOT_TOTAL_DATABASE_HISTORY'};
+ const row=M.merge(asset,[],[metadata])[0];
+ assert.deepEqual(row.saved_window,{observations:2,first:metadata.first_observed_at_utc,last:metadata.latest_observed_at_utc});
+ for(const invalid of [{status:'EVIDENCE_HELD'},{returned_observations:85},{first_observed_at_utc:'bad'}]){
+  assert.equal(M.merge(asset,[],[{...metadata,...invalid}])[0].saved_window,null);
+ }
+});

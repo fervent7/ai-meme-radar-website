@@ -39,6 +39,7 @@
    const card=element('article');card.className='research-pool selected-evidence-context';card.dataset.chain=choice.chain;card.dataset.token=current.address;card.dataset.pool=selected.pool_address;
    card.append(element('h3','Selected evidence context'),element('p',choice.chain+' · Token '+current.address+' · Pool '+selected.pool_address),element('p','Available liquidity is provider-reported and may be historical. Unknown is not zero. Saved windows do not establish current holders, buyer growth, security or a passport.'));
    if(selected.observed_at_utc)card.append(element('p','Original saved metadata time: '+selected.observed_at_utc));
+   if(selected.saved_window)card.append(element('p','Returned saved window: '+selected.saved_window.observations+' observations · '+selected.saved_window.first+' → '+selected.saved_window.last+'. This cache window is not the total database history.'));
    detail.replaceChildren(card);
    if(!selected.saved)card.append(element('p',current.savedOK?'No returned saved observations match this exact pool. An indexed listing is not saved evidence.':'Saved evidence could not be checked for this pool; it is not labelled empty.'));
    if(selected.saved_held){

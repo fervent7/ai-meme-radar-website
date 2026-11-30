@@ -13,6 +13,36 @@
     return '$' + value.toLocaleString();
   }
 
+  function observationExplorer(observations) {
+    const section=create('section');section.className='saved-observation-explorer';
+    section.setAttribute('aria-label','Inspect original saved observations');
+    const samples=observations.slice().reverse();
+    section.append(create('h6','Inspect a saved observation'),create('p','Move through this returned historical window. Selection performs no provider request and does not refresh evidence.'));
+    const slider=create('input');slider.type='range';slider.min='0';slider.max=String(samples.length-1);slider.step='1';slider.value=slider.max;
+    slider.setAttribute('aria-label','Saved observation');slider.disabled=samples.length<2;
+    const previous=create('button','Previous observation'),next=create('button','Next observation');
+    previous.type=next.type='button';const controls=create('div');controls.className='saved-window-controls';controls.append(previous,next);
+    const position=create('p'),detail=create('dl');position.setAttribute('role','status');position.setAttribute('aria-live','polite');
+    function show(){
+      const index=Number(slider.value),row=samples[index];if(!row)return;
+      previous.disabled=index===0;next.disabled=index===samples.length-1;
+      position.textContent='Observation '+(index+1)+' of '+samples.length+' · '+row.observed_at_utc;
+      slider.setAttribute('aria-valuetext',position.textContent);detail.replaceChildren();
+      const money=value=>Number.isFinite(value)&&value>=0?formatUsd(value):'Unavailable';
+      const holders=Number.isSafeInteger(row.holder_count)&&row.holder_count>=0?String(row.holder_count):'Unavailable';
+      for(const [label,value]of [['Original market time',row.observed_at_utc],['Market source',row.market_source||'Unavailable'],
+        ['Reported liquidity',money(row.liquidity_usd)],['Reported five-minute volume',money(row.volume_5m_usd)],
+        ['Saved verified holder count',holders],['Original holder lookup time',row.holder_observed_at_utc||'Unavailable']]){
+        detail.append(create('dt',label),create('dd',value));
+      }
+    }
+    slider.addEventListener('input',show);
+    previous.addEventListener('click',()=>{slider.value=String(Math.max(0,Number(slider.value)-1));show();});
+    next.addEventListener('click',()=>{slider.value=String(Math.min(samples.length-1,Number(slider.value)+1));show();});
+    section.append(slider,controls,position,detail,create('p','Historical research only. Missing values remain unavailable. Buyer growth, current security and trade permission are not established.'));
+    show();return section;
+  }
+
   function coverage(history, identity) {
     const section = create('section');
     section.className = 'evidence-coverage';
@@ -67,7 +97,7 @@
         create('p','At least two consecutive same-source liquidity observations are required. Missing values and source changes break the comparison.'));
     }
     movement.append(create('p','Historical reported values only. A change does not establish current reserves, a liquidity drain, coordinated selling or sellability.'));
-    section.append(grid, audit, movement);
+    section.append(grid, audit, movement, observationExplorer(observations));
     return section;
   }
 

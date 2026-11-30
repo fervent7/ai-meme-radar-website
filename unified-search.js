@@ -10,7 +10,7 @@
   const pools=new Map();
   function get(chain,pool){
    const key=chain+':'+(chain==='solana'?address:address.toLowerCase())+':'+(chain==='solana'?pool:pool.toLowerCase());
-   if(!pools.has(key))pools.set(key,{chain,asset_address:address,pool_address:pool,indexed:false,saved:false,saved_held:false,indexed_liquidity:null,saved_liquidity:null,observed_at_utc:null});
+   if(!pools.has(key))pools.set(key,{chain,asset_address:address,pool_address:pool,indexed:false,saved:false,saved_held:false,saved_window:null,indexed_liquidity:null,saved_liquidity:null,observed_at_utc:null});
    return pools.get(key);
   }
   for(const pair of pairs){
@@ -30,6 +30,13 @@
    row.saved=true;row.saved_held=target.status!=='SAVED';
    row.saved_liquidity=!row.saved_held&&target.liquidity_source==='HISTORICAL_DEXSCREENER_REPORTED'?amount(target.liquidity_usd):null;
    row.observed_at_utc=row.saved_held?null:target.latest_observed_at_utc||null;row.saved_status=row.saved_held?'EVIDENCE_HELD':'SAVED';
+   if(!row.saved_held&&target.window_basis==='RETURNED_CACHE_WINDOW_NOT_TOTAL_DATABASE_HISTORY'&&
+      Number.isSafeInteger(target.returned_observations)&&target.returned_observations>0&&target.returned_observations<=24&&
+      typeof target.first_observed_at_utc==='string'&&Number.isFinite(Date.parse(target.first_observed_at_utc))&&
+      typeof row.observed_at_utc==='string'&&Number.isFinite(Date.parse(row.observed_at_utc))&&
+      Date.parse(target.first_observed_at_utc)<=Date.parse(row.observed_at_utc)){
+    row.saved_window={observations:target.returned_observations,first:target.first_observed_at_utc,last:row.observed_at_utc};
+   }
   }
   for(const row of pools.values()){
    row.liquidity_usd=row.indexed_liquidity!==null?row.indexed_liquidity:row.saved_liquidity;

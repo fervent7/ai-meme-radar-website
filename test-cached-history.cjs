@@ -202,6 +202,16 @@ test('the history panel renders authenticated gateway evidence and supports retr
     'First market observation','2026-11-12T18:10:45.705362+00:00',
     'Last market observation','2026-11-12T18:41:00.000000+00:00']);
   assert.match(audit.children[2].textContent, /distinct from holder lookup times/);
+  const explorer=coverage.children[5];
+  assert.equal(explorer.className,'saved-observation-explorer');
+  const slider=explorer.children[2],controls=explorer.children[3],position=explorer.children[4],detail=explorer.children[5];
+  assert.match(position.textContent,/Observation 4 of 4/);
+  const callsBefore=calls;
+  slider.value='0';slider.activate();
+  assert.match(position.textContent,/Observation 1 of 4/);
+  assert.ok(detail.children.some(x=>x.textContent==='Unavailable'));
+  controls.children[1].activate();assert.match(position.textContent,/Observation 2 of 4/);
+  assert.equal(calls,callsBefore,'Browsing saved observations sent another request');
   const movement = coverage.children[4];
   assert.equal(movement.className,'saved-liquidity-movement');
   assert.equal(movement.children[0].textContent,'Saved liquidity movement');

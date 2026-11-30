@@ -9,7 +9,7 @@ MISSING='0x'+'d'*40
 server=subprocess.Popen(['node','-e',r'''
 const {testServer}=require('./website-test-server.cjs');const [asset,pool,deep]=process.argv.slice(1);
 function target(chain,p,liquidity){return {chain,asset_address:asset,pool_address:p,status:'SAVED',returned_observations:1,latest_observed_at_utc:'2026-11-29T14:23:38Z',liquidity_usd:liquidity,liquidity_source:'HISTORICAL_DEXSCREENER_REPORTED'};}
-const targets=[target('bsc',pool,1000),target('bsc',deep,5000),target('base',pool,2000)];
+const targets=[target('bsc',pool,1000),target('bsc',deep,5000),target('base',pool,2000),target('arbitrum',pool,3000)];
 const server=testServer({password:'browser-fixture',radarKey:'backend-fixture',request:async url=>{
  const address=url.searchParams.get('address');
  if(url.pathname==='/api/research/saved-targets')return Response.json({status:address===asset?'READY':'EMPTY',scope:'SAVED_CANDIDATE_METADATA_ONLY',asset_address:address,targets:address===asset?targets:[],security_clearance:false,transaction_authorized:false});
@@ -41,6 +41,9 @@ try:
    page.locator('#savedChainSelect').select_option('base')
    expect(page.locator('#savedPoolSelect')).to_have_value(POOL)
    expect(page.locator('#research-view-context')).to_contain_text('base')
+   page.locator('#savedChainSelect').select_option('arbitrum')
+   expect(page.locator('#savedHistoryResults')).to_contain_text('Saved observations loaded.')
+   expect(page.locator('#research-view-context')).to_contain_text('arbitrum')
    assert len(calls)==1,calls
    assert page.evaluate('document.documentElement.scrollWidth === innerWidth')
    page.evaluate("document.body.insertAdjacentHTML('afterbegin','<p>SYNTHETIC UNIFIED SEARCH TEST — NO GENUINE INTELLIGENCE</p>')")

@@ -8,7 +8,7 @@ OTHER='0x'+'b'*40
 server=subprocess.Popen(['node','-e',r'''
 const {testServer}=require('./website-test-server.cjs');
 const [address,pool,other]=process.argv.slice(1);
-const data={chain:'bsc',contract_address:address,pools:[pool,other].map((p,i)=>({pool_address:p,observations:[{chain:'bsc',contract_address:address,pool_address:p,source:'DexScreener token-pairs API',observed_at_utc:i?'2026-11-11T12:00:00Z':'2026-11-12T12:00:00Z',holder_status:'UNAVAILABLE',liquidity_usd:i?200:100,volume_5m_usd:0}]}))};
+const data={chain:'bsc',contract_address:address,pools:[pool,other].map((p,i)=>({pool_address:p,observations:[0,1].map(j=>({chain:'bsc',contract_address:address,pool_address:p,source:'DexScreener token-pairs API',observed_at_utc:(i?'2026-11-11':'2026-11-12')+(j?'T12:00:00Z':'T11:00:00Z'),holder_status:'UNAVAILABLE',liquidity_usd:i?200:100,volume_5m_usd:j?0:null}))}))};
 const server=testServer({password:'browser-fixture',radarKey:'backend-fixture',request:async()=>Response.json(data)});
 server.listen(0,'127.0.0.1',()=>console.log(server.address().port));
 ''',ASSET_ADDRESS,POOL,OTHER],stdout=subprocess.PIPE,text=True)
@@ -31,6 +31,12 @@ try:
    expect(saved).to_contain_text('Saved observations loaded.')
    expect(saved).to_contain_text(POOL)
    expect(saved).to_contain_text('2026-11-12')
+   slider=page.get_by_role('slider',name='Saved observation',exact=True)
+   slider.focus();slider.press('Home')
+   expect(page.locator('.saved-observation-explorer')).to_contain_text('Observation 1 of 2')
+   expect(page.locator('.saved-observation-explorer')).to_contain_text('2026-11-12T11:00:00Z')
+   slider.press('End')
+   expect(page.locator('.saved-observation-explorer')).to_contain_text('Observation 2 of 2')
    page.locator('#savedPoolSelect').select_option(OTHER)
    expect(saved).to_contain_text('2026-11-11')
    assert '2026-11-12' not in page.locator('#savedHistoryResults > div > article.research-pool').inner_text()

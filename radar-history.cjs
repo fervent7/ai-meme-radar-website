@@ -359,7 +359,9 @@ async function loadSavedTargets(address,key,request=fetch){
       returned_observations:usable&&Number.isSafeInteger(x.returned_observations)&&x.returned_observations>=0&&x.returned_observations<=24?x.returned_observations:0,
       liquidity_usd:usable?model.amount(x.liquidity_usd):null,
       liquidity_source:usable&&x.liquidity_source==='HISTORICAL_DEXSCREENER_REPORTED'?x.liquidity_source:'UNAVAILABLE',
-      latest_observed_at_utc:usable?timestamp(x.latest_observed_at_utc):null};
+      latest_observed_at_utc:usable?timestamp(x.latest_observed_at_utc):null,
+      first_observed_at_utc:usable&&timestamp(x.first_observed_at_utc)&&Date.parse(x.first_observed_at_utc)<=Date.parse(x.latest_observed_at_utc)?x.first_observed_at_utc:null,
+      window_basis:x.window_basis==='RETURNED_CACHE_WINDOW_NOT_TOTAL_DATABASE_HISTORY'?x.window_basis:null};
   })};
  }catch{return {status:signal.aborted?'BACKEND_TIMEOUT':'UNAVAILABLE'};}
 }

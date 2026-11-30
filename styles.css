@@ -376,3 +376,10 @@ footer .community-links { justify-content: flex-end; }
 
 #savedHistoryResults > label{display:block;margin-top:12px;font-weight:600}
 #researchEvidenceWorkspace{min-width:0}
+
+.saved-observation-explorer{margin-top:1rem;padding:1rem;border:1px solid var(--line,#254354);border-radius:12px;overflow-wrap:anywhere}
+.saved-observation-explorer input[type="range"]{width:100%;min-height:48px;accent-color:#56d8ed}
+.saved-window-controls{display:flex;gap:.75rem;flex-wrap:wrap}
+.saved-window-controls button{min-height:48px;flex:1;padding:.6rem}
+.saved-observation-explorer dt{color:#a6bbc9;margin-top:.5rem}
+.saved-observation-explorer dd{margin-left:0}
