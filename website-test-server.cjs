@@ -46,7 +46,7 @@ const TEST_HEADERS = {
   'Referrer-Policy': 'no-referrer'
 };
 
-function testServer({ password, radarKey, request, revision, historyCacheMs=3000 }) {
+function testServer({ password, radarKey, request, revision, billing=null, historyCacheMs=3000 }) {
   if (!password || !radarKey || password === radarKey) throw Error('Set distinct website and Radar test credentials');
   const loadSnapshot = createSnapshotLoader({ request });
   const historyRequest=createHistoryTransport({request,cacheMs:historyCacheMs,log:entry=>console.info(JSON.stringify(entry))});
@@ -62,6 +62,7 @@ function testServer({ password, radarKey, request, revision, historyCacheMs=3000
     let url;
     try { url = new URL(req.url, 'http://localhost'); }
     catch { return json(400, { status: 'INVALID_URL' }); }
+    if(url.pathname==='/api/billing/stripe-webhook')return billing?billing.handle(req,res,url,json):json(503,{status:'SANDBOX_DISABLED',access_granted:false});
     if (url.pathname === '/healthz' && ['GET', 'HEAD'].includes(req.method)) return json(200, { status: 'OK', revision: commit });
     if (!timingSafeEqual(expected, digest(req.headers.authorization || ''))) {
       return send(401, 'text/plain', 'Sign in to the website test environment.', {
@@ -70,6 +71,7 @@ function testServer({ password, radarKey, request, revision, historyCacheMs=3000
     }
 
     try {
+      if(url.pathname.startsWith('/api/billing/'))return billing?billing.handle(req,res,url,json):json(503,{status:'SANDBOX_ACCOUNT_ADAPTER_UNAVAILABLE',access_granted:false});
       if (url.pathname === '/api/radar/snapshot') {
         if (req.method !== 'GET') return json(405, { status: 'METHOD_NOT_ALLOWED' });
         if (url.search) return json(400, { status: 'INVALID_TARGET' });

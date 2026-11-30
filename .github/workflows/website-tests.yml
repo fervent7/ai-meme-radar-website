@@ -16,6 +16,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Install pinned server dependencies without lifecycle scripts
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Check JavaScript syntax
         run: node --check site.js && node --check app.js && node --check market-identity.js && node --check cached-history.js && node --check website-test-server.cjs
       - name: Run identity and token evidence checks

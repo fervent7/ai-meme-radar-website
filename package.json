@@ -5,5 +5,8 @@
   "scripts": {
     "start": "node website-test-server.cjs",
     "test": "node --test test-*.cjs"
+  },
+  "dependencies": {
+    "stripe": "23.2.0"
   }
 }

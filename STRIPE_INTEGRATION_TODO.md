@@ -1,0 +1,195 @@
+# Stripe sandbox integration — remaining setup
+
+30 November 2026. **FIXTURE_TESTED / HOSTED_SANDBOX_NOT_CONNECTED / LIVE_DISABLED.**
+This is the single source of truth for remaining Stripe setup. No Stripe API call,
+Checkout Session, payment, real customer account or external message was created.
+Full AI Meme Radar intelligence-platform launch remains **NO_GO**; billing does not
+satisfy scanner/holder/Wallet DNA/buyer/risk/passport/PVI/automation launch gates.
+The current target is the complete platform, not an informational-only substitute.
+
+## Existing implementation inspection
+
+At website review parent91b9ecb, package.json had no dependencies and the existing
+Node HTTP gateway had no Checkout call. Current Radar review tree had no Stripe
+adapter/dependency. Scenario B applies. Reused the existing Node server, Basic test
+authentication, response/security headers, body-size approach and research routes;
+no Express, dotenv, new production database or duplicated login framework added.
+The owner's two pasted exports were read and agree on billing_address_collection
+**auto**. The generated sample's unsigned-webhook fallback is intentionally rejected:
+the owner's controlling requirements mandate a signing secret and verified raw body.
+
+## SDK and configured parameters
+
+Files: [stripe-sandbox.cjs](stripe-sandbox.cjs), [package.json](package.json),
+[package-lock.json](package-lock.json), [website-test-server.cjs](website-test-server.cjs).
+
+No existing SDK was installed. npm metadata and actual installed declarations were
+checked; exact stripe-node **23.2.0** is locked (Node >=20). Tests use its real HTTP
+serialization and webhook verifier with an intercepted fake transport, not remote
+Stripe. Installed SDK default API version is **2026-11-18.endive**, read from
+Stripe.API_VERSION, not guessed or passed as an apiVersion override. Snapshot
+webhooks must report this SDK version; unknown/missing versions fail closed.
+Actual session parameter declarations include all owner fields below. Remote Stripe
+sandbox acceptance remains NOT_RUN without approved test configuration.
+
+| Parameter | Implemented sandbox value |
+| --- | --- |
+| ui_mode | hosted_page; validated installed SDK is above21 |
+| mode | subscription |
+| billing_address_collection | auto |
+| phone_number_collection.enabled | false |
+| automatic_tax.enabled | false; sandbox only, not a VAT policy |
+| allow_promotion_codes | false |
+| payment_method_collection | always |
+| submit_type | auto |
+| name_collection.individual | enabled true, optional true |
+| origin_context | web |
+| integration_identifier | hosted_web_0001 |
+| line_items | one server-allowlisted recurring EUR monthly Price ID, quantity1 |
+| customer / client_reference_id | trusted server account mapping only |
+| subscription_data.metadata.radar_user_id | same authenticated server user |
+| success_url | configured trusted origin + /research.html?billing=returned |
+| cancel_url | configured trusted origin + /research.html?billing=cancelled |
+
+Never rename hosted_page to hosted without separately checking a deliberately
+changed SDK/API. Do not copy the SDK-version rule across unrelated language SDKs.
+No fixed public price amounts are embedded or published. The owner-created EUR
+sandbox amounts remain private draft proposals, not approved binding prices.
+
+## Missing values and server-only environment names
+
+All are absent from this repository; no secret values should be committed or sent
+in chat. There are no active placeholder Price IDs, guessed products or fallback
+keys. Missing configuration fails closed.
+
+| Name | Missing input / scope |
+| --- | --- |
+| STRIPE_TEST_PRICE_PRO | exact price_ identifier for Intelligence Pro, EUR/month, correct sandbox |
+| STRIPE_TEST_PRICE_STUDIO | exact distinct price_ identifier for Intelligence Studio, EUR/month, same sandbox |
+| STRIPE_SECRET_KEY | that sandbox's test secret; live keys rejected |
+| STRIPE_WEBHOOK_SECRET | signing secret for the exact snapshot event destination |
+| STRIPE_TEST_RETURN_ORIGIN | approved HTTPS origin, no path/query/fragment/userinfo; existing TEST gateway is a candidate only |
+| RADAR_STRIPE_SANDBOX_ENABLED | must remain unset/false in currently hosted resources; true only in an explicitly approved connected test profile |
+
+No publishable key is needed for server-created hosted Checkout redirects. Never
+use VITE_, NEXT_PUBLIC_ or browser config.js for server secrets. Existing research
+password and Radar backend key stay separate from billing keys and customer auth.
+
+## Critical integration blockers (keys alone are insufficient)
+
+1. Existing Basic reviewer login is shared test access, **not customer identity**.
+   Implement/approve a genuine per-user authenticated session adapter, CSRF/session
+   controls and trusted customer ownership mapping. Never trust a browser-provided
+   user/customer ID or spoofable header. The x-fixture-user header exists in tests
+   only, not application authentication.
+2. The durable SQLite adapter is explicitly limited to newly created
+   radar-stripe-fixture-* directories beneath the OS temp directory, state.sqlite.
+   It is **not a hosted entitlement database**. It tests transactional event/access
+   updates, duplicate/conflict handling, rollback and restart. Render Free storage
+   does not establish durable hosted acceptance. A separately approved isolated
+   durable account/billing store/adapter and backup/recovery acceptance are still
+   required. Production PostgreSQL remains frozen; no schema was changed.
+3. The server accepts an explicitly injected sandbox billing adapter. Default
+   production/test startup injects none and returns503 for billing. Setting env
+   variables alone does not connect an account/store adapter. Do not advertise
+   checkout or deploy solely to add keys.
+4. Billing entitlements are not wired into released research products or account
+   UI. Use the draft access matrix only after genuine service acceptance. Critical
+   risk warnings must remain available regardless of tier/payment state.
+5. Refund/dispute/fraud processing, production audit/retention, account deletion,
+   multi-instance reconciliation, real sandbox API lifecycle and customer-facing
+   invoice/account/portal UX acceptance remain outstanding. No live graduation.
+
+## Android owner steps — safe now
+
+1. Open Stripe Dashboard and select the **same Sandbox** used to create the two
+   recurring products. Do not switch to live mode or activate real payments.
+2. Product catalogue → Intelligence Pro → its recurring EUR monthly price →
+   copy **Price ID** (price_, not prod_). Repeat for Intelligence Studio.
+3. The two Price IDs are non-secret configuration and may be supplied for review.
+   Do not send API keys or signing secrets, screenshots showing them, or card data.
+4. Do not change Render settings or deploy yet. Account/store integration and
+   separately approved TEST deployment must precede hosted checkout testing.
+
+## Webhook setup — only after approved connected TEST candidate
+
+The expected route is /api/billing/stripe-webhook. It is not a promise that the
+currently deployed gateway implements/accepts it. After account/store work and
+explicit deployment approval, verify that exact test service/revision first.
+
+Stripe Dashboard → correct Sandbox → Workbench → Webhooks / Create event
+ destination → Your account → **Snapshot**, not Thin → select API version matching
+ installed SDK's observed Stripe.API_VERSION → select only implemented events:
+
+- checkout.session.completed
+- customer.subscription.created / updated / deleted / paused / resumed
+- invoice.paid / payment_failed / payment_action_required
+
+Use the approved HTTPS test origin plus /api/billing/stripe-webhook. Store the
+signing secret in STRIPE_WEBHOOK_SECRET on that approved test backend only. This
+route bypasses the website's Basic prompt solely to verify Stripe's mandatory
+signature; all customer routes retain website auth plus trusted per-user mapping.
+Missing/invalid signatures, altered raw bytes, live events, bad snapshot version,
+wrong customer/price and conflicting event identities fail closed. Max64KiB body,
+5-second socket/SDK timeouts, no SDK retry loop, bounded checkout concurrency and
+per-user cooldown. No raw event bodies, email, keys or provider responses logged.
+
+## Implemented offline flow and tests
+
+- POST /api/billing/checkout: authenticated server customer, exact origin, strict
+  plan-only body, fixed server Price IDs, test recurring EUR monthly validation,
+  SDK idempotency key and trusted Stripe-hosted response URL. Known subscriptions
+  require portal/reconciliation rather than creating duplicate subscriptions. No access grant.
+- POST /api/billing/portal: mapped customer and trusted return only.
+- GET /api/billing/account and /invoices: own customer, test records only.
+- Signed raw webhook: reconcile current test subscription and expanded latest
+  invoice; only active, paid, allowed-price, unexpired state grants fixture tier.
+  Trial/incomplete/past_due/unpaid/paused/canceled/unknown state holds it. Renewal
+  and failed payment tested. Cancel-at-period-end remains bounded by paid expiry.
+- Event ID/digest and entitlement commit in one SQLite transaction. Duplicate
+  delivery/restart is idempotent; stale event timestamps cannot restore revoked
+  access, equal-time conflicting state holds, failed write rolls back both rows.
+- Fixture entitlement reads expire after300seconds without verified reconciliation;
+  usage events are idempotent internal counters, not billable Stripe usage calls.
+
+124 local Node checks passed, including6 new SDK/real HTTP server/real SQLite
+fixture tests. Covered raw signature/tampering, live and malformed price rejection,
+auth/origin/body spoofing, return-without-access, parallel duplicate, restart,
+renewal/failure/cancellation/stale/equal-time events, rollback and usage replay.
+Current CI must pass before any candidate recommendation. No online Stripe test
+card was used; after approved hosted setup use Stripe's official test-payment
+method instructions only, never real cards. Real API verification is still pending.
+
+## Eligibility, VAT and legal gates before live
+
+Stripe's restricted-business policy specifically covers crypto exchanges/wallets
+and some financial services. Whether AI Meme Radar's actual evidence/data SaaS
+service is eligible is **NOT_CONFIRMED**. Sandbox registration/products do not
+prove acceptance. Owner must describe the real current service truthfully to
+Stripe and obtain any required approval before live payments; do not disguise
+crypto research, promise returns or include unapproved execution/custody/fundraising.
+No support message was sent automatically.
+
+Spain/EU VAT registration/place-of-supply, consumer subscription/withdrawal and
+cancellation/refund terms, tax-inclusive/exclusive presentation, invoicing and
+privacy/account retention need review with a qualified adviser. automatic_tax=false
+is owner-selected sandbox configuration only; it is not legal/tax clearance or a
+production decision. Redistribution licences and unit economics also remain gates.
+
+Primary references checked30November2026:
+- https://docs.stripe.com/api/checkout/sessions/create
+- https://docs.stripe.com/webhooks
+- https://docs.stripe.com/billing/subscriptions/webhooks
+- https://docs.stripe.com/tax/checkout
+- https://stripe.com/legal/restricted-businesses
+
+## Files and rollback
+
+[stripe-sandbox.cjs](stripe-sandbox.cjs),
+[stripe-fixture-store.cjs](stripe-fixture-store.cjs),
+[test-stripe-sandbox.cjs](test-stripe-sandbox.cjs),
+[COMMERCIAL_ACCESS_DRAFT.md](COMMERCIAL_ACCESS_DRAFT.md).
+Existing server receives optional adapter; dependency is pinned and installed in
+CI without lifecycle scripts. No public payment UI, prices or enquiries were added.
+No deployment occurred. Current hosted rollback remains owner-confirmed gateway
+bb4d0c8 / Radar dc11725; keep suspended private production worker untouched.
