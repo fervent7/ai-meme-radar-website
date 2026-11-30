@@ -8,9 +8,10 @@
  function render(){
   if(!state||state.marketPending||state.savedPending)return;
   const current=state;host.replaceChildren();
+  const savedNote=current.savedStatus==='RETRY_LATER'?' Saved-history HTTP429 cooldown remains active for '+Math.max(0,Math.ceil((retryAt-Date.now())/1000))+' seconds.':'';
   let rows;try{rows=M.merge(current.address,current.pairs,current.targets);}catch{status.textContent='Discovery identities conflict or exceed the request budget. Evidence is unavailable.';return;}
   const choice=M.choose(rows,current.chosenChain||current.chain);
-  if(!rows.length){status.textContent=current.savedOK?(current.savedOnly||current.marketStatus==='READY'?fallbackMessage:'No saved pools returned. Indexed discovery is unavailable, so no complete search result or zero value is inferred.'):'Saved evidence is unavailable; no complete discovery result can be established.';return;}
+  if(!rows.length){status.textContent=(current.savedOK?(current.savedOnly||current.marketStatus==='READY'?fallbackMessage:'No saved pools returned. Indexed discovery is unavailable, so no complete search result or zero value is inferred.'):'Saved evidence is unavailable; no complete discovery result can be established.')+savedNote;return;}
   let chainChoice=null;
   if(!current.chain&&choice.chains.length>1){
    const label=element('label','Matching networks — choose one evidence context');chainChoice=element('select');chainChoice.id='savedChainSelect';label.htmlFor=chainChoice.id;
@@ -19,8 +20,8 @@
    chainChoice.value=choice.chain;host.append(label,chainChoice);
    chainChoice.addEventListener('change',()=>{current.chosenChain=chainChoice.value;current.preferredPool=null;render();});
   }
-  if(choice.requires_choice){status.textContent='This address matches '+choice.chains.length+' networks. Choose a network; histories are never merged across chains.';return;}
-  if(!choice.pools.length){status.textContent='No matching pool returned for the selected network. Other chains were not substituted.';return;}
+  if(choice.requires_choice){status.textContent='This address matches '+choice.chains.length+' networks. Choose a network; histories are never merged across chains.'+savedNote;return;}
+  if(!choice.pools.length){status.textContent='No matching pool returned for the selected network. Other chains were not substituted.'+savedNote;return;}
   const select=element('select'),label=element('label','Selected pool — ranked by available reported liquidity');select.id='savedPoolSelect';label.htmlFor=select.id;
   for(const pool of choice.pools){
    const value=pool.liquidity_usd===null?'Liquidity unknown':'$'+pool.liquidity_usd.toLocaleString('en-US',{maximumFractionDigits:2});
@@ -43,7 +44,7 @@
    root.RadarCachedHistory?.mount(card,{auto:current.savedOK&&selected.saved});
   }
   select.addEventListener('change',()=>{const query=new URLSearchParams({source:current.savedOnly?'saved':'unified',chain:choice.chain,address:current.address,pool:select.value});root.history.replaceState(null,'',root.location.pathname+'?'+query+(root.location.hash||''));current.preferredPool=select.value;show();});
-  show();status.textContent=(current.savedOnly?'Saved pools loaded independently of market refresh.':current.marketStatus==='READY'?'Indexed and saved discovery completed for the selected evidence context.':'Saved target discovery completed; indexed discovery remains unavailable.')+(current.savedOK?' Original times remain authoritative.':' Saved evidence remains unavailable.');
+  show();status.textContent=(current.savedOnly?'Saved pools loaded independently of market refresh.':current.marketStatus==='READY'?'Indexed and saved discovery completed for the selected evidence context.':'Saved target discovery completed; indexed discovery remains unavailable.')+(current.savedOK?' Original times remain authoritative.':' Saved evidence remains unavailable.')+savedNote;
  }
  async function begin({address,chain='',seq=null,pairs=[],marketPending=false,savedOnly=true,preferredPool=null,marketStatus='READY'}){
   if(!root.RADAR_CACHED_HISTORY_ENABLED){status.textContent='Saved research requires the authenticated test gateway.';return;}
@@ -51,27 +52,27 @@
   if(!M.CHAINS.some(c=>M.valid(c,address))||(chain&&!M.CHAINS.includes(chain))){status.textContent='Enter an exact supported token address or choose a supported network.';return;}
   if(chain&&!M.valid(chain,address)){status.textContent='Address format does not match the selected network.';return;}
   if(preferredPool&&!M.CHAINS.some(c=>M.valid(c,preferredPool))){status.textContent='Requested pool address is malformed. No pool was substituted or requested.';return;}
-  if(Date.now()<retryAt){status.textContent='Saved-history cooldown remains active. Retry after '+Math.ceil((retryAt-Date.now())/1000)+' seconds.';return;}
+  if(Date.now()<retryAt){++generation;controller?.abort();state=null;host.replaceChildren();button.disabled=false;status.textContent='Saved-history cooldown remains active. Retry after '+Math.ceil((retryAt-Date.now())/1000)+' seconds.';return;}
   const run=++generation;controller?.abort();const activeController=new AbortController();controller=activeController;const signal=activeController.signal;
-  state={run,seq,address,chain,pairs,targets:[],marketPending,savedPending:true,savedOK:false,savedOnly,preferredPool,marketStatus};
+  state={run,seq,address,chain,pairs,targets:[],marketPending,savedPending:true,savedOK:false,savedOnly,preferredPool,marketStatus,savedStatus:'PENDING'};
   const current=state;button.disabled=true;host.replaceChildren();status.textContent='Discovering exact chain and pool identities with bounded requests…';
   const timer=setTimeout(()=>activeController.abort(),8500);
   try{
    const url=chain?'/api/radar/history-pools?'+new URLSearchParams({chain,address}):'/api/radar/history-targets?'+new URLSearchParams({address});
    const response=await fetch(url,{credentials:'same-origin',cache:'no-store',signal});
    if(run!==generation)return;
-   if(response.status===429){const failure=await response.json().catch(()=>null),text=response.headers.get('Retry-After')||'',seconds=/^\d+$/.test(text)?Number(text):Math.ceil((Date.parse(text)-Date.now())/1000);retryAt=Date.now()+(Number.isSafeInteger(seconds)&&seconds>0?seconds:30)*1000;status.textContent='Saved-history service returned HTTP429. Retry after '+Math.ceil((retryAt-Date.now())/1000)+' seconds. Source: '+({GATEWAY_COOLDOWN:'gateway cooldown',RADAR_APPLICATION:'Radar application'}[failure?.diagnostic?.origin]||'upstream layer unconfirmed')+'.';return;}
-   if(response.status===401||response.status===403){status.textContent='Sign in to the authenticated test gateway to read saved history.';return;}
+   if(response.status===429){const failure=await response.json().catch(()=>null);if(run!==generation)return;current.savedStatus='RETRY_LATER';const text=response.headers.get('Retry-After')||'',seconds=/^\d+$/.test(text)?Number(text):Math.ceil((Date.parse(text)-Date.now())/1000);retryAt=Date.now()+(Number.isSafeInteger(seconds)&&seconds>0?seconds:30)*1000;status.textContent='Saved-history service returned HTTP429. Retry after '+Math.ceil((retryAt-Date.now())/1000)+' seconds. Source: '+({GATEWAY_COOLDOWN:'gateway cooldown',RADAR_APPLICATION:'Radar application'}[failure?.diagnostic?.origin]||'upstream layer unconfirmed')+'.';return;}
+   if(response.status===401||response.status===403){current.savedStatus='BACKEND_AUTH_REQUIRED';status.textContent='Sign in to the authenticated test gateway to read saved history.';return;}
    const data=await response.json();if(run!==generation)return;
-   if(!response.ok||!['READY','EMPTY'].includes(data.status))throw Error('Unavailable');
+   if(!response.ok||!['READY','EMPTY'].includes(data.status)){current.savedStatus='UNAVAILABLE';throw Error('Unavailable');}
    if(chain){
     if(data.chain!==chain||!M.same(chain,data.token_address,address)||!Array.isArray(data.pools)||data.pools.length>200)throw Error('Wrong identity');
     current.targets=data.pools.map(x=>({...x,chain,asset_address:address,status:x.status==='EVIDENCE_HELD'?'EVIDENCE_HELD':'SAVED'}));
    }else{
     if(data.asset_address!==address||!Array.isArray(data.targets)||data.targets.length>200)throw Error('Wrong identity');current.targets=data.targets;
    }
-   M.merge(address,[],current.targets);current.savedOK=true;
-  }catch{if(run===generation)status.textContent=signal.aborted?'Saved-history request timed out. No empty result is inferred.':'Saved-history retrieval is unavailable or its identity could not be validated.';}
+   M.merge(address,[],current.targets);current.savedOK=true;current.savedStatus=data.status;
+  }catch{current.savedStatus=signal.aborted?'BACKEND_TIMEOUT':'UNAVAILABLE';if(run===generation)status.textContent=signal.aborted?'Saved-history request timed out. No empty result is inferred.':'Saved-history retrieval is unavailable or its identity could not be validated.';}
   finally{clearTimeout(timer);if(run===generation){current.savedPending=false;button.disabled=false;if(current.savedOK||current.pairs.length)render();}}
  }
  function manual(){

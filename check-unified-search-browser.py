@@ -51,6 +51,19 @@ try:
    assert len(calls)==before,'Saved-only mode requested indexed provider'
    page.goto(origin+'/research.html?source=saved&address='+MISSING)
    expect(page.locator('#savedHistoryStatus')).to_contain_text('Missing evidence does not mean zero')
+   rate_calls=[]
+   def limited(route):
+    rate_calls.append(1);route.fulfill(status=429,json={'status':'RETRY_LATER'},headers={'Retry-After':'90'})
+   page.route('**/api/radar/history-targets?*',limited)
+   page.goto(origin+'/research.html');page.locator('#address').fill(ASSET);page.locator('#searchBtn').click()
+   expect(page.locator('#savedChainSelect')).to_be_visible()
+   expect(page.locator('#savedHistoryStatus')).to_contain_text('HTTP429')
+   page.locator('#savedChainSelect').select_option('bsc')
+   expect(page.locator('#savedHistoryStatus')).to_contain_text('HTTP429')
+   page.locator('#savedHistorySearch').click()
+   expect(page.locator('#savedHistoryStatus')).to_contain_text('cooldown remains active')
+   assert len(rate_calls)==1,'Cooldown sent another metadata request'
+   assert page.locator('.selected-evidence-context').count()==0,'Cooldown retained previous evidence context'
    context.close()
   browser.close()
  print(json.dumps({'scope':'SYNTHETIC_UNIFIED_SEARCH_ONLY','viewports':[360,390,1440],'ambiguous_chain_choice':'PASS','liquidity_ranked_exact_pool':'PASS','saved_only_provider_requests':0,'hosted_CAKE_retested':False}))
