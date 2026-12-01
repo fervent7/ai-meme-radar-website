@@ -80,6 +80,10 @@
       ['Last market observation', observations[0].observed_at_utc]
     ]) fields.append(create('dt', label), create('dd', value));
     audit.append(fields, create('p', 'Market observation times are distinct from holder lookup times. This saved window is not a live price, holder-growth, or security guarantee.'));
+    if(['solana','bsc','base','ethereum'].includes(identity.chain)){
+      const link=create('a','Preview conditions for this exact saved target');link.className='outline';
+      link.href='automation.html?'+new URLSearchParams({chain:identity.chain,address:identity.token,pool:identity.pool});audit.append(link);
+    }
     const movement = create('aside');
     movement.className = 'saved-liquidity-movement';
     movement.append(create('h6','Saved liquidity movement'));

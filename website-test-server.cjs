@@ -9,8 +9,10 @@ const { readTarget, readAsset, loadHistory, loadSavedTargets } = require('./rada
 const { createSnapshotLoader } = require('./radar-snapshot.cjs');
 
 const {createHistoryTransport}=require('./history-transport.cjs');
+const {createRulePreview}=require('./rule-preview.cjs');
 
 const ASSETS = new Map([
+  ['/automation.html','automation.html'],['/automation.js','automation.js'],
   ['/saved-history-search.js','saved-history-search.js'], ['/unified-search.js','unified-search.js'],
   ['/products.html','products.html'], ['/research.html','research.html'], ['/intelligence.html','intelligence.html'],
   ['/liquidity.html','liquidity.html'], ['/roadmap.html','roadmap.html'],
@@ -49,6 +51,7 @@ const TEST_HEADERS = {
 function testServer({ password, radarKey, request, revision, billing=null, historyCacheMs=3000 }) {
   if (!password || !radarKey || password === radarKey) throw Error('Set distinct website and Radar test credentials');
   const loadSnapshot = createSnapshotLoader({ request });
+  const rulePreview=createRulePreview({key:radarKey,request});
   const historyRequest=createHistoryTransport({request,cacheMs:historyCacheMs,log:entry=>console.info(JSON.stringify(entry))});
   const commit = typeof revision === 'string' && /^[a-f0-9]{40}$/.test(revision) ? revision : null;
   const expected = digest('Basic ' + Buffer.from('reviewer:' + password).toString('base64'));
@@ -71,6 +74,7 @@ function testServer({ password, radarKey, request, revision, billing=null, histo
     }
 
     try {
+      if(url.pathname==='/api/radar/rules/evaluate')return rulePreview(req,res,url,json);
       if(url.pathname.startsWith('/api/billing/'))return billing?billing.handle(req,res,url,json):json(503,{status:'SANDBOX_ACCOUNT_ADAPTER_UNAVAILABLE',access_granted:false});
       if (url.pathname === '/api/radar/snapshot') {
         if (req.method !== 'GET') return json(405, { status: 'METHOD_NOT_ALLOWED' });

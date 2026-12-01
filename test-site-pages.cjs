@@ -5,7 +5,7 @@ const { once } = require('node:events');
 const { test } = require('node:test');
 const { testServer } = require('./website-test-server.cjs');
 
-const routes = ['index.html', 'research.html', 'intelligence.html', 'liquidity.html', 'roadmap.html', 'community.html', 'products.html','investors.html'];
+const routes = ['index.html', 'research.html', 'intelligence.html', 'liquidity.html', 'roadmap.html', 'community.html', 'products.html','investors.html','automation.html'];
 
 test('review pages and shared navigation are served behind the existing sign-in', async t => {
   const server = testServer({ password: 'website-fixture', radarKey: 'radar-fixture',
@@ -23,7 +23,7 @@ test('review pages and shared navigation are served behind the existing sign-in'
     assert.match(html, /<meta name="viewport" content="width=device-width, initial-scale=1">/);
     assert.match(html, /aria-controls="nav" aria-expanded="false"/);
     assert.equal([...html.matchAll(/aria-current="page"/g)].length, 1);
-    assert.ok(html.includes('href="' + route + '" aria-current="page"'));
+    assert.ok(html.includes('href="' + (route==='intelligence.html'?'automation.html':route) + '" aria-current="page"'));
     assert.equal([...html.matchAll(/<h1[ >]/g)].length, 1, route);
     for (const link of routes) assert.ok(html.includes('href="' + link + '"'));
     assert.match(html, /href="roadmap.html#wallet-portfolio"/);
