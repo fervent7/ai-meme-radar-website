@@ -5,10 +5,14 @@ Review implementation, not deployed. Full intelligence launch remains NO_GO.
 The Research Terminal now uses a persistent navigation rail and separate sticky
 search/control column at desktop widths >=1280px. View/context controls and evidence
 occupy the larger second column. Tablet/mobile retain the same controls and exact
-chain/token/pool context in a stacked layout. Wide desktops place the saved chart
+chain/token/pool context in a stacked layout. Desktop widths>=1440 place the saved chart
 and scrollable evidence table side by side. Existing official assets, six navigation
 groups, wallet graph, source-clock/freshness policies, authentication and disabled
 billing/alert boundaries are reused. No new provider or backend route is added.
+
+Screenshot review moved the workbench ahead of legacy evidence panels, with a
+progressive exact-scope inspector and larger chart labels. All original warnings
+and evidence remain below; no records or unknown states were removed.
 
 A saved-evidence workbench renders only the existing normalized authenticated
 history (maximum24 records): attributed reported-liquidity or five-minute-volume

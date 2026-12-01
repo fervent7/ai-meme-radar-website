@@ -35,6 +35,9 @@ try:
    expect(page.locator('#savedPoolSelect')).to_have_value(POOL)
    host=page.get_by_role('region',name='Saved evidence workbench',exact=True)
    expect(host).to_be_visible();expect(host).to_contain_text(POOL)
+   assert host.evaluate('e=>e.parentElement.firstElementChild===e')
+   host.locator('.workbench-scope summary').click();expect(host.locator('.workbench-scope')).to_contain_text(POOL)
+   host.locator('.workbench-scope summary').click()
    table=host.locator('table');expect(table.locator('tbody tr')).to_have_count(3)
    expect(host.locator('circle')).to_have_count(2)
    expect(host.locator('figcaption')).to_contain_text('2 reported points of 3')
@@ -57,6 +60,9 @@ try:
    if width>=1280:
     search=page.locator('.terminal-search').bounding_box();tabs=page.locator('.research-view-workspace').bounding_box()
     assert search['x']+search['width']<=tabs['x'] and tabs['width']>search['width']
+    if width>=1440:
+     figure=host.locator('figure').bounding_box();gridtable=host.locator('.evidence-table-scroll').bounding_box()
+     assert figure['x']+figure['width']<=gridtable['x']
     assert page.locator('.site-nav').evaluate("e=>getComputedStyle(e).position")=='sticky'
     page.evaluate('scrollTo(0,600)');assert abs(page.locator('.site-nav').bounding_box()['y'])<2
    assert page.evaluate('document.documentElement.scrollWidth===innerWidth')

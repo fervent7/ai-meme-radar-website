@@ -30,7 +30,8 @@ function mount(container,observations,identity){
  const doc=container.ownerDocument,el=(tag,text)=>{const e=doc.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
  const host=el('section');host.className='saved-evidence-workbench';host.setAttribute('data-research-views','overview liquidity');host.setAttribute('aria-label','Saved evidence workbench');
  let rows;try{rows=rowsModel(observations);}catch{host.append(el('p','Evidence workbench unavailable: invalid saved window.'));container.append(host);return;}
- host.append(el('h5','Saved evidence workbench'),el('p',identity.chain+' · Token '+identity.token+' · Pool '+identity.pool));
+ host.append(el('h5','Saved evidence workbench'));
+ const scope=el('details');scope.className='workbench-scope';scope.append(el('summary','Exact chart/table research scope'),el('p',identity.chain+' · Token '+identity.token+' · Pool '+identity.pool));host.append(scope);
  host.append(el('p','Historical reported points only. Missing values are not plotted; no interpolation, current depth, buyer growth or security clearance is inferred. Holder lookup times remain separate.'));
  const controls=el('div');controls.className='evidence-workbench-controls';
  const metricLabel=el('label','Chart metric'),metric=el('select');metric.setAttribute('aria-label','Saved chart metric');
@@ -68,7 +69,7 @@ function mount(container,observations,identity){
   graph.append(svg('text',{x:50,y:245},new Date(start).toISOString().slice(5,16).replace('T',' ')),svg('text',{x:530,y:245,'text-anchor':'end'},new Date(end).toISOString().slice(5,16).replace('T',' ')));
   for(const r of points){const c=svg('circle',{cx:r.x,cy:r.y,r:selected===r.index?7:5,'data-observation':r.index});c.append(svg('title',{},r.observed_at_utc+' · '+(r[metric.value]===null?'Unavailable':String(r[metric.value]))+' USD · '+r.source));graph.append(c);}chartHost.append(graph);
  }
- metric.addEventListener('change',()=>inspect(selected));filter.addEventListener('change',draw);container.append(host);if(rows.length)inspect(selected);else draw();
+ metric.addEventListener('change',()=>inspect(selected));filter.addEventListener('change',draw);container.prepend(host);if(rows.length)inspect(selected);else draw();
 }
 const api={rowsModel,sortRows,chartPoints,displayNumber,mount};if(typeof module==='object'&&module.exports)module.exports=api;else root.RadarSavedWorkbench=api;
 })(typeof window==='object'?window:globalThis);
