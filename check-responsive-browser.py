@@ -238,7 +238,7 @@ try:
 
                 assert page.locator('#nav > a[data-nav-section]').count()==6
                 current=page.locator('footer a[aria-current="page"]') if name in ('community.html','roadmap.html','liquidity.html') else page.locator('#nav a[aria-current="page"]')
-                assert current.get_attribute('href')==name
+                assert current.get_attribute('href')==('automation.html' if name=='intelligence.html' else name)
                 if name=='investors.html':
                     assert page.get_by_role('button',name='Investor enquiries unavailable',exact=True).is_disabled()
                     assert page.locator('form').count()==0
