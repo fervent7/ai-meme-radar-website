@@ -158,8 +158,12 @@ test('successful refresh atomically replaces rather than appends prior evidence'
   h.panel.append(original);
   await h.button.activate();
   assert.ok(!h.panel.children.includes(original));
-  assert.equal(h.panel.childElementCount,10);
+  const renderedCount=h.panel.childElementCount;
+  assert.ok(renderedCount>0);
+  const signerSections=()=>h.panel.children.filter(node=>node.attributes?.['aria-label']==='Saved exact-pool swap signers');
+  assert.equal(signerSections().length,1);
   await h.button.activate();
-  assert.equal(h.panel.childElementCount,10);
+  assert.equal(h.panel.childElementCount,renderedCount);
+  assert.equal(signerSections().length,1);
   assert.equal(h.panel.attributes['aria-busy'],'false');
 });
