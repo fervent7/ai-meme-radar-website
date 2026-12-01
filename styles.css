@@ -400,3 +400,5 @@ footer .community-links { justify-content: flex-end; }
 .saved-swap-signers dd{margin-inline-start:0;overflow-wrap:anywhere}
 
 .automation-studio{padding-block:40px;overflow-wrap:anywhere;min-width:0}.studio-node{border:1px solid #2e6577;border-radius:16px;background:#0d1d2c;padding:20px;margin-block:18px}.automation-studio label{display:grid;gap:8px;margin-block:12px;color:#c9e6ef;min-width:0}.automation-studio input,.automation-studio select{display:block;width:100%;min-width:0;max-width:100%;min-height:48px;padding:10px;font:inherit;color:#eafaff;background:#102936;border:1px solid #438294;border-radius:8px}.automation-studio button{min-height:48px;margin:6px;max-width:100%}.rule-condition{border:1px solid #345b6a;border-radius:12px;padding:14px;min-width:0;margin-block:14px}.rule-condition legend{color:#8ce5cd;padding-inline:8px}#ruleResult article{padding:16px;border-top:1px solid #31515d}#ruleResult strong{color:#efcc7f}
+
+.saved-evidence-identity>a.outline{display:flex;align-items:center;min-height:48px;max-width:100%;margin-block:14px;white-space:normal;overflow-wrap:anywhere}
