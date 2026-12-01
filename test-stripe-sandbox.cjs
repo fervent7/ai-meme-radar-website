@@ -6,7 +6,7 @@ const {FixtureStore}=require('./stripe-fixture-store.cjs');
 const {createSandboxBilling,configuration}=require('./stripe-sandbox.cjs');
 const {testServer}=require('./website-test-server.cjs');
 const env={RADAR_STRIPE_SANDBOX_ENABLED:'true',STRIPE_SECRET_KEY:['sk','test','fixtureOnly'].join('_'),STRIPE_WEBHOOK_SECRET:['whsec','fixtureOnly'].join('_'),STRIPE_TEST_PRICE_PRO:'price_fixturePro',STRIPE_TEST_PRICE_STUDIO:'price_fixtureStudio',STRIPE_TEST_RETURN_ORIGIN:'https://sandbox.example.test'};
-function price(id=env.STRIPE_TEST_PRICE_PRO){return{id,livemode:false,active:true,unit_amount:100,currency:'eur',type:'recurring',recurring:{interval:'month',interval_count:1}};}
+function price(id=env.STRIPE_TEST_PRICE_PRO){return{id,livemode:false,active:true,unit_amount:id===env.STRIPE_TEST_PRICE_STUDIO?4999:1999,currency:'eur',type:'recurring',recurring:{interval:'month',interval_count:1}};}
 async function fixture(t){
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'radar-stripe-fixture-')),file=path.join(dir,'state.sqlite');let store=new FixtureStore(file);store.bindFixture('alice','cus_fixtureAlice');store.bindFixture('bob','cus_fixtureBob');
  const state={now:Math.floor(Date.now()/1000),requests:[],sub:null};state.sub={id:'sub_fixture',customer:'cus_fixtureAlice',livemode:false,status:'active',latest_invoice:{status:'paid'},items:{data:[{price:price(),quantity:1,current_period_end:state.now+3600}]}};
@@ -101,4 +101,37 @@ test('live/wrong-currency/annual/inactive prices and signed live events cannot c
  assert.equal(f.state.requests.length,0);
  const unknown=JSON.stringify({...JSON.parse(payload),livemode:false,api_version:'unverified'});
  assert.equal((await fetch(f.origin+'/api/billing/stripe-webhook',{method:'POST',headers:{'content-type':'application/json','stripe-signature':Stripe.webhooks.generateTestHeaderString({payload:unknown,secret:env.STRIPE_WEBHOOK_SECRET})},body:unknown})).status,400);
+});
+
+
+test('owner sandbox amounts are exact at checkout and signed canonical access; period-end cancellation never extends paid time',async t=>{
+ for(const plan of ['pro','studio']){
+  const f=await fixture(t);
+  assert.equal((await fetch(f.origin+'/api/billing/checkout',{method:'POST',headers:f.headers,body:JSON.stringify({plan})})).status,200);
+  const params=new URLSearchParams(f.state.requests.find(x=>x.path==='/v1/checkout/sessions').body);
+  assert.equal(params.get('line_items[0][price]'),env[plan==='pro'?'STRIPE_TEST_PRICE_PRO':'STRIPE_TEST_PRICE_STUDIO']);
+  assert.equal(f.store.access('alice',f.state.now),'free');
+ }
+ for(const amount of [100,1998,2000,4999,'1999',null]){
+  const f=await fixture(t);f.state.priceOverride={unit_amount:amount};
+  assert.equal((await fetch(f.origin+'/api/billing/checkout',{method:'POST',headers:f.headers,body:'{"plan":"pro"}'})).status,503);
+  assert.equal(f.state.requests.filter(x=>x.path==='/v1/checkout/sessions').length,0);
+ }
+ const f=await fixture(t),item=f.state.sub.items.data[0];
+ item.price=price(env.STRIPE_TEST_PRICE_STUDIO);
+ assert.equal((await f.event('evt_studio','invoice.paid',f.state.now,{subscription:'sub_fixture'})).status,200);
+ assert.equal(f.store.access('alice',f.state.now),'studio');
+ item.price.unit_amount=1999;
+ assert.equal((await f.event('evt_amountMismatch','customer.subscription.updated',f.state.now+1)).status,200);
+ assert.equal(f.store.access('alice',f.state.now),'free');
+ item.price=price();f.state.sub.cancel_at_period_end=true;item.current_period_end=f.state.now+60;
+ assert.equal((await f.event('evt_cancelScheduled','customer.subscription.updated',f.state.now+2)).status,200);
+ assert.equal(f.store.access('alice',f.state.now),'pro');
+ assert.equal(f.store.access('alice',f.state.now+60),'free');
+ f.restart();assert.equal(f.store.access('alice',f.state.now+60),'free');
+ for(const [index,patch]of [{active:false},{type:'one_time'},{unit_amount:2000}].entries()){
+  item.price={...price(),...patch};
+  assert.equal((await f.event('evt_invalidCanonical'+index,'customer.subscription.updated',f.state.now+3+index)).status,200);
+  assert.equal(f.store.access('alice',f.state.now),'free');
+ }
 });

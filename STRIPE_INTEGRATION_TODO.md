@@ -53,8 +53,10 @@ sandbox acceptance remains NOT_RUN without approved test configuration.
 
 Never rename hosted_page to hosted without separately checking a deliberately
 changed SDK/API. Do not copy the SDK-version rule across unrelated language SDKs.
-No fixed public price amounts are embedded or published. The owner-created EUR
-sandbox amounts remain private draft proposals, not approved binding prices.
+No public price offer is published. Owner-approved sandbox amounts are enforced
+server-side as Pro EUR19.99 and Studio EUR49.99/month; they do not authorize a live offer.
+Both checkout validation and signed canonical reconciliation reject mismatched
+amounts, inactive Prices and non-recurring types. Remote mapping is still NOT_RUN.
 
 ## Owner-supplied Price IDs and remaining server-only configuration
 
@@ -207,3 +209,28 @@ Existing server receives optional adapter; dependency is pinned and installed in
 CI without lifecycle scripts. No public payment UI, prices or enquiries were added.
 No deployment occurred. Current hosted rollback remains owner-confirmed gateway
 bb4d0c8 / Radar dc11725; keep suspended private production worker untouched.
+
+## 1 December offline amount and expiry acceptance
+
+Owner-supplied sandbox mapping (not a public/live offer):
+
+| Tier | Owner Price ID | Expected EUR cents/month |
+| --- | --- | --- |
+| Pro | price_1UhYv2Jh5JveNmI3oOW5K7OW | 1999 |
+| Studio | price_1UhYyoJh5JveNmI31KNMz57q | 4999 |
+
+The same expected amount is checked before SDK Checkout creation and when granting
+server-side fixture entitlements from a signed event plus canonical subscription.
+Wrong amounts/types/inactive prices hold access; no redirect grants it. Offline
+SDK transport/real HTTP server/isolated SQLite tests cover both allowlisted plans,
+wrong amounts, paid Studio reconciliation, mismatched-amount revocation, and
+period-end cancellation access expiring exactly at paid period end across restart.
+This verifies reconciliation only: initiating immediate prorated upgrades and
+period-end downgrade/cancellation operations remains NOT_IMPLEMENTED.
+
+No Stripe API, RPC or Alchemy call was made. Existing desktop/mobile source6530fd0
+and its screenshots/interaction CI are preserved; no new hosted or device
+acceptance is claimed for billing. Trusted per-user authentication, approved
+isolated durable hosted storage, Checkout-created customer binding and genuine
+sandbox lifecycle verification remain engineering/integration gates. No new owner
+setup request is justified before those gates are implemented.

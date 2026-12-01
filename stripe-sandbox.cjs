@@ -2,6 +2,7 @@
 const Stripe=require('stripe');
 const {createHash}=require('node:crypto');
 const hash=x=>createHash('sha256').update(x).digest('hex');
+const SANDBOX_AMOUNTS=Object.freeze({pro:1999,studio:4999}); // Owner-approved sandbox amounts only; no live/public offer.
 const TIERS=Object.freeze({free:['basic_discovery','pool_detection','basic_evidence','limited_history','critical_risk_warnings'],pro:['advanced_research','extended_history','monitoring','alerts','critical_risk_warnings'],studio:['advanced_research','extended_history','monitoring','alerts','automation','exports','higher_limits','critical_risk_warnings']});
 async function rawBody(req){req.setTimeout?.(5000,()=>req.destroy());const chunks=[];let size=0;for await(const chunk of req){size+=chunk.length;if(size>65536)throw Error('BODY_LIMIT');chunks.push(chunk);}return Buffer.concat(chunks);}
 function configuration(env){
@@ -35,7 +36,7 @@ function createSandboxBilling({env,store,resolveUser,clock=()=>Math.floor(Date.n
    const item=items[0],price=item.price;
    const tier=Object.keys(config.prices).find(k=>config.prices[k]===price?.id);
    until=item.current_period_end;
-   if(tier&&item.quantity===1&&price.livemode===false&&price.currency==='eur'&&price.recurring?.interval==='month'&&price.recurring?.interval_count===1&&Number.isSafeInteger(price.unit_amount)&&price.unit_amount>0&&sub.status==='active'&&!sub.pause_collection&&sub.latest_invoice?.status==='paid'&&Number.isSafeInteger(until)&&until>clock())plan=tier;
+   if(tier&&item.quantity===1&&price.livemode===false&&price.active===true&&price.type==='recurring'&&price.currency==='eur'&&price.recurring?.interval==='month'&&price.recurring?.interval_count===1&&price.unit_amount===SANDBOX_AMOUNTS[tier]&&sub.status==='active'&&!sub.pause_collection&&sub.latest_invoice?.status==='paid'&&Number.isSafeInteger(until)&&until>clock())plan=tier;
   }
   store.apply(event,digest,{uid,subscription:id,plan,until:Number.isSafeInteger(until)?until:0},clock());
  }
@@ -86,7 +87,7 @@ function createSandboxBilling({env,store,resolveUser,clock=()=>Math.floor(Date.n
     if(url.pathname.endsWith('/portal'))session=await stripe.billingPortal.sessions.create({customer:cus,return_url:config.origin+'/research.html'},{idempotencyKey:key});
     else{
      const price=await stripe.prices.retrieve(config.prices[plan]);
-     if(price.id!==config.prices[plan]||price.livemode!==false||!price.active||price.currency!=='eur'||price.type!=='recurring'||price.recurring?.interval!=='month'||price.recurring?.interval_count!==1||!Number.isSafeInteger(price.unit_amount)||price.unit_amount<=0)throw Error('TEST_MONTHLY_PRICE_REQUIRED');
+     if(price.id!==config.prices[plan]||price.livemode!==false||!price.active||price.currency!=='eur'||price.type!=='recurring'||price.recurring?.interval!=='month'||price.recurring?.interval_count!==1||price.unit_amount!==SANDBOX_AMOUNTS[plan])throw Error('TEST_MONTHLY_PRICE_REQUIRED');
      session=await stripe.checkout.sessions.create({ui_mode:'hosted_page',mode:'subscription',billing_address_collection:'auto',phone_number_collection:{enabled:false},automatic_tax:{enabled:false},allow_promotion_codes:false,payment_method_collection:'always',submit_type:'auto',name_collection:{individual:{enabled:true,optional:true}},origin_context:'web',integration_identifier:'hosted_web_0001',customer:cus,client_reference_id:uid,subscription_data:{metadata:{radar_user_id:uid}},line_items:[{price:config.prices[plan],quantity:1}],success_url:config.origin+'/research.html?billing=returned',cancel_url:config.origin+'/research.html?billing=cancelled'},{idempotencyKey:key});
      if(session.livemode!==false||!session.id?.startsWith('cs_'+'test_'))throw Error('TEST_SESSION_REQUIRED');
     }
