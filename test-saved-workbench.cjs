@@ -1,5 +1,5 @@
 const {test}=require('node:test');const assert=require('node:assert/strict');
-const {rowsModel,sortRows,chartPoints}=require('./saved-evidence-workbench.js');
+const {rowsModel,sortRows,chartPoints,displayNumber}=require('./saved-evidence-workbench.js');
 const sample=(n,value,source='DexScreener token-pairs API')=>({observed_at_utc:'2026-11-29T12:0'+n+':00Z',liquidity_usd:value,volume_5m_usd:value,market_source:source,holder_count:null,holder_observed_at_utc:null});
 test('attributed zero stays plotted, unknown/invalid values and unattributed claims stay missing',()=>{
  const rows=rowsModel([sample(0,0),sample(1,null),sample(2,Infinity),sample(3,-1),sample(4,99,'unknown')]);
@@ -16,3 +16,5 @@ test('chart uses real elapsed time and original clocks, with no fabricated inter
  assert.equal(chartPoints(rowsModel([sample(0,0)]),'liquidity_usd')[0].x,280);assert.deepEqual(chartPoints(rowsModel([sample(0,null)]),'liquidity_usd'),[]);
  assert.throws(()=>chartPoints(rows,'holder_count'));assert.throws(()=>rowsModel(Array(25).fill(sample(0,0))));assert.throws(()=>rowsModel([{observed_at_utc:'invalid'}]));
 });
+
+test('positive sub-cent values never become displayed zero; missing and true zero stay distinct',()=>{assert.equal(displayNumber(0.001),'<0.01');assert.equal(displayNumber(1e-15),'<0.01');assert.equal(displayNumber(0),'0');assert.equal(displayNumber(null),'Unavailable');assert.equal(displayNumber(0.01),'0.01');});

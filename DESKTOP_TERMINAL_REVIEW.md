@@ -36,9 +36,9 @@ missing conditions remain insufficient and alert enablement remains disabled.
   external requests. Capture actual review-page screenshots at all7 widths with
   an explicit synthetic-data banner. Existing wallet-graph/proof and saved-history
   browser regressions remain enabled.
-- Local138 Node checks passed, including three new meaningful model regressions
+- Local139 Node checks passed, including four new meaningful model regressions
   for unknown/zero/provenance, stable numeric sorting and real elapsed-time plot
-  geometry. Browser acceptance runs in CI; local Chromium is unavailable. Neither
+  geometry and positive sub-cent display. Exact selected market values remain inspectable. Browser acceptance runs in CI; local Chromium is unavailable. Neither
   viewport checks alone nor these synthetic interactions prove genuine hosted
   intelligence, physical Android acceptance or current application connectivity.
 

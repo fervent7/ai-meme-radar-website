@@ -1,6 +1,7 @@
 (function(root){
 'use strict';
 const METRICS={liquidity_usd:'Reported liquidity',volume_5m_usd:'Reported five-minute volume'};
+const displayNumber=value=>value===null?'Unavailable':value>0&&value<0.01?'<0.01':value.toLocaleString('en-US',{maximumFractionDigits:2});
 const money=x=>typeof x==='number'&&Number.isFinite(x)&&x>=0?x:null;
 function rowsModel(observations){
  if(!Array.isArray(observations)||observations.length>24)throw Error('INVALID_WINDOW');
@@ -45,8 +46,8 @@ function mount(container,observations,identity){
  }
  const sourceHead=el('th','Source / holder lookup time');sourceHead.scope='col';hr.append(sourceHead);head.append(hr);const body=el('tbody');table.append(head,body);scroll.append(table);layout.append(figure,scroll);host.append(layout);
  const detail=el('p');detail.className='evidence-point-detail';detail.setAttribute('role','status');detail.setAttribute('aria-live','polite');host.append(detail);
- const format=value=>value===null?'Unavailable':value.toLocaleString('en-US',{maximumFractionDigits:2});
- function inspect(index,focus=false){selected=index;const r=rows.find(x=>x.index===index);if(!r)return;detail.textContent='Selected original observation: '+r.observed_at_utc+' · '+METRICS[metric.value]+' '+format(r[metric.value])+' USD · '+(r.source||'Source unavailable')+' · Holder lookup '+(r.holder_count===null?'Unavailable':r.holder_observed_at_utc);draw();if(focus)body.querySelector('[data-observation="'+index+'"] button')?.focus({preventScroll:true});}
+ const format=displayNumber;
+ function inspect(index,focus=false){selected=index;const r=rows.find(x=>x.index===index);if(!r)return;detail.textContent='Selected original observation: '+r.observed_at_utc+' · '+METRICS[metric.value]+' '+(r[metric.value]===null?'Unavailable':String(r[metric.value]))+' USD · '+(r.source||'Source unavailable')+' · Holder lookup '+(r.holder_count===null?'Unavailable':r.holder_observed_at_utc);draw();if(focus)body.querySelector('[data-observation="'+index+'"] button')?.focus({preventScroll:true});}
  function draw(){
   const visible=filter.checked?rows.filter(r=>r[metric.value]!==null):rows;
   for(const [th,key]of headers)th.setAttribute('aria-sort',sortKey===key?(direction==='asc'?'ascending':'descending'):'none');
@@ -65,9 +66,9 @@ function mount(container,observations,identity){
   graph.append(svg('line',{x1:50,y1:210,x2:530,y2:210}),svg('line',{x1:50,y1:35,x2:50,y2:210}),svg('text',{x:5,y:215},'0'),svg('text',{x:50,y:25},'USD · max '+format(Math.max(...points.map(r=>r[metric.value])))));
   const start=Math.min(...rows.map(r=>r.time)),end=Math.max(...rows.map(r=>r.time));
   graph.append(svg('text',{x:50,y:245},new Date(start).toISOString().slice(5,16).replace('T',' ')),svg('text',{x:530,y:245,'text-anchor':'end'},new Date(end).toISOString().slice(5,16).replace('T',' ')));
-  for(const r of points){const c=svg('circle',{cx:r.x,cy:r.y,r:selected===r.index?7:5,'data-observation':r.index});c.append(svg('title',{},r.observed_at_utc+' · '+format(r[metric.value])+' USD · '+r.source));graph.append(c);}chartHost.append(graph);
+  for(const r of points){const c=svg('circle',{cx:r.x,cy:r.y,r:selected===r.index?7:5,'data-observation':r.index});c.append(svg('title',{},r.observed_at_utc+' · '+(r[metric.value]===null?'Unavailable':String(r[metric.value]))+' USD · '+r.source));graph.append(c);}chartHost.append(graph);
  }
  metric.addEventListener('change',()=>inspect(selected));filter.addEventListener('change',draw);container.append(host);if(rows.length)inspect(selected);else draw();
 }
-const api={rowsModel,sortRows,chartPoints,mount};if(typeof module==='object'&&module.exports)module.exports=api;else root.RadarSavedWorkbench=api;
+const api={rowsModel,sortRows,chartPoints,displayNumber,mount};if(typeof module==='object'&&module.exports)module.exports=api;else root.RadarSavedWorkbench=api;
 })(typeof window==='object'?window:globalThis);
