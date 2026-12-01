@@ -135,3 +135,24 @@ test('owner sandbox amounts are exact at checkout and signed canonical access; p
   assert.equal(f.store.access('alice',f.state.now),'free');
  }
 });
+
+
+test('concurrent usage workers share one durable event; replay and conflicting quantities never double count',async t=>{
+ const {Worker}=require('node:worker_threads');
+ const f=await fixture(t),filename=f.store.db.prepare('PRAGMA database_list').all().find(x=>x.name==='main').file;
+ const modulePath=require.resolve('./stripe-fixture-store.cjs');
+ const run=units=>new Promise((resolve,reject)=>{
+  const worker=new Worker(`const {parentPort,workerData}=require('node:worker_threads');
+   const {FixtureStore}=require(workerData.modulePath);const store=new FixtureStore(workerData.filename);
+   parentPort.once('message',()=>{let result;try{result={accepted:store.recordUsage('alice','automation','concurrent-event',workerData.units)}}catch(e){result={error:e.message}}finally{store.close()};parentPort.postMessage(result);parentPort.close()});`,
+   {eval:true,workerData:{modulePath,filename,units}});
+  worker.once('error',reject);worker.once('message',resolve);worker.postMessage('start');
+ });
+ const results=await Promise.all([run(1),run(1)]);
+ assert.deepEqual(results.map(x=>x.accepted).sort(),[false,true]);assert.ok(results.every(x=>!x.error));
+ assert.equal(f.store.db.prepare('SELECT COUNT(*) AS n FROM usage').get().n,1);
+ f.restart();assert.equal(f.billing.recordUsage('alice','automation','concurrent-event',1),false);
+ assert.throws(()=>f.billing.recordUsage('alice','automation','concurrent-event',2),/USAGE_ID_CONFLICT/);
+ assert.equal(f.store.db.prepare('SELECT SUM(units) AS n FROM usage').get().n,1);
+ assert.equal(f.billing.recordUsage('alice','exports','after-conflict',1),true);
+});

@@ -234,3 +234,17 @@ acceptance is claimed for billing. Trusted per-user authentication, approved
 isolated durable hosted storage, Checkout-created customer binding and genuine
 sandbox lifecycle verification remain engineering/integration gates. No new owner
 setup request is justified before those gates are implemented.
+
+## 1 December evening — concurrent internal usage acceptance
+
+recordUsage now performs duplicate/conflict detection and insertion inside one
+BEGIN IMMEDIATE transaction, with a bounded2-second SQLite busy timeout. Two
+actual Node worker threads opening separate connections to the same disposable
+fixture database race the same usage event: exactly one records it, the other
+returns idempotent false; restart/replay keeps one unit. A conflicting quantity
+rolls back without poisoning the next distinct event. Eight focused SDK/HTTP/SQLite
+checks pass. These are INTERNAL usage counters, not Stripe metered billing calls.
+No external API or payment occurred. This does not resolve trusted authentication,
+hosted isolated durability, Checkout-created customer mapping or prorated/scheduled
+plan operations. Existing desktop/mobile interactions are unchanged and reused;
+new CI must pass before claiming this source verified. No hosted acceptance.

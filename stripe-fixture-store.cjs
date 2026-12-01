@@ -8,7 +8,7 @@ class FixtureStore{
   const parent=realpathSync(dirname(filename)),root=realpathSync(tmpdir());
   if(!parent.startsWith(join(root,'radar-stripe-fixture-'))||basename(filename)!=='state.sqlite')throw Error('ISOLATED_FIXTURE_PATH_REQUIRED');
   this.scope='ISOLATED_TEST_FIXTURE';this.db=new DatabaseSync(filename);
-  this.db.exec(`PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON;
+  this.db.exec(`PRAGMA busy_timeout=2000; PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON;
    CREATE TABLE IF NOT EXISTS users(uid TEXT PRIMARY KEY,customer TEXT UNIQUE NOT NULL);
    CREATE TABLE IF NOT EXISTS events(id TEXT PRIMARY KEY,digest TEXT NOT NULL,created INTEGER NOT NULL);
    CREATE TABLE IF NOT EXISTS access(uid TEXT PRIMARY KEY REFERENCES users(uid),subscription TEXT,plan TEXT NOT NULL,until INTEGER NOT NULL,event_time INTEGER NOT NULL,verified INTEGER NOT NULL);
@@ -36,9 +36,13 @@ class FixtureStore{
  access(uid,now){const row=this.db.prepare('SELECT * FROM access WHERE uid=?').get(uid);return row&&row.until>now&&now>=row.verified&&now-row.verified<=300?row.plan:'free';}
  recordUsage(uid,feature,key,units){
   if(!['history','alerts','exports','automation','api'].includes(feature)||!this.customer(uid)||!/^[-a-zA-Z0-9]{1,80}$/.test(key)||!Number.isSafeInteger(units)||units<1||units>1000)throw Error('INVALID_USAGE');
-  const old=this.db.prepare('SELECT units FROM usage WHERE uid=? AND feature=? AND event_key=?').get(uid,feature,key);
-  if(old){if(old.units!==units)throw Error('USAGE_ID_CONFLICT');return false;}
-  this.db.prepare('INSERT INTO usage VALUES(?,?,?,?)').run(uid,feature,key,units);return true;
+  this.db.exec('BEGIN IMMEDIATE');
+  try{
+   const old=this.db.prepare('SELECT units FROM usage WHERE uid=? AND feature=? AND event_key=?').get(uid,feature,key);
+   if(old){if(old.units!==units)throw Error('USAGE_ID_CONFLICT');this.db.exec('COMMIT');return false;}
+   this.db.prepare('INSERT INTO usage VALUES(?,?,?,?)').run(uid,feature,key,units);
+   this.db.exec('COMMIT');return true;
+  }catch(error){this.db.exec('ROLLBACK');throw error;}
  }
  close(){this.db.close();}
 }
