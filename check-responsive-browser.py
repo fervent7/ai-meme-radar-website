@@ -35,7 +35,8 @@ const onchain = {
   method_version: 'top-10-positive-owner-balances-v1', holder_count: 73,
   total_supply_raw: '995586144003707', top_10_balance_raw: '982029418470268'
  })],
- swaps: [sample('pool_swaps', pool, 'A'.repeat(88), {direction: 'SELL'})],
+ swap_attribution_coverage:{scope:'RETURNED_EXACT_POOL_SWAPS_NOT_COMPLETE_MARKET',source_assurance:'SAVED_PRODUCER_ASSERTIONS',complete_history:false,buyer_growth_verified:false,organic_verified:false,transaction_authorized:false,record_limit:24},
+ swaps: [sample('pool_swaps', pool, '3jatdJoZhtqGevgkaqvoBV4iTLnM7RYVoZVixCrbT3nkqmk1TEuEPhof8kq2kkADW46ehjuYTipupPPrgUqXhQVP', {direction:'SELL',initiating_signer:'GykDDWPTDBx6qYrGxBNZaFxJJE9Pv1bvL4gHk1Yo3t5E',outer_index:0,inner_index:null})],
  reserves: [sample('pool_reserves', pool, '469496016', {
   protocol: 'raydium-cpmm', vaults: [
    {mint: address, reserve_raw: '953483215311515', decimals: 6},
@@ -382,6 +383,20 @@ try:
             assert 'not people or proof of common ownership' in wallet.inner_text()
             no_overflow(page)
             if w in (390,1440):
+                signers=page.get_by_role('region',name='Saved exact-pool swap signers')
+                expect(signers).to_contain_text('1 initiating signer addresses')
+                expect(signers).to_contain_text('Buyer growth and organic activity remain unverified')
+                proof=signers.get_by_text('Inspect saved SELL swap',exact=True)
+                proof.click()
+                expect(signers).to_contain_text('3jatdJoZhtqGevgkaqvoBV4iTLnM7RYVoZVixCrbT3nkqmk1TEuEPhof8kq2kkADW46ehjuYTipupPPrgUqXhQVP')
+                expect(signers).to_contain_text('GykDDWPTDBx6qYrGxBNZaFxJJE9Pv1bvL4gHk1Yo3t5E')
+                observed_requests=[]
+                page.on('request',lambda request:observed_requests.append(request.url) if '/api/radar/onchain-history?' in request.url else None)
+                signers.get_by_label('Saved swap signer',exact=True).select_option('GykDDWPTDBx6qYrGxBNZaFxJJE9Pv1bvL4gHk1Yo3t5E')
+                expect(signers).to_contain_text('Showing 1 of 1 saved swaps')
+                assert observed_requests==[]
+                no_overflow(page)
+                signers.screenshot(path=str(screenshots/f'saved-swap-signers-{w}.png'),animations='disabled')
                 wallet.screenshot(path=str(screenshots/f'wallet-dna-{w}.png'),animations='disabled')
             summary.click()
             transfer_heading=page.get_by_role('heading',name='Recorded token transfers (mint scope)',exact=True)

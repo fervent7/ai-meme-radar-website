@@ -1,6 +1,7 @@
 'use strict';
 
 const {projectRelationships} = require('./wallet-relationships.cjs');
+const {projectSwapAttribution} = require('./swap-attribution.cjs');
 
 const HISTORY_URL = 'https://ai-meme-radar-verify-test.onrender.com/api/research/risk-history';
 const ONCHAIN_URL = new URL('/api/research/onchain-history', HISTORY_URL);
@@ -262,7 +263,9 @@ function projectOnchain(data, target) {
   const swaps = projectRows(data.swaps, 'pool_swaps', target.pool, (value, ref) => {
     if (!['BUY', 'SELL'].includes(value.direction) || typeof ref !== 'string' ||
         !/^[1-9A-HJ-NP-Za-km-z]{64,88}$/.test(ref)) throw Error('Invalid swap evidence');
-    return { direction: value.direction, signature: ref, organic: 'UNVERIFIED' };
+    return { direction: value.direction, signature: ref, organic: 'UNVERIFIED',
+      initiating_signer:value.initiating_signer??null,outer_index:value.outer_index??null,
+      inner_index:value.inner_index??null };
   });
   const reserves = projectRows(data.reserves, 'pool_reserves', target.pool, (value, ref) => {
     if (value.protocol !== 'raydium-cpmm' || ref !== String(value.slot) ||
@@ -306,8 +309,11 @@ function projectOnchain(data, target) {
     }, value => Number.isSafeInteger(value?.block_time_unix) && value.block_time_unix > 0 &&
       value.block_time_unix < 253402300800 ? new Date(value.block_time_unix * 1000).toISOString() : null);
   }
+  const attribution=projectSwapAttribution(swaps,data.swap_attribution_coverage,target);
   return { status: holders.length || swaps.length || reserves.length || transfers.length ? 'READY' : 'EMPTY',
-    holders, swaps, reserves, transfers,
+    holders, swaps:attribution.status==='EVIDENCE_HELD'?swaps.map(row=>({
+      verification:'UNAVAILABLE',observed_at_utc:row.observed_at_utc})):swaps, reserves, transfers,
+    swap_attribution:attribution,
     wallet_relationships: {...projectRelationships(data.wallet_relationships,transfers,target),
       synthetic_example:data.fixture_scope==='SYNTHETIC_CONTRACT_ONLY_NOT_CHAIN_OBSERVATION'} };
 }

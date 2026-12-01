@@ -325,6 +325,47 @@
     return section;
   }
 
+
+  function swapAttribution(model) {
+    const section=create('section');section.className='saved-swap-signers';
+    section.setAttribute('data-research-views','wallet-dna liquidity risk');
+    section.setAttribute('aria-label','Saved exact-pool swap signers');
+    section.append(create('h5','Saved exact-pool swap signers'),
+      create('p','Historical decoded initiating signers, not distinct people or beneficial owners. This returned window is incomplete. Buyer growth and organic activity remain unverified.'));
+    if(model?.status!=='HISTORICAL_OBSERVED_SIGNERS'){
+      const reasons={SWAP_CHAIN_POINT_CONFLICT:'Conflicting block times for the same slot.',
+        SWAP_RECORD_CONFLICT:'Conflicting records for the same transaction.',
+        SWAP_SIGNER_OR_INSTRUCTION_INVALID:'Signer or instruction attribution could not be validated.',
+        ATTRIBUTION_SCOPE_OR_BUDGET_INVALID:'Saved scope or record limit could not be validated.'};
+      section.append(create('strong',model?.status==='EVIDENCE_HELD'?'Evidence withheld':'Attribution unavailable'),
+        create('p',reasons[model?.withholding_reason]||'No attributable saved swap signers supplied by this backend. This does not establish zero market activity.'));
+      return section;
+    }
+    section.append(create('p',model.observed_signer_count+' initiating signer addresses in '+model.records.length+' distinct saved transactions. No full-market buyer count is established.'));
+    const label=create('label','Filter saved swaps by initiating signer'),select=create('select');
+    select.setAttribute('aria-label','Saved swap signer');
+    const all=create('option','All saved signers');all.value='';select.append(all);select.value='';
+    for(const signer of [...new Set(model.records.map(x=>x.initiating_signer))]){
+      const option=create('option',signer);option.value=signer;select.append(option);
+    }
+    label.append(select);section.append(label);const entries=[];
+    for(const row of model.records){
+      const detail=create('details');detail.append(create('summary','Inspect saved '+row.direction+' swap'));
+      const proof=create('dl');
+      for(const [name,value]of [['Initiating signer',row.initiating_signer],['Transaction signature',row.signature],
+        ['Slot',String(row.slot)],['Original block time',row.block_time_utc],['Original recording time',row.observed_at_utc],
+        ['Source origin',row.source],['Pool instruction',String(row.outer_index)+' / '+(row.inner_index===null?'outer':row.inner_index)]]){
+        proof.append(create('dt',name),create('dd',value));
+      }
+      detail.append(proof,create('p','Saved producer assertion only. This record does not establish current holdings, common ownership, coordinated activity, security clearance or trade permission.'));
+      entries.push([row,detail]);section.append(detail);
+    }
+    const status=create('p');status.setAttribute('role','status');
+    const filter=()=>{let visible=0;for(const [row,detail]of entries){detail.hidden=!!select.value&&row.initiating_signer!==select.value;if(!detail.hidden)visible++;}
+      status.textContent='Showing '+visible+' of '+entries.length+' saved swaps. Filtering makes no provider request.';};
+    select.addEventListener('change',filter);section.append(status);filter();return section;
+  }
+
   function renderOnchain(panel, history) {
     panel.append(walletRelationships(history.wallet_relationships));
     const evidenceSections = [
@@ -363,6 +404,7 @@
         panel.append(note);
       }
     }
+    panel.append(swapAttribution(history.swap_attribution));
   }
 
   function mount(card, {auto=false} = {}) {
