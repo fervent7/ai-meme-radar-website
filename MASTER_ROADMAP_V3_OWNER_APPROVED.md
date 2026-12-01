@@ -20,3 +20,13 @@ Six primary navigation groups: Home, Research, Automation, Ecosystem, Developers
 Target >90% dedicated interface representation measured against explicit inventory, never fictional completion. Require100% launch-critical verified functionality before public launch:95/100valid supported scanner requests, exact holder reconciliation, comparable growth windows, traceable wallet edges, verified pool/depth limits, fail-closed missing evidence, passport time/expiry, durable deduplicated alerts and restart, accessible mobile/desktop, no unresolved high/critical release blockers.
 
 Current measured gaps: WEBSITE_INTERFACE_INVENTORY.md. Actual interactive interfaces required; planned cards are not working services. Investor enquiry and early-access flows must be functional with approved privacy/backend or explicitly unavailable. No public fundraising terms, favorable paid ratings, promised returns, paid-provider usage, schedule increase, production merge/deploy or live execution. Preserve PostgreSQL freeze, project separation and spending conservation.
+
+## Owner-approved desktop/mobile parity — 1 December 2026
+
+Desktop1280/1440/1920 requires a genuine multi-column intelligence workspace with
+persistent navigation and inspectable charts/tables/graphs. Tablet768/1024 and
+mobile360/390 retain core controls, exact context, authentication and evidence
+semantics. Keyboard, table sorting/selection, chart controls, no page overflow and
+complete Research-to-Studio handoff are acceptance gates; viewport-only checks do
+not establish desktop acceptance. The initial saved-evidence workbench and measured
+review/hosted boundaries are recorded in [desktop parity review](DESKTOP_TERMINAL_REVIEW.md).
