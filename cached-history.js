@@ -332,6 +332,7 @@
     section.setAttribute('aria-label','Saved exact-pool swap signers');
     section.append(create('h5','Saved exact-pool swap signers'),
       create('p','Historical decoded initiating signers, not distinct people or beneficial owners. This returned window is incomplete. Buyer growth and organic activity remain unverified.'));
+    if(model?.synthetic_example===true)section.append(create('strong','Synthetic contract test data · not a chain observation'));
     if(model?.status!=='HISTORICAL_OBSERVED_SIGNERS'){
       const reasons={SWAP_CHAIN_POINT_CONFLICT:'Conflicting block times for the same slot.',
         SWAP_RECORD_CONFLICT:'Conflicting records for the same transaction.',

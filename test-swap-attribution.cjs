@@ -28,10 +28,10 @@ test('server-side on-chain loader projects only exact pool producer records and 
   reference:row.signature,verification:'VERIFIED',observed_at_utc:row.observed_at_utc,source:row.source,
   payload:{slot:row.slot,block_time_utc:row.block_time_utc,direction:row.direction,
    initiating_signer:row.initiating_signer,outer_index:row.outer_index,inner_index:row.inner_index}};
- const reply={chain:'solana',token_address:target.address,pool_address:target.pool,
+ const reply={fixture_scope:'SYNTHETIC_CONTRACT_ONLY_NOT_CHAIN_OBSERVATION',chain:'solana',token_address:target.address,pool_address:target.pool,
   holder_observations:[],reserves:[],swaps:[sample],swap_attribution_coverage:coverage};
  let calls=0;const run=()=>loadHistory({...target,chain:'solana'},'fixture-key',async()=>{calls++;return Response.json(reply)},true);
- const result=await run();assert.equal(result.status,'READY');assert.equal(result.swap_attribution.records.length,1);
+ const result=await run();assert.equal(result.status,'READY');assert.equal(result.swap_attribution.records.length,1);assert.equal(result.swap_attribution.synthetic_example,true);
  assert.equal(result.swap_attribution.records[0].initiating_signer,row.initiating_signer);assert.equal(calls,1);
  reply.swaps.push({...sample,payload:{...sample.payload,direction:'BUY'}});
  const held=await run();assert.equal(held.status,'READY');assert.equal(held.swap_attribution.status,'EVIDENCE_HELD');

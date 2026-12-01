@@ -384,6 +384,7 @@ try:
             no_overflow(page)
             if w in (390,1440):
                 signers=page.get_by_role('region',name='Saved exact-pool swap signers')
+                expect(signers).to_contain_text('Synthetic contract test data · not a chain observation')
                 expect(signers).to_contain_text('1 initiating signer addresses')
                 expect(signers).to_contain_text('Buyer growth and organic activity remain unverified')
                 proof=signers.get_by_text('Inspect saved SELL swap',exact=True)

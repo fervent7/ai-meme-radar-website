@@ -313,7 +313,7 @@ function projectOnchain(data, target) {
   return { status: holders.length || swaps.length || reserves.length || transfers.length ? 'READY' : 'EMPTY',
     holders, swaps:attribution.status==='EVIDENCE_HELD'?swaps.map(row=>({
       verification:'UNAVAILABLE',observed_at_utc:row.observed_at_utc})):swaps, reserves, transfers,
-    swap_attribution:attribution,
+    swap_attribution:{...attribution,synthetic_example:data.fixture_scope==='SYNTHETIC_CONTRACT_ONLY_NOT_CHAIN_OBSERVATION'},
     wallet_relationships: {...projectRelationships(data.wallet_relationships,transfers,target),
       synthetic_example:data.fixture_scope==='SYNTHETIC_CONTRACT_ONLY_NOT_CHAIN_OBSERVATION'} };
 }
