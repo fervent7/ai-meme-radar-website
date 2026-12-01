@@ -62,6 +62,7 @@ try:
    assert page.evaluate('document.documentElement.scrollWidth===innerWidth')
    scroll=host.get_by_role('region',name='Scrollable saved evidence table',exact=True);scroll.focus();expect(scroll).to_be_focused()
    # Capture the actual review UI with an explicit synthetic-data banner.
+   page.evaluate('scrollTo(0,0)')
    page.evaluate("document.querySelector('.terminal-intro').insertAdjacentHTML('beforeend','<p style=\"padding:12px;color:#ffd98b\">SYNTHETIC REVIEW EVIDENCE — NOT HOSTED RESEARCH ACCEPTANCE</p>')")
    Path('browser-evidence').mkdir(exist_ok=True);page.screenshot(path=f'browser-evidence/terminal-parity-{width}.png',full_page=True)
    # Select another exact pool, then hand that identity into the real Studio page.

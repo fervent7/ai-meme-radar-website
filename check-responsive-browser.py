@@ -249,8 +249,13 @@ try:
             if w > 1024:
                 search_input = page.locator('#address').bounding_box()
                 search_button = page.locator('#searchBtn').bounding_box()
-                assert search_input['x'] + search_input['width'] <= search_button['x']
-                assert abs(search_input['y'] - search_button['y']) < 2
+                if w >= 1280:
+                    assert search_input['y'] + search_input['height'] <= search_button['y']
+                    assert abs(search_input['x'] - search_button['x']) < 2
+                    assert abs(search_input['width'] - search_button['width']) < 2
+                else:
+                    assert search_input['x'] + search_input['width'] <= search_button['x']
+                    assert abs(search_input['y'] - search_button['y']) < 2
             # Native network filter is a UI scope, never a contract/security claim.
             invalid_requests=[]
             def track_invalid(request):

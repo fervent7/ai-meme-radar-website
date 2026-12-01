@@ -37,7 +37,7 @@ jobs:
         run: |
           python -m pip install playwright==1.62.0
           python -m playwright install --with-deps chromium
-      - name: Test six routes and authenticated history at nine viewport sizes
+      - name: Test terminal interactions and authenticated research across device sizes
         run: |
           python check-terminal-parity-browser.py
           python check-automation-browser.py
@@ -49,6 +49,7 @@ jobs:
           node build-informational-release.cjs release-candidate
           python check-informational-release.py
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: responsive-whale-pad
           path: |
