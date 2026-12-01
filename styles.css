@@ -391,3 +391,10 @@ footer .community-links { justify-content: flex-end; }
 .selected-passport label{display:block;margin-top:1rem}
 .selected-passport select{display:block;width:100%;margin-top:.5rem;background:#112535;color:#e5f6ff;padding:.5rem}
 .selected-passport dl{margin-top:.75rem}
+
+.saved-swap-signers{margin-block:20px;padding:16px;border:1px solid #346879;border-radius:14px;overflow-wrap:anywhere;min-width:0}
+.saved-swap-signers label{display:block;color:#bfd6e4;font-size:.9rem}
+.saved-swap-signers select{display:block;box-sizing:border-box;min-width:0;width:100%;max-width:100%;min-height:48px;margin-top:8px;padding:10px;background:#102433;color:#edf8ff;border:1px solid #427c8a;border-radius:8px;font:inherit}
+.saved-swap-signers summary{min-height:48px;padding-block:12px;cursor:pointer;color:#88e7da}
+.saved-swap-signers summary:focus-visible,.saved-swap-signers select:focus-visible{outline:2px solid #8de9ed;outline-offset:3px}
+.saved-swap-signers dd{margin-inline-start:0;overflow-wrap:anywhere}

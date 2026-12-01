@@ -387,6 +387,8 @@ try:
                 expect(signers).to_contain_text('1 initiating signer addresses')
                 expect(signers).to_contain_text('Buyer growth and organic activity remain unverified')
                 proof=signers.get_by_text('Inspect saved SELL swap',exact=True)
+                assert proof.bounding_box()['height'] >= 48
+                assert signers.get_by_label('Saved swap signer',exact=True).bounding_box()['height'] >= 48
                 proof.click()
                 expect(signers).to_contain_text('3jatdJoZhtqGevgkaqvoBV4iTLnM7RYVoZVixCrbT3nkqmk1TEuEPhof8kq2kkADW46ehjuYTipupPPrgUqXhQVP')
                 expect(signers).to_contain_text('GykDDWPTDBx6qYrGxBNZaFxJJE9Pv1bvL4gHk1Yo3t5E')
