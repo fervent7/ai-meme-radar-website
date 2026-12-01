@@ -52,7 +52,7 @@ const server = testServer({password:'browser-fixture', radarKey:'backend-fixture
   {chain, contract_address: address, pools: [{pool_address: pool, observations}]})});
 server.listen(0, '127.0.0.1', () => console.log(server.address().port));
 """, mint, pool], stdout=subprocess.PIPE, text=True)
-routes = ['index.html','research.html','intelligence.html','liquidity.html','roadmap.html','community.html','products.html','investors.html']
+routes = ['index.html','research.html','intelligence.html','liquidity.html','roadmap.html','community.html','products.html','investors.html','automation.html']
 community_urls = {'X': 'https://x.com/aimemeradar', 'Telegram': 'https://t.me/AIMemeRadarCommunity'}
 origin = 'http://127.0.0.1:' + server.stdout.readline().strip()
 pair = {'chainId':'solana','dexId':'raydium','pairAddress':pool,
@@ -156,7 +156,7 @@ try:
             if w<=1024:
                 page.keyboard.press('Escape')
             for name in routes[1:] + routes[:1]:
-                secondary=name in ('liquidity.html','roadmap.html','community.html')
+                secondary=name in ('liquidity.html','roadmap.html','community.html','intelligence.html')
                 if w<=1024 and not secondary: page.locator('#menu').tap()
                 page.locator(('footer' if secondary else '#nav')+' a[href="'+name+'"]').click()
                 page.wait_for_url(origin+'/'+name)
