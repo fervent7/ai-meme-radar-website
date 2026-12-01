@@ -574,6 +574,11 @@
         }
         if (response.status === 503) {
           const failure = await response.json().catch(() => null);
+          if(failure?.status==='SAVED_HISTORY_UNAVAILABLE'){
+            panel.replaceChildren();status.className='history-held';status.setAttribute('role','alert');
+            status.textContent='Saved history could not be restored. Previously displayed observations are withheld. Retry saved history later; no market refresh was started.';
+            return;
+          }
           if (failure?.status === 'EVIDENCE_HELD') {
             panel.replaceChildren();
             status.className = 'history-held';

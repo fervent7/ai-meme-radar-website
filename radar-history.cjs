@@ -333,6 +333,13 @@ async function loadHistory(target, key, request = fetch, onchain = false, index 
       request_id:response.headers.get('X-Radar-Request-Id')||null,
       backend_revision:response.headers.get('X-Radar-Backend-Revision')||'UNREPORTED',upstream_http_status:response.status};
     if (!response.ok) {
+      if(response.status===503){
+        try{
+          const failure=await readBounded(response);
+          if(failure?.status==='SAVED_HISTORY_UNAVAILABLE'&&diagnostic.origin==='RADAR_APPLICATION')return {status:'SAVED_HISTORY_UNAVAILABLE',observations:[],diagnostic};
+        }catch{/* Unknown/malformed body remains generic unavailable; never expose storage detail. */}
+        return {status:'UNAVAILABLE',observations:[],diagnostic};
+      }
       await response.body?.cancel();
       if (response.status === 401 || response.status === 403) {
         return { status: 'BACKEND_AUTH_REQUIRED', observations: [], diagnostic };

@@ -24,12 +24,16 @@ function createHistoryTransport({request=fetch,clock=Date.now,cacheMs=3000,log=(
    const headers={'X-Radar-Request-Id':id,'X-Radar-History-Hop':application?'RADAR_APPLICATION':'UPSTREAM_UNATTRIBUTED',
     'X-Radar-Backend-Revision':SHA.test(revision||'')?revision:'UNREPORTED'};
    let body='';
-   if(response.ok){
+   if(response.ok||(response.status===503&&application&&response.body)){
     if(!response.body)throw Error('No history response');
     const reader=response.body.getReader(),chunks=[];let size=0;
-    try{for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>1048576){await reader.cancel();throw Error('History too large');}chunks.push(value);}}
+    try{for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>(response.ok?1048576:4096)){await reader.cancel();throw Error('History too large');}chunks.push(value);}}
     finally{reader.releaseLock();}
     body=new TextDecoder('utf-8',{fatal:true}).decode(Buffer.concat(chunks,size));
+    if(!response.ok){
+     let failure;try{failure=JSON.parse(body);}catch{}
+     body=failure?.status==='SAVED_HISTORY_UNAVAILABLE'?JSON.stringify({status:'SAVED_HISTORY_UNAVAILABLE'}):'';
+    }
    }else await response.body?.cancel();
    const value={status:response.status,headers,body};
    if(response.status===429){

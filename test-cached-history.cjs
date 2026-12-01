@@ -285,6 +285,15 @@ test('the history panel renders authenticated gateway evidence and supports retr
   context.fetch = async () => new Response('', { status: 401 });
   await button.activate();
 
+  context.fetch = async (url,options) => fetch(origin+url,{...options,headers:{authorization}});
+  await button.activate();assert.equal(panel.childElementCount,4);
+  context.fetch = async () => Response.json({status:'SAVED_HISTORY_UNAVAILABLE'},{status:503});
+  await button.activate();
+  assert.equal(panel.childElementCount,0);
+  assert.equal(status.className,'history-held');
+  assert.match(status.textContent,/could not be restored/);
+  assert.match(status.textContent,/no market refresh was started/);
+
   const [onchainButton, onchainStatus] = card.children[0].children[3].children;
   context.fetch = async () => new Response('', { status: 401 });
   await onchainButton.activate();
@@ -580,3 +589,21 @@ test('on-chain gateway serves finalized evidence for the selected mint and pool 
   assert.equal((await fetch(endpoint, { headers: { authorization } })).status, 503);
 });
 
+
+
+test('authenticated gateway preserves saved-history restore failure and withholds all observations',async t=>{
+ let calls=0;
+ const origin=await start(t,async(url,options)=>{calls++;return Response.json({status:'SAVED_HISTORY_UNAVAILABLE',private_detail:'must not escape'},{status:503,headers:{'X-Radar-History-Origin':'APPLICATION_SAVED_HISTORY','X-Radar-Request-Id':options.headers['X-Radar-Request-Id']}});});
+ const result=await fetch(origin+path,{headers:{authorization}});
+ assert.equal(result.status,503);const body=await result.json();
+ assert.equal(body.status,'SAVED_HISTORY_UNAVAILABLE');assert.deepEqual(body.observations,[]);
+ assert.ok(!JSON.stringify(body).includes('must not escape'));assert.equal(calls,1);
+});
+
+
+test('unattributed storage-error bodies cannot impersonate the Radar application',async t=>{
+ const origin=await start(t,async()=>Response.json({status:'SAVED_HISTORY_UNAVAILABLE',private_detail:'edge detail'},{status:503}));
+ const result=await fetch(origin+path,{headers:{authorization}});const body=await result.json();
+ assert.equal(result.status,503);assert.equal(body.status,'UNAVAILABLE');assert.deepEqual(body.observations,[]);
+ assert.ok(!JSON.stringify(body).includes('edge detail'));
+});
