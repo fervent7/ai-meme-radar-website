@@ -31,6 +31,7 @@ function mount(container,observations,identity){
  const host=el('section');host.className='saved-evidence-workbench';host.setAttribute('data-research-views','overview liquidity');host.setAttribute('aria-label','Saved evidence workbench');
  let rows;try{rows=rowsModel(observations);}catch{host.append(el('p','Evidence workbench unavailable: invalid saved window.'));container.append(host);return;}
  host.append(el('h5','Saved evidence workbench'));
+ const developer=el('a','Inspect this exact context in Developer Portal');developer.href='developers.html?'+new URLSearchParams({chain:identity.chain,address:identity.token,pool:identity.pool});host.append(developer);
  const scope=el('details');scope.className='workbench-scope';scope.append(el('summary','Exact chart/table research scope'),el('p',identity.chain+' · Token '+identity.token+' · Pool '+identity.pool));host.append(scope);
  host.append(el('p','Historical reported points only. Missing values are not plotted; no interpolation, current depth, buyer growth or security clearance is inferred. Holder lookup times remain separate.'));
  const controls=el('div');controls.className='evidence-workbench-controls';

@@ -424,3 +424,10 @@ footer .community-links { justify-content: flex-end; }
 @media(max-width:600px){.evidence-workbench-controls{align-items:stretch}.evidence-workbench-controls label{width:100%}.evidence-workbench-controls select{width:100%}.saved-evidence-workbench{padding:12px}}
 
 .workbench-scope{font-size:.85rem;line-height:1.6;color:#b4cad8}.workbench-scope summary{min-height:44px;align-content:center;cursor:pointer;color:#8ce5dc}.workbench-scope p{overflow-wrap:anywhere}
+
+/* Developer saved-evidence portal: same brand, bounded code regions. */
+.developer-workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:1.5rem;margin-bottom:3rem}
+.developer-workspace>*{min-width:0}.developer-workspace form{display:grid;gap:.75rem}.developer-workspace input,.developer-workspace select{width:100%;min-width:0;box-sizing:border-box}
+.developer-workspace pre{max-width:100%;overflow:auto;max-height:34rem;white-space:pre-wrap;overflow-wrap:anywhere;padding:1rem;background:#080f1f;border:1px solid #25465b;border-radius:.75rem;font-size:.85rem}
+.developer-workspace dd{margin:0 0 1rem;overflow-wrap:anywhere}.developer-workspace dt{font-weight:700;color:#61dbe5}.developer-workspace button{min-height:44px}
+@media(max-width:1024px){.developer-workspace{grid-template-columns:minmax(0,1fr)}}

@@ -12,6 +12,7 @@ const {createHistoryTransport}=require('./history-transport.cjs');
 const {createRulePreview}=require('./rule-preview.cjs');
 
 const ASSETS = new Map([
+  ['/developers.html','developers.html'],['/developer-portal.js','developer-portal.js'],
   ['/saved-evidence-workbench.js','saved-evidence-workbench.js'],
   ['/automation.html','automation.html'],['/automation.js','automation.js'],
   ['/saved-history-search.js','saved-history-search.js'], ['/unified-search.js','unified-search.js'],
