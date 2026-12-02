@@ -24,7 +24,7 @@ function mount(container,history,identity){
   for(const record of row.records)detail.append(el('p',record.value+' '+record.unit+' · '+record.time+' · '+record.source));
  }
  function draw(){list.replaceChildren();const visible=rows.filter(x=>filter.value==='all'||x.status===filter.value);for(const row of visible){const button=el('button',row.label+' · '+row.status);button.type='button';button.addEventListener('click',()=>inspect(row));list.append(button);}if(visible.length)inspect(visible[0]);else detail.replaceChildren(el('p','No matching saved findings.'));}
- filter.addEventListener('change',draw);host.append(list,detail);container.append(host);draw();
+ filter.addEventListener('change',draw);host.append(list,detail);container.prepend(host);draw();
 }
 const api={findings,mount};if(typeof module==='object'&&module.exports)module.exports=api;else root.RadarSavedRiskInspector=api;
 })(typeof window==='object'?window:globalThis);

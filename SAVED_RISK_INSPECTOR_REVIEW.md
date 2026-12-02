@@ -30,3 +30,9 @@ or hosted intelligence launch is implied. Bot first: PostgreSQL16/18 role/restar
 logical-restore CI6988dc2f passes, but hosted app binding/witness awaits isolated
 approval. Radar source7298448 is reused, unchanged; no production DB changes,
 deployment/restart/provider/payment/signing/trading or schedule change occurred.
+
+Actual desktop1440/mobile390 screenshot review of cd34eda0 exposed the new inspector
+below legacy panels. The review correction prepends it (behind the existing
+Overview-only workbench) so it is the first visible saved panel in Risk, and applies
+the existing navy/cyan control palette. New exact-head browser CI is required;
+previous screenshots prove the previous layout only.
