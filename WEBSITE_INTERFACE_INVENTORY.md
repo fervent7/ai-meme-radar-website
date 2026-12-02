@@ -10,7 +10,7 @@ Strict denominator: 14 requested product/navigation surfaces, matching the owner
 | 4 | Holder Intelligence | Interactive saved endpoint comparison with original lookup times; continuous growth/distribution chart workspace still missing | No — partial |
 | 5 | Living Token Passport | Dedicated Passport Research tab: exact selected chain/token/pool saved timeline and source/deadline inspector; PVI not issued, revocation and independent validity unavailable. Synthetic example remains separate. | Yes — review evidence interface only |
 | 6 | Liquidity Intelligence | liquidity.html research guidance and saved reported movement; depth/flows/impact charts missing | No — partial |
-| 7 | Risk Intelligence | Existing evidence states; dedicated inspectable findings workspace incomplete | No — partial |
+| 7 | Risk Intelligence | Dedicated selected-context Risk tab workspace with finding filters, keyboard inspection and original source records. Independent security/sellability and current risk clearance unavailable. | Yes — review evidence inspection only |
 | 8 | Automation Studio | Dedicated editable AND-condition workflow, exact target, authenticated saved-evidence dry-run and per-condition provenance; enable-alert remains disabled | Yes — review dry-run interface only |
 | 9 | Developer Portal | developers.html dedicated request builder, same-session saved gateway sandbox, allowlisted response inspector and exact Research handoff. Public API keys/versioned service/entitlements unavailable. | Yes — review gateway sandbox |
 | 10 | Commercial Ecosystem | products.html original service/audience chooser with honest states; billing unavailable | Yes — review presentation |
@@ -19,7 +19,7 @@ Strict denominator: 14 requested product/navigation surfaces, matching the owner
 | 13 | Roadmap | roadmap.html, eight phases with future gates and navigation | Yes — informational |
 | 14 | Community | community.html with external community links | Yes — informational |
 
-**10/14 (71.4%) review interface representation with the selected-token Passport dossier and editable Automation Studio dry-run. The >90% target is NOT met.** Wallet DNA is counted only after its dedicated Research view and proof navigation exist; it is not a live service claim. Home, Commercial, Roadmap and Community being counted does not make the underlying planned services available.
+**11/14 (78.6%) review interface representation with the selected-token Passport dossier and editable Automation Studio dry-run. The >90% target is NOT met.** Wallet DNA is counted only after its dedicated Research view and proof navigation exist; it is not a live service claim. Home, Commercial, Roadmap and Community being counted does not make the underlying planned services available.
 
 Launch-critical acceptance remains NOT_VERIFIED: 95/100 supported scanner requests, fully reconciled exact holders and comparable growth, traceable genuine wallet edges, independently verified pool/depth/risk evidence, authenticated hosted integration, expiring/revocable passport timeline, durable deduplicated alerts/restart, complete mobile flow and no unresolved high/critical release blockers. Existing backend/gateway contracts and synthetic browser tests are partial evidence only.
 

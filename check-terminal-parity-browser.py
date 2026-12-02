@@ -55,6 +55,19 @@ try:
    host.get_by_label('Only rows with the selected market metric',exact=True).check();expect(table.locator('tbody tr')).to_have_count(2)
    host.get_by_label('Only rows with the selected market metric',exact=True).uncheck();expect(table.locator('tbody tr')).to_have_count(3)
    assert len(requests)==before,'Sorting/inspection/chart filtering requested evidence again'
+   page.get_by_role('tab',name='Risk',exact=True).click()
+   risk=page.get_by_role('region',name='Saved risk findings',exact=True)
+   expect(risk).to_be_visible();expect(risk).to_contain_text(POOL)
+   detail=risk.get_by_role('region',name='Risk finding detail',exact=True)
+   expect(detail).to_contain_text('DexScreener token-pairs API')
+   risk.get_by_label('Risk finding filter',exact=True).select_option('UNAVAILABLE')
+   button=risk.get_by_role('button',name='Contract security and sellability · UNAVAILABLE',exact=True)
+   button.focus();page.keyboard.press('Enter');expect(detail).to_contain_text('Source and original check time: unavailable.')
+   assert len(requests)==before,'Risk inspection requested evidence again'
+   Path('browser-evidence').mkdir(exist_ok=True)
+   page.locator('.terminal-intro').evaluate("e=>e.insertAdjacentHTML('beforeend','<p>SYNTHETIC REVIEW EVIDENCE — NOT HOSTED RESEARCH ACCEPTANCE</p>')")
+   page.screenshot(path=f'browser-evidence/risk-findings-{width}.png',full_page=True)
+   page.get_by_role('tab',name='Overview',exact=True).click()
    page.get_by_role('tab',name='Overview',exact=True).focus();page.keyboard.press('ArrowRight');expect(page.get_by_role('tab',name='Wallet DNA',exact=True)).to_be_focused()
    expect(host).to_be_hidden();page.keyboard.press('Home');expect(host).to_be_visible()
    if width>=1280:

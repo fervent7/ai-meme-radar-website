@@ -189,6 +189,7 @@
       ? 'Saved market observations · bars show relative liquidity'
       : 'Saved market observations';
     panel.replaceChildren(metrics, create('h5', marketHeading), rows, coverage(history, identity));
+    if(window.RadarSavedRiskInspector)window.RadarSavedRiskInspector.mount(panel,history,identity);
     if(window.RadarHolderHistory)window.RadarHolderHistory.mount(panel,trend);
     if(window.RadarSavedWorkbench)window.RadarSavedWorkbench.mount(panel,history.observations,identity);
   }
