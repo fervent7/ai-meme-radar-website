@@ -452,3 +452,4 @@ footer .community-links { justify-content: flex-end; }
 .liquidity-comparison p{overflow-wrap:anywhere}.liquidity-comparison label{min-width:0;flex:1;font-size:1rem}
 .liquidity-comparison select{width:100%;min-width:0;max-width:100%;font-size:1rem}
 .liquidity-comparison-result{padding:.75rem;border-left:3px solid #51dfc7;background:#10293b}
+@media(max-width:600px){.liquidity-comparison .evidence-workbench-controls{display:grid;grid-template-columns:minmax(0,1fr)}.liquidity-comparison .evidence-workbench-controls label{flex:none;width:100%}}
