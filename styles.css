@@ -437,3 +437,13 @@ footer .community-links { justify-content: flex-end; }
 .saved-risk-inspector{padding:1.25rem;margin:1rem 0;border:1px solid #25465b;border-radius:1rem;background:#102234}.saved-risk-inspector[hidden]{display:none}
 
 .saved-risk-inspector button,.saved-risk-inspector select{box-sizing:border-box;max-width:100%;padding:.65rem;background:#0b1c2b;color:#e3f6ff;border:1px solid #2b6375;border-radius:.5rem}.saved-risk-inspector button:focus-visible{outline:2px solid #4ee5cc;outline-offset:3px}
+
+/* Saved owner-address lookups: sparse evidence, never interpolated growth. */
+.saved-holder-workspace{padding:18px;border:1px solid #28556b;border-radius:16px;background:#0a1a2c;min-width:0;margin:16px 0}
+.saved-holder-workspace>details p,.holder-point-detail{overflow-wrap:anywhere}
+.saved-holder-workspace figure{margin:0;min-width:0}
+.saved-holder-workspace svg{width:100%;height:auto;max-height:300px}
+.saved-holder-workspace svg line{stroke:#477186}.saved-holder-workspace svg circle{fill:#51dfc7;stroke:#9cf4e6;stroke-width:2}
+.saved-holder-workspace svg text{fill:#c0d8e6;font-size:12px}.saved-holder-workspace figcaption{font-size:.85rem;color:#b1c9d8}
+.saved-holder-workspace .holder-point-detail{padding:12px;border-left:3px solid #51dfc7;background:#10293b}
+@media(max-width:600px){.saved-holder-workspace{padding:12px}}

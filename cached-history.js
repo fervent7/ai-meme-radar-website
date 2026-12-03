@@ -191,6 +191,7 @@
     panel.replaceChildren(metrics, create('h5', marketHeading), rows, coverage(history, identity));
     if(window.RadarSavedRiskInspector)window.RadarSavedRiskInspector.mount(panel,history,identity);
     if(window.RadarHolderHistory)window.RadarHolderHistory.mount(panel,trend);
+    if(window.RadarSavedHolderWorkspace)window.RadarSavedHolderWorkspace.mount(panel,history,identity);
     if(window.RadarSavedWorkbench)window.RadarSavedWorkbench.mount(panel,history.observations,identity);
   }
 

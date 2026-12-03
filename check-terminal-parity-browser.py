@@ -15,6 +15,11 @@ const server=testServer({password:'parity-fixture',radarKey:'backend-fixture',re
   const rule=JSON.parse(options.body),now=new Date().toISOString();
   return Response.json({schema_version:1,rule_id:rule.rule_id,identity:rule.target,scope:'RESEARCH_ONLY',input_basis:'SAVED_HISTORY',notification_enabled:false,transaction_authorized:false,security_clearance:false,evaluated_at_utc:now,conditions:rule.conditions.map(c=>({...c,value:null,decision:'INSUFFICIENT_EVIDENCE',reason:'METRIC_MISSING',source:null,observed_at_utc:null})),decision:'INSUFFICIENT_EVIDENCE',reason:'EVIDENCE_INCOMPLETE'});
  }
+ if(new URL(url).searchParams.get('chain')==='solana'){
+  const mint='22oDtUuTerJC5sbiYD8UQngsJaGe9pgiMxX3RA3mjJCh',spool='DH2nkUP6GA85ydDjo8Rz7smVcUkq841frwmNwfVCRBhC';
+  const rows=[0,1,3,5].map((n,i)=>({chain:'solana',contract_address:mint,pool_address:spool,source:'DexScreener token-pairs API',observed_at_utc:'2026-11-29T12:0'+n+':00Z',address_identity_version:2,holder_status:'VERIFIED',holder_source:'Helius getTokenAccounts',holder_count:[75,75,0,60][i],holder_observed_at_utc:'2026-11-29T12:0'+[0,0,3,5][i]+':00Z',liquidity_usd:100,volume_5m_usd:0}));
+  return Response.json({chain:'solana',contract_address:mint,pools:[{pool_address:spool,observations:rows}]});
+ }
  return Response.json(data);
 }});server.listen(0,'127.0.0.1',()=>console.log(server.address().port));
 ''',ASSET,POOL,OTHER],stdout=subprocess.PIPE,text=True)
@@ -94,6 +99,35 @@ try:
    expect(page.get_by_role('button',name='Enable alert · unavailable',exact=True)).to_be_disabled()
    assert page.evaluate('document.documentElement.scrollWidth===innerWidth');assert external==[],external
    results.append({'width':width,'keyboard_sort_and_inspect':'PASS','missing_vs_zero':'PASS','no_extra_evidence_requests':'PASS','exact_research_to_studio':'PASS','desktop_columns':width>=1280})
+   context.close()
+  for width in (1280,1440,1920,768,1024,360,390):
+   context=browser.new_context(viewport={'width':width,'height':1000},http_credentials={'username':'reviewer','password':'parity-fixture'})
+   requests=[];external=[]
+   def route_holder(r):
+    if r.request.url.startswith(origin+'/'):r.continue_()
+    else:external.append(r.request.url);r.abort()
+   context.route('**/*',route_holder);page=context.new_page();page.on('request',lambda r:requests.append(r.url))
+   mint='22oDtUuTerJC5sbiYD8UQngsJaGe9pgiMxX3RA3mjJCh';spool='DH2nkUP6GA85ydDjo8Rz7smVcUkq841frwmNwfVCRBhC'
+   page.goto(origin+'/research.html?source=saved&chain=solana&address='+mint+'&pool='+spool+'#view-holders')
+   holder=page.get_by_role('region',name='Saved holder history workspace',exact=True);expect(holder).to_be_visible()
+   expect(holder.locator('tbody tr')).to_have_count(3);expect(holder.locator('circle')).to_have_count(3)
+   expect(holder).to_contain_text('DECLINING · -15 owner addresses · -20%');expect(holder).to_contain_text('concentration unavailable')
+   holder.locator('summary').click();expect(holder).to_contain_text(mint);expect(holder).to_contain_text(spool)
+   before=len(requests)
+   sort=holder.get_by_role('button',name='Owner addresses',exact=True);sort.focus();page.keyboard.press('Enter')
+   expect(sort.locator('..')).to_have_attribute('aria-sort','ascending')
+   assert holder.locator('tbody tr td:nth-child(2)').all_text_contents()==['0','60','75']
+   point=holder.get_by_role('button',name='2026-11-29T12:03:00Z',exact=True);point.focus();page.keyboard.press('Enter')
+   expect(holder.locator('.holder-point-detail')).to_contain_text('0 owner addresses');expect(point).to_be_focused()
+   holder.get_by_label('Holder observation window',exact=True).select_option('endpoints')
+   expect(holder.locator('tbody tr')).to_have_count(2);expect(holder.locator('circle')).to_have_count(2)
+   holder.get_by_label('Holder observation window',exact=True).select_option('all');expect(holder.locator('tbody tr')).to_have_count(3)
+   assert len(requests)==before,'Holder controls requested new evidence'
+   assert page.evaluate('document.documentElement.scrollWidth===innerWidth');assert external==[]
+   page.locator('.terminal-intro').evaluate("e=>e.insertAdjacentHTML('beforeend','<p>SYNTHETIC HOLDER REVIEW — NOT HOSTED RESEARCH ACCEPTANCE</p>')")
+   page.screenshot(path=f'browser-evidence/holder-history-{width}.png',full_page=True)
+   page.get_by_role('tab',name='Risk',exact=True).click();expect(holder).to_be_hidden()
+   results.append({'holder_width':width,'deduplicated_three_lookups':'PASS','zero_count_keyboard_inspection':'PASS','window_sort_no_extra_requests':'PASS'})
    context.close()
   browser.close()
  print(json.dumps({'scope':'SYNTHETIC_REVIEW_GATEWAY_UI_ONLY','genuine_hosted_acceptance':'NOT_RUN','results':results}))
