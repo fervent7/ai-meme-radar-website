@@ -444,6 +444,6 @@ footer .community-links { justify-content: flex-end; }
 .saved-holder-workspace figure{margin:0;min-width:0}
 .saved-holder-workspace svg{width:100%;height:auto;max-height:300px}
 .saved-holder-workspace svg line{stroke:#477186}.saved-holder-workspace svg circle{fill:#51dfc7;stroke:#9cf4e6;stroke-width:2}
-.saved-holder-workspace svg text{fill:#c0d8e6;font-size:12px}.saved-holder-workspace figcaption{font-size:.85rem;color:#b1c9d8}
+.saved-holder-workspace svg text{fill:#c0d8e6;font-size:28px}.saved-holder-workspace figcaption{font-size:.85rem;color:#b1c9d8}
 .saved-holder-workspace .holder-point-detail{padding:12px;border-left:3px solid #51dfc7;background:#10293b}
 @media(max-width:600px){.saved-holder-workspace{padding:12px}}

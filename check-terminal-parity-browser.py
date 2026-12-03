@@ -111,6 +111,7 @@ try:
    page.goto(origin+'/research.html?source=saved&chain=solana&address='+mint+'&pool='+spool+'#view-holders')
    holder=page.get_by_role('region',name='Saved holder history workspace',exact=True);expect(holder).to_be_visible()
    expect(holder.locator('tbody tr')).to_have_count(3);expect(holder.locator('circle')).to_have_count(3)
+   assert holder.locator('svg text').first.evaluate("e=>parseFloat(getComputedStyle(e).fontSize)*e.ownerSVGElement.getBoundingClientRect().width/560>=11"),'Holder chart axis labels must remain readable after SVG scaling'
    expect(holder).to_contain_text('DECLINING · -15 owner addresses · -20%');expect(holder).to_contain_text('concentration unavailable')
    holder.locator('summary').click();expect(holder).to_contain_text(mint);expect(holder).to_contain_text(spool)
    before=len(requests)
