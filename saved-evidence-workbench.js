@@ -26,6 +26,31 @@ function chartPoints(rows,metric){
  const start=Math.min(...rows.map(r=>r.time)),end=Math.max(...rows.map(r=>r.time)),max=Math.max(1,...points.map(r=>r[metric]));
  return points.map(r=>({...r,x:end===start?280:50+(r.time-start)/(end-start)*460,y:210-r[metric]/max*165}));
 }
+function marketInstant(value){
+ if(typeof value!=='string')return null;
+ const match=/^(\d{4}-\d{2}-\d{2})T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.(\d{1,6}))?(?:Z|\+00:00)$/.exec(value),ms=Date.parse(value);
+ if(!match||!Number.isFinite(ms)||new Date(match[1]+'T00:00:00Z').toISOString().slice(0,10)!==match[1])return null;
+ return BigInt(ms)*1000n+BigInt((match[2]||'').padEnd(6,'0').slice(3));
+}
+function liquidityComparison(rows,startIndex,endIndex,now=Date.now()){
+ const unavailable=reason=>({status:'UNAVAILABLE',reason});
+ if(!Array.isArray(rows)||rows.length>24||!Number.isFinite(now))return unavailable('Invalid saved window.');
+ const seen=new Map();
+ for(const row of rows){
+  if(row.source!=='DexScreener token-pairs API'||row.liquidity_usd===null)continue;
+  const at=marketInstant(row.observed_at_utc);
+  if(at===null||at>BigInt(Math.floor(now))*1000n||money(row.liquidity_usd)===null)return {status:'HELD',reason:'Invalid or future attributed liquidity evidence.'};
+  if(seen.has(String(at))&&seen.get(String(at))!==row.liquidity_usd)return {status:'HELD',reason:'Conflicting liquidity values at the same original time.'};
+  seen.set(String(at),row.liquidity_usd);
+ }
+ const start=rows.find(r=>r.index===startIndex),end=rows.find(r=>r.index===endIndex);
+ if(!start||!end||[start,end].some(r=>r.source!=='DexScreener token-pairs API'||money(r.liquidity_usd)===null))return unavailable('Both selected observations need attributed liquidity values.');
+ const first=marketInstant(start.observed_at_utc),last=marketInstant(end.observed_at_utc);
+ if(first===null||last===null||last<=first)return unavailable('Choose two distinct original times in chronological order.');
+ const delta=end.liquidity_usd-start.liquidity_usd,pct=start.liquidity_usd===0?null:delta/start.liquidity_usd*100;
+ if(!Number.isFinite(delta)||(pct!==null&&!Number.isFinite(pct)))return {status:'HELD',reason:'Comparison exceeds supported numeric range.'};
+ return {status:'SAVED',start,end,delta,pct,elapsedSeconds:Number(last-first)/1e6};
+}
 function mount(container,observations,identity){
  const doc=container.ownerDocument,el=(tag,text)=>{const e=doc.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
  const host=el('section');host.className='saved-evidence-workbench';host.setAttribute('data-research-views','overview liquidity');host.setAttribute('aria-label','Saved evidence workbench');
@@ -39,6 +64,19 @@ function mount(container,observations,identity){
  for(const [value,text]of Object.entries(METRICS)){const o=el('option',text);o.value=value;metric.append(o);}metricLabel.append(metric);
  const filterLabel=el('label'),filter=el('input');filter.type='checkbox';filterLabel.append(filter,doc.createTextNode('Only rows with the selected market metric'));
  controls.append(metricLabel,filterLabel);host.append(controls);
+ const comparison=el('section');comparison.className='liquidity-comparison';comparison.setAttribute('data-research-views','liquidity');comparison.setAttribute('aria-label','Saved liquidity comparison');
+ comparison.append(el('h5','Compare reported pool liquidity'),el('p','Selected saved observations for this exact pool. This is a net USD valuation change, not measured deposits, withdrawals or swap flows.'));
+ const pairControls=el('div');pairControls.className='evidence-workbench-controls';const pairs=[];
+ for(const name of ['Baseline liquidity observation','Comparison liquidity observation']){
+  const label=el('label',name),select=el('select');select.setAttribute('aria-label',name);
+  for(const row of sortRows(rows,'time','asc')){const option=el('option',row.observed_at_utc+' · '+displayNumber(row.liquidity_usd)+' USD');option.value=String(row.index);select.append(option);}
+  label.append(select);pairControls.append(label);pairs.push(select);
+ }
+ const chronological=sortRows(rows,'time','asc');if(rows.length){pairs[0].value=String(chronological[0].index);pairs[1].value=String(chronological.at(-1).index);}
+ comparison.append(pairControls);const pairResult=el('p');pairResult.className='liquidity-comparison-result';pairResult.setAttribute('role','status');pairResult.setAttribute('aria-live','polite');comparison.append(pairResult);
+ comparison.append(el('p','Executable depth, price impact and event-classified flows: unavailable. A decline does not establish a liquidity drain. Price changes and source methodology can change reported USD liquidity.'));
+ function drawComparison(){const result=liquidityComparison(rows,Number(pairs[0].value),Number(pairs[1].value));pairResult.textContent=result.status==='SAVED'?'SAVED · '+result.start.observed_at_utc+' → '+result.end.observed_at_utc+' · '+result.elapsedSeconds+' seconds · Net reported change '+String(result.delta)+' USD · '+(result.pct===null?'Percentage unavailable: zero baseline':Number(result.pct.toFixed(2))+'%')+' · '+result.start.source:result.status+': '+result.reason;}
+ for(const select of pairs)select.addEventListener('change',drawComparison);host.append(comparison);drawComparison();
  const layout=el('div');layout.className='evidence-workbench-layout';const figure=el('figure'),chartHost=el('div'),caption=el('figcaption');figure.append(chartHost,caption);
  const scroll=el('div');scroll.className='evidence-table-scroll';scroll.tabIndex=0;scroll.setAttribute('role','region');scroll.setAttribute('aria-label','Scrollable saved evidence table');
  const table=el('table');table.className='saved-evidence-table';table.append(el('caption','Returned observations · sort columns and inspect original sources'));
@@ -72,5 +110,5 @@ function mount(container,observations,identity){
  }
  metric.addEventListener('change',()=>inspect(selected));filter.addEventListener('change',draw);container.prepend(host);if(rows.length)inspect(selected);else draw();
 }
-const api={rowsModel,sortRows,chartPoints,displayNumber,mount};if(typeof module==='object'&&module.exports)module.exports=api;else root.RadarSavedWorkbench=api;
+const api={rowsModel,sortRows,chartPoints,displayNumber,marketInstant,liquidityComparison,mount};if(typeof module==='object'&&module.exports)module.exports=api;else root.RadarSavedWorkbench=api;
 })(typeof window==='object'?window:globalThis);

@@ -447,3 +447,8 @@ footer .community-links { justify-content: flex-end; }
 .saved-holder-workspace svg text{fill:#c0d8e6;font-size:28px}.saved-holder-workspace figcaption{font-size:.85rem;color:#b1c9d8}
 .saved-holder-workspace .holder-point-detail{padding:12px;border-left:3px solid #51dfc7;background:#10293b}
 @media(max-width:600px){.saved-holder-workspace{padding:12px}}
+
+.liquidity-comparison{margin:1rem 0;padding:1rem;border:1px solid #28556b;border-radius:.75rem;min-width:0}
+.liquidity-comparison p{overflow-wrap:anywhere}.liquidity-comparison label{min-width:0;flex:1;font-size:1rem}
+.liquidity-comparison select{width:100%;min-width:0;max-width:100%;font-size:1rem}
+.liquidity-comparison-result{padding:.75rem;border-left:3px solid #51dfc7;background:#10293b}
