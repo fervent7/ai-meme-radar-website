@@ -1,13 +1,13 @@
 {
   "fixture_scope": "SYNTHETIC_CONTRACT_ONLY_NOT_CHAIN_OBSERVATION",
   "chain": "solana",
-  "token_address": "4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJzioxb",
+  "token_address": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
   "pool_address": "DH2nkUP6GA85ydDjo8Rz7smVcUkq841frwmNwfVCRBhC",
   "holder_observations": [
     {
       "kind": "holder_distribution",
       "chain": "solana",
-      "token_address": "4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJzioxb",
+      "token_address": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
       "pool_address": null,
       "source": "https://rpc.invalid",
       "reference": "123",
