@@ -1,6 +1,6 @@
 'use strict';
 
-const {validateSnapshot}=require('./holder-distribution.js');
+const {validateSnapshot,ownerAddress}=require('./holder-distribution.js');
 const {projectRelationships} = require('./wallet-relationships.cjs');
 const {projectSwapAttribution} = require('./swap-attribution.cjs');
 
@@ -274,10 +274,13 @@ function projectOnchain(data, target) {
         !Array.isArray(value.vaults) || value.vaults.length !== 2 ||
         new Set(value.vaults.map(vault => vault.mint)).size !== 2 ||
         !value.vaults.some(vault => vault.mint === target.address)) throw Error('Invalid pool reserves');
-    return { vaults: value.vaults.map(vault => {
+    if ((value.configuration !== undefined && !ownerAddress(value.configuration)) ||
+        value.vaults.some(v => v.address !== undefined && !ownerAddress(v.address)) ||
+        (value.vaults[0].address !== undefined && value.vaults[0].address === value.vaults[1].address)) throw Error('Invalid reserve anchor');
+    return { protocol:value.protocol, configuration:value.configuration??null, vaults: value.vaults.map(vault => {
       if (!validAddress('solana', vault.mint) || !Number.isInteger(vault.decimals) ||
           vault.decimals < 0 || vault.decimals > 255) throw Error('Invalid vault evidence');
-      return { mint: vault.mint, reserve_raw: raw(vault.reserve_raw), decimals: vault.decimals };
+      return { address:vault.address??null, mint: vault.mint, reserve_raw: raw(vault.reserve_raw), decimals: vault.decimals };
     }) };
   });
   const scope = 'STORED_MINT_RECORDS_NOT_POOL_ATTRIBUTED';
@@ -313,6 +316,7 @@ function projectOnchain(data, target) {
   }
   const attribution=projectSwapAttribution(swaps,data.swap_attribution_coverage,target);
   return { status: holders.length || swaps.length || reserves.length || transfers.length ? 'READY' : 'EMPTY',
+    reserve_scope:{chain:target.chain,token_address:target.address,pool_address:target.pool,synthetic_example:data.fixture_scope==='SYNTHETIC_CONTRACT_ONLY_NOT_CHAIN_OBSERVATION'},
     holders, swaps:attribution.status==='EVIDENCE_HELD'?swaps.map(row=>({
       verification:'UNAVAILABLE',observed_at_utc:row.observed_at_utc})):swaps, reserves, transfers,
     swap_attribution:{...attribution,synthetic_example:data.fixture_scope==='SYNTHETIC_CONTRACT_ONLY_NOT_CHAIN_OBSERVATION'},

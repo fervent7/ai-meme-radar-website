@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
-const FILES=['holder-distribution.js','future.html','future-workspace.js','saved-holder-workspace.js','saved-risk-inspector.js','developers.html','developer-portal.js','saved-evidence-workbench.js','automation.html','automation.js','index.html','research.html','intelligence.html','liquidity.html','roadmap.html','community.html','products.html','investors.html',
+const FILES=['reserve-history-workspace.js','holder-distribution.js','future.html','future-workspace.js','saved-holder-workspace.js','saved-risk-inspector.js','developers.html','developer-portal.js','saved-evidence-workbench.js','automation.html','automation.js','index.html','research.html','intelligence.html','liquidity.html','roadmap.html','community.html','products.html','investors.html',
  'styles.css','pvi.css','site.js','app.js','config.js','ecosystem.js','market-identity.js','cached-history.js','saved-history-search.js','unified-search.js','wallet-network.js','holder-history.js',
  'research-workspace.js','passport-preview.js','roadmap-inspector.js','research-copy.js','passport-preview-fixture.json','site.webmanifest',
  'brand-wordmark.webp','brand-icon-64.png','brand-icon-192.png','brand-icon-512.png'];

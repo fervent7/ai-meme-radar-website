@@ -13,7 +13,7 @@ const {createRulePreview}=require('./rule-preview.cjs');
 
 const ASSETS = new Map([
   ['/saved-risk-inspector.js','saved-risk-inspector.js'],
-  ['/holder-distribution.js','holder-distribution.js'],['/future.html','future.html'],['/future-workspace.js','future-workspace.js'],['/developers.html','developers.html'],['/developer-portal.js','developer-portal.js'],
+  ['/reserve-history-workspace.js','reserve-history-workspace.js'],['/holder-distribution.js','holder-distribution.js'],['/future.html','future.html'],['/future-workspace.js','future-workspace.js'],['/developers.html','developers.html'],['/developer-portal.js','developer-portal.js'],
   ['/saved-evidence-workbench.js','saved-evidence-workbench.js'],
   ['/automation.html','automation.html'],['/automation.js','automation.js'],
   ['/saved-history-search.js','saved-history-search.js'], ['/unified-search.js','unified-search.js'],
