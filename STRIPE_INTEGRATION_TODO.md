@@ -94,8 +94,13 @@ password and Radar backend key stay separate from billing keys and customer auth
    production/test startup injects none and returns503 for billing. Setting env
    variables alone does not connect an account/store adapter. Do not advertise
    checkout or deploy solely to add keys.
-4. Billing entitlements are not wired into released research products or account
-   UI. Use the draft access matrix only after genuine service acceptance. Critical
+4. A read-only review account UI now inspects the existing server-side sandbox
+   entitlement endpoint under explicitly injected test adapters. It is disabled
+   by default and in the informational candidate. Trusted free identities need
+   no Stripe customer; paid scope still needs a mapped customer and signed,
+   current canonical subscription evidence. No checkout or portal controls are
+   enabled. Billing entitlements are not wired into released research products.
+   Use the draft access matrix only after genuine service acceptance. Critical
    risk warnings must remain available regardless of tier/payment state.
 5. Refund/dispute/fraud processing, production audit/retention, account deletion,
    multi-instance reconciliation, real sandbox API lifecycle and customer-facing

@@ -21,7 +21,7 @@ async function fixture(t){
   else throw Error('Unexpected SDK request');
   return Response.json(body);
  });
- const make=()=>createSandboxBilling({env,store,resolveUser:async req=>req.headers['x-fixture-user']==='alice'?{id:'alice'}:null,clock:()=>state.now,httpClient});
+ const make=()=>createSandboxBilling({env,store,resolveUser:async req=>['alice','bob','free-fixture'].includes(req.headers['x-fixture-user'])?{id:req.headers['x-fixture-user']}:null,clock:()=>state.now,httpClient});
  let active=make();const billing={handle:(...args)=>active.handle(...args),recordUsage:(...args)=>active.recordUsage(...args)};
  const server=testServer({password:'fixture-login',radarKey:'fixture-backend',billing});
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const origin='http://127.0.0.1:'+server.address().port;
@@ -85,6 +85,16 @@ test('default existing server fails closed and exposes no checkout without accou
  const url='http://127.0.0.1:'+server.address().port;
  assert.equal((await fetch(url+'/api/billing/stripe-webhook',{method:'POST'})).status,503);
  assert.equal((await fetch(url+'/api/billing/checkout',{method:'POST',headers:{authorization:'Basic '+Buffer.from('reviewer:fixture-login').toString('base64')}})).status,503);
+});
+
+test('read-only account view isolates trusted identities, requires no customer for free, and reflects signed lifecycle',async t=>{
+ const f=await fixture(t),{project}=require('./account-review.js');
+ const get=async id=>{const response=await fetch(f.origin+'/api/billing/account',{headers:{...f.headers,'x-fixture-user':id}});assert.equal(response.status,200);return response.json();};
+ const free=await get('free-fixture');assert.equal(free.customer_mapped,false);assert.equal(project(free).name,'Free Research');assert.equal(f.state.requests.length,0);
+ assert.equal((await fetch(f.origin+'/api/billing/account',{headers:{...f.headers,'x-fixture-user':'unknown'}})).status,403);
+ await f.event('evt_account','customer.subscription.updated');assert.equal(project(await get('alice')).name,'Intelligence Pro');assert.equal(project(await get('bob')).name,'Free Research');assert.equal(f.state.requests.length,1);
+ f.state.now+=301;assert.equal(project(await get('alice')).name,'Free Research');assert.equal(f.state.requests.length,1);
+ assert.throws(()=>project({...free,plan:'studio'}));assert.throws(()=>project({...free,features:['automation','critical_risk_warnings']}));assert.throws(()=>project({...free,test_mode:false}));
 });
 
 test('live/wrong-currency/annual/inactive prices and signed live events cannot create access',async t=>{

@@ -59,10 +59,17 @@ function createSandboxBilling({env,store,resolveUser,clock=()=>Math.floor(Date.n
    }
    const user=await resolveUser(req);
    if(!user||!/^[a-zA-Z0-9_-]{1,80}$/.test(user.id||''))return json(403,{status:'CUSTOMER_AUTH_REQUIRED'});
-   const uid=user.id,cus=customer(uid);
+   const uid=user.id;
+   // Trusted identities can inspect Free Research before any Stripe customer exists.
+   if(url.pathname==='/api/billing/account'){
+    if(req.method!=='GET')return json(405,{status:'METHOD_NOT_ALLOWED'});
+    const mapped=!!store.customer(uid),plan=mapped?store.access(uid,clock()):'free';
+    if(!Object.hasOwn(TIERS,plan))throw Error('INVALID_ACCOUNT_PLAN');
+    return json(200,{test_mode:true,plan,features:[...new Set([...TIERS.free,...TIERS[plan]])],critical_risk_warnings:true,customer_mapped:mapped,product_access_verified:false});
+   }
+   const cus=customer(uid);
    if(['/api/billing/account','/api/billing/invoices'].includes(url.pathname)){
     if(req.method!=='GET')return json(405,{status:'METHOD_NOT_ALLOWED'});
-    if(url.pathname.endsWith('/account')){const plan=store.access(uid,clock());return json(200,{test_mode:true,plan,features:[...new Set([...TIERS.free,...TIERS[plan]])],critical_risk_warnings:true});}
     const result=await stripe.invoices.list({customer:cus,limit:10});
     if(!Array.isArray(result.data)||result.data.length>10||result.data.some(i=>i.livemode!==false||i.customer!==cus))throw Error('TEST_INVOICES_REQUIRED');
     return json(200,{test_mode:true,invoices:result.data.map(i=>({id:i.id,status:i.status,currency:i.currency}))});

@@ -12,6 +12,7 @@ const {createHistoryTransport}=require('./history-transport.cjs');
 const {createRulePreview}=require('./rule-preview.cjs');
 
 const ASSETS = new Map([
+  ['/account-review.js','account-review.js'],
   ['/saved-risk-inspector.js','saved-risk-inspector.js'],
   ['/reserve-history-workspace.js','reserve-history-workspace.js'],['/holder-distribution.js','holder-distribution.js'],['/future.html','future.html'],['/future-workspace.js','future-workspace.js'],['/developers.html','developers.html'],['/developer-portal.js','developer-portal.js'],
   ['/saved-evidence-workbench.js','saved-evidence-workbench.js'],
@@ -115,7 +116,7 @@ function testServer({ password, radarKey, request, revision, billing=null, histo
       if (!file) return json(404, { status: 'NOT_FOUND' });
       let body = await readFile(join(__dirname, file));
       if (file === 'config.js') {
-        body = body + '\nwindow.RADAR_CACHED_HISTORY_ENABLED = true;\nwindow.RADAR_READONLY_SNAPSHOT_ENABLED = true;\n';
+        body = body + '\nwindow.RADAR_CACHED_HISTORY_ENABLED = true;\nwindow.RADAR_READONLY_SNAPSHOT_ENABLED = true;\nwindow.RADAR_ACCOUNT_REVIEW_ENABLED = '+String(billing!==null)+';\n';
       }
       return send(200, TYPES[file.split('.').pop()], body);
     } catch {
