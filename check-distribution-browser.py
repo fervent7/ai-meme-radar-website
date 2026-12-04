@@ -21,6 +21,7 @@ try:
    page.goto(origin+'/research.html?source=saved&chain=solana&address='+mint+'&pool='+pool+'#view-holders')
    page.get_by_role('button',name='Load finalized on-chain evidence',exact=True).click()
    region=page.get_by_role('region',name='Saved owner balance distribution',exact=True);expect(region).to_be_visible();expect(region.locator('tbody tr')).to_have_count(20);expect(region.locator('meter')).to_have_count(11)
+   expect(region.locator('meter').nth(1)).to_have_attribute('aria-valuetext','<0.01%')
    expect(region).to_contain_text('9007199254740993');expect(region).to_contain_text('<0.01%');expect(region).to_contain_text('not people or pool holders')
    assert region.locator('h6').evaluate('e=>parseFloat(getComputedStyle(e).fontSize)>=16')
    scroll=region.get_by_role('region',name='Scrollable owner balances',exact=True);scroll.focus();expect(scroll).to_be_focused()
