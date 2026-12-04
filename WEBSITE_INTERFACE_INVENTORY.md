@@ -15,11 +15,11 @@ Strict denominator: 14 requested product/navigation surfaces, matching the owner
 | 9 | Developer Portal | developers.html dedicated request builder, same-session saved gateway sandbox, allowlisted response inspector and exact Research handoff. Public API keys/versioned service/entitlements unavailable. | Yes — review gateway sandbox |
 | 10 | Commercial Ecosystem | products.html original service/audience chooser with honest states; billing unavailable | Yes — review presentation |
 | 11 | Investor Relations | investors.html readiness/commercial boundaries and inspectable evidence links; enquiry explicitly unavailable, no collection backend | Yes — informational |
-| 12 | Multichain Trading & Token Utility | Eight-phase roadmap mentions only; dedicated future interface missing, all execution/issuance unavailable | No |
+| 12 | Multichain Trading & Token Utility | future.html dedicated phase/chain requirements explorer, keyboard detail inspection and scope JSON; four independent chains, execution and issuance unavailable | Yes — planned requirements interface only |
 | 13 | Roadmap | roadmap.html, eight phases with future gates and navigation | Yes — informational |
 | 14 | Community | community.html with external community links | Yes — informational |
 
-**11/14 (78.6%) review interface representation with the selected-token Passport dossier and editable Automation Studio dry-run. The >90% target is NOT met.** Wallet DNA is counted only after its dedicated Research view and proof navigation exist; it is not a live service claim. Home, Commercial, Roadmap and Community being counted does not make the underlying planned services available.
+**12/14 (85.7%) review interface representation including the dedicated future requirements explorer. The 13/14 and >90% targets are NOT met.** Wallet DNA is counted only after its dedicated Research view and proof navigation exist; it is not a live service claim. Home, Commercial, Roadmap and Community being counted does not make the underlying planned services available.
 
 Launch-critical acceptance remains NOT_VERIFIED: 95/100 supported scanner requests, fully reconciled exact holders and comparable growth, traceable genuine wallet edges, independently verified pool/depth/risk evidence, authenticated hosted integration, expiring/revocable passport timeline, durable deduplicated alerts/restart, complete mobile flow and no unresolved high/critical release blockers. Existing backend/gateway contracts and synthetic browser tests are partial evidence only.
 
