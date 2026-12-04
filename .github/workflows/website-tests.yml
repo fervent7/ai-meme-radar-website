@@ -39,6 +39,7 @@ jobs:
           python -m playwright install --with-deps chromium
       - name: Test terminal interactions and authenticated research across device sizes
         run: |
+          python check-distribution-browser.py
           python check-future-browser.py
           python check-terminal-parity-browser.py
           python check-automation-browser.py

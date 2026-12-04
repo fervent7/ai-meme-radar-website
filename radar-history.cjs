@@ -1,5 +1,6 @@
 'use strict';
 
+const {validateSnapshot}=require('./holder-distribution.js');
 const {projectRelationships} = require('./wallet-relationships.cjs');
 const {projectSwapAttribution} = require('./swap-attribution.cjs');
 
@@ -257,6 +258,7 @@ function projectOnchain(data, target) {
     const top = BigInt(raw(value.top_10_balance_raw));
     if (supply <= 0n || top > supply) throw Error('Invalid holder concentration');
     return { holder_count: value.holder_count, method_version: value.method_version,
+      owner_distribution:validateSnapshot(value.owner_balance_snapshot,value.total_supply_raw,value.holder_count,value.top_10_balance_raw),
       supply_basis: 'total_mint_supply',
       concentration_pct: Number((top * 10000n + supply / 2n) / supply) / 100 };
   });

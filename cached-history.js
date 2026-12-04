@@ -412,6 +412,7 @@
         panel.append(note);
       }
     }
+    if(window.RadarHolderDistribution)window.RadarHolderDistribution.mount(panel,history);
     panel.append(swapAttribution(history.swap_attribution));
   }
 
