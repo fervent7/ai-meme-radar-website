@@ -35,7 +35,7 @@ function mount(container,history,identity){
  const scope=el('details');scope.append(el('summary','Exact holder research scope'),el('p',identity.chain+' · Token '+identity.token+' · Pool '+identity.pool));host.append(scope);
  host.append(el('p','Historical source-reported lookups, not current holdings or a complete supply reconciliation. Repeated lookup times are counted once. Owner addresses are not people.'));
  const model=historyModel(history,identity);
- if(model.status!=='SAVED'){host.append(el('strong',model.status+': '+model.reason),el('p','Distribution, concentration and buyer growth remain unavailable.'));container.prepend(host);return;}
+ if(model.status!=='SAVED'){host.append(el('strong',model.status+': '+model.reason),el('p','Distribution and concentration are not supplied by these count-only lookups. Inspect separate saved balance snapshots if supplied. Buyer growth remains unavailable.'));container.prepend(host);return;}
  const controls=el('div');controls.className='evidence-workbench-controls';const label=el('label','Observation window'),mode=el('select');mode.setAttribute('aria-label','Holder observation window');
  for(const [value,text]of [['all','All returned holder lookups'],['endpoints','First and latest lookups']]){const o=el('option',text);o.value=value;mode.append(o);}label.append(mode);controls.append(label);host.append(controls);
  const summary=el('p');summary.className='holder-window-summary';host.append(summary);

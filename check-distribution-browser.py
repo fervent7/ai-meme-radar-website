@@ -22,6 +22,8 @@ try:
    page.get_by_role('button',name='Load finalized on-chain evidence',exact=True).click()
    region=page.get_by_role('region',name='Saved owner balance distribution',exact=True);expect(region).to_be_visible();expect(region.locator('tbody tr')).to_have_count(20);expect(region.locator('meter')).to_have_count(11)
    expect(region).to_contain_text('9007199254740993');expect(region).to_contain_text('<0.01%');expect(region).to_contain_text('not people or pool holders')
+   assert region.locator('h6').evaluate('e=>parseFloat(getComputedStyle(e).fontSize)>=16')
+   scroll=region.get_by_role('region',name='Scrollable owner balances',exact=True);scroll.focus();expect(scroll).to_be_focused()
    before=len(requests);button=region.locator('tbody button').nth(1);button.focus();page.keyboard.press('Enter');expect(button).to_be_focused();expect(region.locator('.distribution-owner-detail')).to_contain_text('1 / 9007199254741017 raw units')
    region.get_by_role('button',name='Next owners',exact=True).click();expect(region.locator('tbody tr')).to_have_count(5)
    region.get_by_role('button',name='Previous owners',exact=True).click();expect(region.locator('tbody tr')).to_have_count(20)
