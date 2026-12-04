@@ -26,7 +26,8 @@ try:
    region.get_by_label('Reserve comparison',exact=True).select_option('1')
    expect(region.locator('tbody')).to_contain_text('9007199254740993');expect(region.locator('tbody')).to_contain_text('0.000001');expect(region.locator('tbody')).to_contain_text('+<0.01%')
    assert region.locator('h6').evaluate('e=>parseFloat(getComputedStyle(e).fontSize)>=16')
-   scroll=region.get_by_role('region',name='Scrollable reserve comparison',exact=True);scroll.focus();expect(scroll).to_be_focused()
+   scroll=region.get_by_role('region',name='Scrollable reserve comparison',exact=True);scroll.focus();expect(scroll).to_be_focused();page.keyboard.press('ArrowRight');page.wait_for_timeout(100)
+   assert scroll.evaluate('e=>e.scrollWidth>e.clientWidth && e.scrollLeft>0');scroll.evaluate('e=>e.scrollLeft=0')
    before=len(requests);button=region.get_by_role('button',name='Inspect reserve slot 100',exact=True);button.focus();page.keyboard.press('Enter');expect(button).to_be_focused()
    expect(region.locator('.reserve-record-detail')).to_contain_text('9007199254740993 raw');expect(region.locator('.reserve-record-detail')).to_contain_text('Vault '+'D'*43)
    region.get_by_label('Reserve baseline',exact=True).select_option('2');expect(region.locator('tbody tr')).to_have_count(0);expect(region).to_contain_text('Comparison requires increasing slots')
@@ -35,6 +36,7 @@ try:
    assert len(requests)==before and external==[];assert page.evaluate('document.documentElement.scrollWidth===innerWidth')
    if width in (1440,390):
     page.evaluate('scrollTo(0,0)');Path('browser-evidence').mkdir(exist_ok=True);page.screenshot(path=f'browser-evidence/reserve-history-{width}.png',full_page=True)
+    region.screenshot(path=f'browser-evidence/reserve-workspace-{width}.png',animations='disabled')
    page.get_by_role('tab',name='Risk',exact=True).click();expect(region).to_be_hidden()
    results.append({'width':width,'exact_reserve_comparison':'PASS','keyboard_no_extra_requests':'PASS','scope_and_no_overflow':'PASS'})
    context.close()

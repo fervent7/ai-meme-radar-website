@@ -331,7 +331,8 @@ try:
             assert page.get_by_text('Legacy method v1; infrastructure owners are not excluded', exact=False).is_visible()
             assert page.get_by_text('SELL · Organic activity unverified', exact=False).is_visible()
             assert page.get_by_text('18.520422483', exact=False).is_visible()
-            assert page.get_by_text('Slot 469496016', exact=False).count() == 5  # Four saved rows plus same-transfer relationship proof
+            assert page.locator('.saved-market-rows').get_by_text('Slot 469496016', exact=False).count() == 4  # Original saved evidence rows
+            assert page.locator('.wallet-relationships').get_by_text('Slot 469496016', exact=False).count() == 1  # Same-transfer relationship proof
             wallet=page.locator('.wallet-relationships')
             assert wallet.get_by_role('heading',name='Wallet DNA · saved transfer relationships',exact=True).is_visible()
             assert wallet.get_by_text('Synthetic contract test data · not a chain observation',exact=True).is_visible()
