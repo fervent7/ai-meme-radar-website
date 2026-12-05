@@ -357,7 +357,8 @@
     for(const signer of [...new Set(model.records.map(x=>x.initiating_signer))]){
       const option=create('option',signer);option.value=signer;select.append(option);
     }
-    label.append(select);section.append(label);const entries=[];
+    label.append(select);section.append(label);const directionLabel=create('label','Filter saved swaps by direction'),direction=create('select');
+    direction.setAttribute('aria-label','Saved swap direction');for(const [value,name]of [['','All directions'],['BUY','Buy'],['SELL','Sell']]){const option=create('option',name);option.value=value;direction.append(option);}directionLabel.append(direction);section.append(directionLabel);const entries=[];
     for(const row of model.records){
       const detail=create('details');detail.append(create('summary','Inspect saved '+row.direction+' swap'));
       const proof=create('dl');
@@ -372,10 +373,10 @@
       entries.push([row,detail]);section.append(detail);
     }
     const status=create('p');status.setAttribute('role','status');
-    const filter=()=>{let visible=0,covered=0;const totals=new Map();for(const [row,detail]of entries){detail.hidden=!!select.value&&row.initiating_signer!==select.value;if(!detail.hidden){visible++;if(row.flow){covered++;const f=row.flow;for(const [mint,delta]of [[f.input_mint,BigInt(f.input_amount_raw)],[f.output_mint,-BigInt(f.output_amount_raw)]])totals.set(mint,(totals.get(mint)||0n)+delta);}}}
-      flowSummary.textContent=covered?'Net observed swap vault movement (raw units, '+covered+' of '+visible+' returned records): '+[...totals].map(([mint,value])=>mint+' '+(value>0n?'+':'')+String(value)).join(' · ')+' · Incomplete saved sample; not total pool flows, deposits, withdrawals or depth.':'Swap vault movement unavailable for the selected records; missing is not zero.';
+    const filter=()=>{let visible=0,covered=0;const totals=new Map();for(const [row,detail]of entries){detail.hidden=(!!select.value&&row.initiating_signer!==select.value)||(!!direction.value&&row.direction!==direction.value);if(!detail.hidden){visible++;if(row.flow){covered++;const f=row.flow;for(const [mint,side,amount]of [[f.input_mint,0,BigInt(f.input_amount_raw)],[f.output_mint,1,BigInt(f.output_amount_raw)]]){const total=totals.get(mint)||[0n,0n];total[side]+=amount;totals.set(mint,total);}}}}
+      flowSummary.textContent=covered?'Net observed swap vault movement (raw units, '+covered+' of '+visible+' returned records): '+[...totals].map(([mint,[incoming,outgoing]])=>{const net=incoming-outgoing;return mint+' '+(net>0n?'+':'')+String(net)+' (in '+incoming+' / out '+outgoing+')';}).join(' · ')+' · Incomplete saved sample; not total pool flows, deposits, withdrawals or depth.':'Swap vault movement unavailable for the selected records; missing is not zero.';
       status.textContent='Showing '+visible+' of '+entries.length+' saved swaps. Filtering makes no provider request.';};
-    select.addEventListener('change',filter);section.append(status);filter();return section;
+    select.addEventListener('change',filter);direction.addEventListener('change',filter);section.append(status);filter();return section;
   }
 
   function renderOnchain(panel, history) {
