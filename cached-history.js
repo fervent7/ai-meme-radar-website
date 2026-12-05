@@ -1,0 +1,636 @@
+(() => {
+  'use strict';
+  const supportedChains = new Set(window.RadarUnifiedSearch?.CHAINS||['solana', 'bsc', 'base', 'ethereum']);
+  const create = (tag, value) => {
+    const element = document.createElement(tag);
+    if (value !== undefined) element.textContent = value;
+    return element;
+  };
+
+  function formatUsd(value) {
+    if (value === null) return 'Unavailable';
+    if (value > 0 && value < 0.01) return 'Less than $0.01';
+    return '$' + value.toLocaleString();
+  }
+
+  function observationExplorer(observations) {
+    const section=create('section');section.className='saved-observation-explorer';
+    section.setAttribute('aria-label','Inspect original saved observations');
+    const samples=observations.slice().reverse();
+    section.append(create('h6','Inspect a saved observation'),create('p','Move through this returned historical window. Selection performs no provider request and does not refresh evidence.'));
+    const slider=create('input');slider.type='range';slider.min='0';slider.max=String(samples.length-1);slider.step='1';slider.value=slider.max;
+    slider.setAttribute('aria-label','Saved observation');slider.disabled=samples.length<2;
+    const previous=create('button','Previous observation'),next=create('button','Next observation');
+    previous.type=next.type='button';const controls=create('div');controls.className='saved-window-controls';controls.append(previous,next);
+    const position=create('p'),detail=create('dl');position.setAttribute('role','status');position.setAttribute('aria-live','polite');
+    function show(){
+      const index=Number(slider.value),row=samples[index];if(!row)return;
+      previous.disabled=index===0;next.disabled=index===samples.length-1;
+      position.textContent='Observation '+(index+1)+' of '+samples.length+' · '+row.observed_at_utc;
+      slider.setAttribute('aria-valuetext',position.textContent);detail.replaceChildren();
+      const money=value=>Number.isFinite(value)&&value>=0?formatUsd(value):'Unavailable';
+      const holders=Number.isSafeInteger(row.holder_count)&&row.holder_count>=0?String(row.holder_count):'Unavailable';
+      for(const [label,value]of [['Original market time',row.observed_at_utc],['Market source',row.market_source||'Unavailable'],
+        ['Reported liquidity',money(row.liquidity_usd)],['Reported five-minute volume',money(row.volume_5m_usd)],
+        ['Saved verified holder count',holders],['Original holder lookup time',row.holder_observed_at_utc||'Unavailable']]){
+        detail.append(create('dt',label),create('dd',value));
+      }
+    }
+    slider.addEventListener('input',show);
+    previous.addEventListener('click',()=>{slider.value=String(Math.max(0,Number(slider.value)-1));show();});
+    next.addEventListener('click',()=>{slider.value=String(Math.min(samples.length-1,Number(slider.value)+1));show();});
+    section.append(slider,controls,position,detail,create('p','Historical research only. Missing values remain unavailable. Buyer growth, current security and trade permission are not established.'));
+    show();return section;
+  }
+
+  function coverage(history, identity) {
+    const section = create('section');
+    section.className = 'evidence-coverage';
+    section.setAttribute('aria-label', 'Saved evidence coverage');
+    section.append(create('h5', 'Evidence coverage'), create('p',
+      'Saved observations, not a current security clearance. Loading history does not refresh its original timestamps.'));
+    const grid = create('div');
+    grid.className = 'evidence-coverage-grid';
+    const holder = history.latest_holder_observation;
+    const liquidity = history.observations.find(row => row.liquidity_usd !== null);
+    const rows = [
+      ['Holder evidence', holder ? 'Verified saved count' : 'Unavailable',
+        holder ? holder.count + ' owner addresses · ' + holder.observed_at_utc + ' · Helius getTokenAccounts'
+          : 'No verified holder observation supplied.'],
+      ['Liquidity evidence', liquidity ? 'Reported saved value' : 'Unavailable',
+        liquidity ? formatUsd(liquidity.liquidity_usd) + ' · ' + liquidity.observed_at_utc + ' · ' + liquidity.market_source
+          : 'No attributed liquidity observation supplied.'],
+      ['Buyer verification', 'Unverified', 'Unique buyer-wallet growth is not established by this saved history.'],
+      ['Security checks', 'Unavailable', 'Contract restrictions and sequential sellability proof are not supplied by this history.']
+    ];
+    for (const [label, state, detail] of rows) {
+      const card = create('article');
+      card.append(create('h6', label), create('strong', state), create('p', detail));
+      grid.append(card);
+    }
+    const audit = create('details');
+    audit.className = 'saved-evidence-identity';
+    audit.append(create('summary', 'Research identity and saved window'));
+    const fields = create('dl');
+    const observations = history.observations;
+    for (const [label, value] of [
+      ['Chain', identity.chain], ['Token address', identity.token], ['Pool address', identity.pool],
+      ['Distinct saved market observations', String(observations.length)],
+      ['First market observation', observations.at(-1).observed_at_utc],
+      ['Last market observation', observations[0].observed_at_utc]
+    ]) fields.append(create('dt', label), create('dd', value));
+    audit.append(fields, create('p', 'Market observation times are distinct from holder lookup times. This saved window is not a live price, holder-growth, or security guarantee.'));
+    if(['solana','bsc','base','ethereum'].includes(identity.chain)){
+      const link=create('a','Preview conditions for this exact saved target');link.className='outline';
+      link.href='automation.html?'+new URLSearchParams({chain:identity.chain,address:identity.token,pool:identity.pool});audit.append(link);
+    }
+    const movement = create('aside');
+    movement.className = 'saved-liquidity-movement';
+    movement.append(create('h6','Saved liquidity movement'));
+    const comparison = history.reported_liquidity_window;
+    if (comparison) {
+      movement.setAttribute('data-direction', comparison.direction);
+      const percent = comparison.change_pct === null ? 'Percentage unavailable' :
+        Number(comparison.change_pct.toFixed(2)) + '%';
+      movement.append(create('strong', 'Reported ' + comparison.direction.toLowerCase() + ' · ' + percent),
+        create('p', formatUsd(comparison.first.liquidity_usd) + ' → ' + formatUsd(comparison.latest.liquidity_usd) +
+          ' · ' + comparison.observations + ' saved market observations'),
+        create('p', comparison.first.observed_at_utc + ' → ' + comparison.latest.observed_at_utc + ' · ' + comparison.source));
+    } else {
+      movement.append(create('strong','Comparison unavailable'),
+        create('p','At least two consecutive same-source liquidity observations are required. Missing values and source changes break the comparison.'));
+    }
+    movement.append(create('p','Historical reported values only. A change does not establish current reserves, a liquidity drain, coordinated selling or sellability.'));
+    section.append(grid, audit, movement, observationExplorer(observations), selectedPassport(history, identity));
+    return section;
+  }
+
+  function selectedPassport(history, identity) {
+    const section=create('section');section.className='selected-passport';
+    section.setAttribute('data-research-views','passport');
+    section.setAttribute('aria-label','Selected token passport evidence');
+    section.append(create('h5','Living Token Passport · saved evidence dossier'),
+      create('strong','INCOMPLETE · PVI NOT ISSUED'),
+      create('p',identity.chain+' · Token '+identity.token+' · Pool '+identity.pool),
+      create('p','Original saved records for this exact selection. Research freshness deadlines are not PVI expiry. Independent attestation, trusted revocation checks and current security clearance are unavailable. No trading permission.'));
+    const inventory=history.evidence_inventory;
+    const sourceDetails=create('div');sourceDetails.setAttribute('role','status');sourceDetails.setAttribute('aria-live','polite');
+    const choices=create('div');choices.className='saved-window-controls';
+    const labels={liquidity_usd:'Reported liquidity',volume_5m_usd:'Five-minute volume',buys_5m:'Buy count',sells_5m:'Sell count',holder_count:'Holder count',unique_buyers_5m:'Unique buyer wallets',holder_growth_pct:'Holder growth'};
+    if(inventory?.status==='SAVED_SOURCE_INVENTORY'){
+      section.append(create('p','Backend evidence assessment: '+inventory.evaluated_at_utc+' · Producer assertions, not independent verification.'));
+      const buttons=[];
+      const inspect=(row,button)=>{
+        const expired=row.fresh_until_utc && Date.parse(row.fresh_until_utc)<=Date.now();
+        const verification=expired?'UNAVAILABLE':row.verification, freshness=expired?'STALE':row.freshness;
+        for(const item of buttons)item.setAttribute('aria-pressed',String(item===button));
+        sourceDetails.replaceChildren(create('h6',labels[row.name]),
+          create('p','Evidence state: '+verification+' · '+freshness),
+          create('p','Value at that assessment: '+(expired||row.value===null?'Unavailable':String(row.value))),
+          create('p','Source: '+(row.source||'Unavailable')),
+          create('p','Original source time: '+(row.observed_at_utc||'Unavailable')),
+          create('p','Research freshness deadline: '+(row.fresh_until_utc||'Unavailable')),
+          create('p','Buyer identity, security, revocation and PVI are not established by market volume or a holder count.'));
+      };
+      for(const row of inventory.metrics){const button=create('button',labels[row.name]);button.type='button';
+        button.setAttribute('aria-pressed','false');buttons.push(button);button.addEventListener('click',()=>inspect(row,button));choices.append(button);}
+      section.append(choices,sourceDetails);if(buttons.length)inspect(inventory.metrics[0],buttons[0]);
+    }else section.append(create('p','Source validity assessment unavailable from this backend revision. Historical values below do not establish current evidence or an issued passport.'));
+    const label=create('label','Original saved evidence timeline');
+    const select=create('select');select.setAttribute('aria-label','Passport saved observation');
+    const samples=history.observations.slice().reverse(),detail=create('dl');
+    for(let i=0;i<samples.length;i++){const option=create('option',samples[i].observed_at_utc);option.value=String(i);select.append(option);}
+    select.value=String(samples.length-1);
+    const show=()=>{const row=samples[Number(select.value)];if(!row)return;detail.replaceChildren();
+      for(const [key,value]of [['Market observation',row.observed_at_utc],['Market source',row.market_source||'Unavailable'],
+        ['Historical reported liquidity',formatUsd(row.liquidity_usd)],['Historical five-minute volume',formatUsd(row.volume_5m_usd)],
+        ['Saved holder lookup',row.holder_observed_at_utc||'Unavailable']])detail.append(create('dt',key),create('dd',value));};
+    select.addEventListener('change',show);label.append(select);section.append(label,detail,
+      create('p','Returned cache window only; not total token or pool history. Inspecting this timeline makes no new provider request.'));
+    show();return section;
+  }
+
+  function render(panel, history, identity) {
+    const holder = history.latest_holder_observation;
+    const trend = history.holder_trend;
+    const metrics = create('ul');
+    metrics.setAttribute('data-research-views','holders');
+    metrics.append(create('li', holder
+      ? 'Verified holder owner addresses: ' + holder.count + ' · ' + holder.observed_at_utc + ' · Helius getTokenAccounts'
+      : 'Verified holder count: Unavailable'));
+    const growth = trend && trend.growth_pct !== null ? ' (' + Number(trend.growth_pct.toFixed(2)) + '%)' : '';
+    const label = trend ? 'Verified holder trend: ' + trend.status + ' · ' + trend.first.count + ' → ' + trend.latest.count + growth
+      : 'Verified holder trend: Insufficient saved evidence';
+    metrics.append(create('li', label), create('li', 'Buyer growth: Unverified'));
+    if (trend) {
+      metrics.append(create('li', 'Holder observations: ' + trend.first.observed_at_utc +
+        ' → ' + trend.latest.observed_at_utc));
+    }
+    const rows = create('ul');
+    rows.setAttribute('data-research-views','overview liquidity');
+    rows.className = 'saved-market-rows';
+    const maxLiquidity = Math.max(0, ...history.observations.map(row => row.liquidity_usd ?? 0));
+    for (const observation of history.observations) {
+      const liquidity = formatUsd(observation.liquidity_usd);
+      const volume = formatUsd(observation.volume_5m_usd);
+      const row = create('li', observation.observed_at_utc + ' · Liquidity ' + liquidity +
+        ' · 5m volume ' + volume + ' · ' + (observation.market_source ?? 'Source unavailable'));
+      if (maxLiquidity > 0 && observation.liquidity_usd !== null) {
+        const bar = create('meter');
+        bar.setAttribute('min', '0');
+        bar.setAttribute('max', String(maxLiquidity));
+        bar.setAttribute('value', String(observation.liquidity_usd));
+        bar.setAttribute('aria-hidden', 'true');
+        row.append(bar);
+      }
+      rows.append(row);
+    }
+    const marketHeading = maxLiquidity > 0
+      ? 'Saved market observations · bars show relative liquidity'
+      : 'Saved market observations';
+    panel.replaceChildren(metrics, create('h5', marketHeading), rows, coverage(history, identity));
+    if(window.RadarSavedRiskInspector)window.RadarSavedRiskInspector.mount(panel,history,identity);
+    if(window.RadarHolderHistory)window.RadarHolderHistory.mount(panel,trend);
+    if(window.RadarSavedHolderWorkspace)window.RadarSavedHolderWorkspace.mount(panel,history,identity);
+    if(window.RadarSavedWorkbench)window.RadarSavedWorkbench.mount(panel,history.observations,identity);
+  }
+
+  function storedTransfer(sample) {
+    const details = create('details');
+    details.className = 'stored-transfer';
+    const count = sample.movements.length;
+    details.append(create('summary','Saved transaction · ' + count + ' decoded transfer' + (count === 1 ? '' : 's')),
+      create('p','Slot ' + sample.slot + ' · Block ' + sample.block_time_utc +
+        ' · Recorded ' + sample.observed_at_utc + ' · ' + sample.source),
+      create('p','Transaction signature'),create('code',sample.signature));
+    const copy = create('button','Copy transaction signature');
+    copy.type = 'button';
+    const copyStatus = create('p','');
+    copyStatus.setAttribute('role','status');
+    copyStatus.setAttribute('aria-live','polite');
+    copy.addEventListener('click', async () => {
+      copy.disabled = true;
+      try {
+        if (!window.navigator?.clipboard?.writeText) throw Error('Clipboard unavailable');
+        await window.navigator.clipboard.writeText(sample.signature);
+        copyStatus.textContent = 'Transaction signature copied.';
+      } catch {
+        copyStatus.textContent = 'Copy unavailable. Select and copy the full signature above.';
+      } finally { copy.disabled = false; }
+    });
+    details.append(copy,copyStatus);
+    if (!count) details.append(create('p','No target-token transfers decoded in this saved transaction. This does not establish mint-wide absence of activity.'));
+    for (const [index,move] of sample.movements.entries()) {
+      const item = create('article');
+      item.append(create('h6','Transfer ' + (index + 1)));
+      const fields = create('dl');
+      for (const [label,value] of [
+        ['Raw amount (base units; decimals unavailable)',move.amount_raw],
+        ['Source owner',move.source_owner],['Destination owner',move.destination_owner],
+        ['Source token account',move.source_account],['Destination token account',move.destination_account],
+        ['Instruction index',String(move.outer_index) + (move.inner_index === null ? ' (outer)' : ' / ' + move.inner_index)]
+      ]) fields.append(create('dt',label),create('dd',value));
+      item.append(fields);details.append(item);
+    }
+    return details;
+  }
+
+  function walletRelationships(graph) {
+    const section=create('section');section.className='wallet-relationships';
+    section.setAttribute('data-research-views','wallet-dna');
+    section.setAttribute('aria-label','Wallet DNA saved transfer relationships');
+    if (graph?.synthetic_example === true) section.append(create('strong','Synthetic contract test data · not a chain observation'));
+    section.append(create('h5','Wallet DNA · saved transfer relationships'),
+      create('p','Historical mint-scoped transfer links, not people or proof of common ownership, coordination or fraud. Incomplete coverage; loading this view does not refresh the evidence.'));
+    if (!graph || !['HISTORICAL_OBSERVED_RELATIONSHIPS','NO_ATTRIBUTABLE_RELATIONSHIPS'].includes(graph.status)) {
+      const reasons={OBSERVATION_PRECEDES_BLOCK_TIME:'The original recording time conflicts with the claimed chain time.',
+        TRANSACTION_CHAIN_POINT_CONFLICT:'A saved transaction has conflicting chain locations.',
+        SLOT_BLOCK_TIME_CONFLICT:'Saved records disagree on the block time for one slot.',
+        CONFLICTING_TRANSFER_INSTRUCTION:'Saved records disagree on a transfer instruction.',
+        TRANSFER_MOVEMENT_BUDGET:'The saved transfer set exceeds the supported evidence limit.',
+        WRONG_TRANSFER_SCOPE:'Saved transfer records do not match the selected research scope.'};
+      section.append(create('strong','Relationship evidence unavailable'),
+        create('p',reasons[graph?.withholding_reason]||'The backend has not supplied a validated relationship projection for this saved window.'));
+      return section;
+    }
+    if (!graph.relationships.length) section.append(create('strong','No attributable links in the supplied saved records. This does not establish absence of wallet activity.'));
+    if (Number.isSafeInteger(graph.linked_owner_address_count)) section.append(
+      create('p',graph.linked_owner_address_count+' linked owner addresses in saved evidence. Addresses may include contracts; this is not a count of people.'));
+    if (graph.coverage) {
+      const window=graph.coverage;
+      section.append(create('p','Saved window: '+window.input_records+' input records · '+
+        window.withheld_records+' withheld · '+window.unique_transactions+' distinct transactions.'),
+        create('p',window.first_block_time_unix===null?'Original chain-time window unavailable.':
+          'Original block times: '+new Date(window.first_block_time_unix*1000).toISOString()+
+          ' → '+new Date(window.last_block_time_unix*1000).toISOString()));
+    }
+    const controls=create('div');controls.className='wallet-filter';
+    const label=create('label','Filter owner address in this saved window');
+    const query=create('input');query.type='search';query.value='';query.maxLength=44;
+    query.autocomplete='off';query.spellcheck=false;label.append(query);
+    const directionLabel=create('label','Owner address appears as');
+    const direction=create('select');
+    direction.setAttribute('aria-label','Owner address appears as');
+    for (const [value,text] of [['either','Sender or recipient'],['sender','Sender'],['recipient','Recipient']]) {
+      const option=create('option',text);option.value=value;direction.append(option);
+    }
+    directionLabel.append(direction);
+    const clear=create('button','Show all saved links');clear.type='button';
+    const count=create('p');count.setAttribute('role','status');count.setAttribute('aria-live','polite');
+    const cards=[];let network=null;
+    function filterLinks() {
+      const text=query.value.trim();let visible=0;
+      for (const [edge,item] of cards) {
+        const sender=direction.value!=='recipient'&&edge.source_owner.includes(text);
+        const recipient=direction.value!=='sender'&&edge.destination_owner.includes(text);
+        item.hidden=!!text&&!sender&&!recipient;
+        if (!item.hidden) visible++;
+      }
+      count.textContent=visible+' of '+cards.length+' saved links shown. Solana addresses are case-sensitive; coverage remains incomplete.';
+      if(network)network.update(cards.map(([edge,item],index)=>({edge,item,index})).filter(row=>!row.item.hidden));
+    }
+    query.addEventListener('input',filterLinks);
+    direction.addEventListener('change',filterLinks);
+    clear.addEventListener('click',()=>{query.value='';direction.value='either';filterLinks();});
+    if (graph.relationships.length) { controls.append(label,directionLabel,clear,count);section.append(controls); }
+    for (const edge of graph.relationships) {
+      const item=create('article');item.className='wallet-relationship-edge';cards.push([edge,item]);const owners=create('dl');
+      for (const [label,value] of [['From owner address',edge.source_owner],['To owner address',edge.destination_owner],
+        ['Transferred base units (decimals unavailable)',edge.amount_raw],['Distinct saved instructions',String(edge.transfer_count)]]) {
+        owners.append(create('dt',label),create('dd',value));
+      }
+      const evidence=create('details');evidence.append(create('summary','Inspect original transaction evidence'));
+      for (const proof of edge.evidence) {
+        evidence.append(create('p','Slot '+proof.slot+' · Block '+proof.block_time_utc+' · Recorded '+proof.observed_at_utc+' · '+proof.source),
+          create('code',proof.signature));
+      }
+      item.append(owners);
+      if(edge.observed_window){
+        const window=edge.observed_window;
+        item.append(create('p','Saved pair window: '+new Date(window.first_block_time_unix*1000).toISOString()+
+          ' → '+new Date(window.last_block_time_unix*1000).toISOString()+' · '+window.distinct_transactions+
+          ' distinct transactions. This does not refresh the evidence.'));
+      } else item.append(create('p','Saved pair window unavailable for these legacy records. Inspect the original evidence below.'));
+      item.append(evidence);section.append(item);
+      const jump=create('div');jump.className='wallet-filter';
+      for (const [name,address,value] of [['Filter this sender',edge.source_owner,'sender'],['Filter this recipient',edge.destination_owner,'recipient']]) {
+        const button=create('button',name);button.type='button';
+        button.addEventListener('click',()=>{query.value=address;direction.value=value;filterLinks();query.focus();});
+        jump.append(button);
+      }
+      item.append(jump);
+    }
+    if(graph.relationships.length&&window.RadarWalletNetwork){
+      const host=create('div');controls.after(host);
+      network=window.RadarWalletNetwork.mount(host,cards.map(([edge],index)=>({edge,index})),{
+        synthetic:graph.synthetic_example===true,
+        onOwner(address){query.value=address;direction.value='either';filterLinks();query.focus();},
+        onEvidence(index){const item=cards[index][1];item.querySelector('details').open=true;item.tabIndex=-1;item.focus();item.scrollIntoView({block:'nearest'});}
+      });
+    }
+    filterLinks();
+    return section;
+  }
+
+
+  function swapAttribution(model) {
+    const section=create('section');section.className='saved-swap-signers';
+    section.setAttribute('data-research-views','wallet-dna liquidity risk');
+    section.setAttribute('aria-label','Saved exact-pool swap signers');
+    section.append(create('h5','Saved exact-pool swap signers'),
+      create('p','Historical decoded initiating signers, not distinct people or beneficial owners. This returned window is incomplete. Buyer growth and organic activity remain unverified.'));
+    if(model?.synthetic_example===true)section.append(create('strong','Synthetic contract test data · not a chain observation'));
+    if(model?.status!=='HISTORICAL_OBSERVED_SIGNERS'){
+      const reasons={SWAP_CHAIN_POINT_CONFLICT:'Conflicting block times for the same slot.',
+        SWAP_RECORD_CONFLICT:'Conflicting records for the same transaction.',
+        SWAP_SIGNER_OR_INSTRUCTION_INVALID:'Signer or instruction attribution could not be validated.',
+        ATTRIBUTION_SCOPE_OR_BUDGET_INVALID:'Saved scope or record limit could not be validated.'};
+      section.append(create('strong',model?.status==='EVIDENCE_HELD'?'Evidence withheld':'Attribution unavailable'),
+        create('p',reasons[model?.withholding_reason]||'No attributable saved swap signers supplied by this backend. This does not establish zero market activity.'));
+      return section;
+    }
+    section.append(create('p',model.observed_signer_count+' initiating signer addresses in '+model.records.length+' distinct saved transactions. No full-market buyer count is established.'));
+    const label=create('label','Filter saved swaps by initiating signer'),select=create('select');
+    select.setAttribute('aria-label','Saved swap signer');
+    const all=create('option','All saved signers');all.value='';select.append(all);select.value='';
+    for(const signer of [...new Set(model.records.map(x=>x.initiating_signer))]){
+      const option=create('option',signer);option.value=signer;select.append(option);
+    }
+    label.append(select);section.append(label);const entries=[];
+    for(const row of model.records){
+      const detail=create('details');detail.append(create('summary','Inspect saved '+row.direction+' swap'));
+      const proof=create('dl');
+      for(const [name,value]of [['Initiating signer',row.initiating_signer],['Transaction signature',row.signature],
+        ['Slot',String(row.slot)],['Original block time',row.block_time_utc],['Original recording time',row.observed_at_utc],
+        ['Source origin',row.source],['Pool instruction',String(row.outer_index)+' / '+(row.inner_index===null?'outer':row.inner_index)]]){
+        proof.append(create('dt',name),create('dd',value));
+      }
+      detail.append(proof,create('p','Saved producer assertion only. This record does not establish current holdings, common ownership, coordinated activity, security clearance or trade permission.'));
+      entries.push([row,detail]);section.append(detail);
+    }
+    const status=create('p');status.setAttribute('role','status');
+    const filter=()=>{let visible=0;for(const [row,detail]of entries){detail.hidden=!!select.value&&row.initiating_signer!==select.value;if(!detail.hidden)visible++;}
+      status.textContent='Showing '+visible+' of '+entries.length+' saved swaps. Filtering makes no provider request.';};
+    select.addEventListener('change',filter);section.append(status);filter();return section;
+  }
+
+  function renderOnchain(panel, history) {
+    panel.append(walletRelationships(history.wallet_relationships));
+    const evidenceSections = [
+      ['Holder distribution', history.holders, sample => sample.holder_count +
+        ' positive-balance owner addresses · Top 10 share of total mint supply ' + sample.concentration_pct +
+        '% · Legacy method v1; infrastructure owners are not excluded'],
+      ['Classified swaps', history.swaps, sample => sample.direction +
+        ' · Organic activity unverified · Transaction ' + sample.signature],
+      ['Pool reserve history', history.reserves, sample => sample.vaults.map(vault => {
+        const digits = vault.reserve_raw.padStart(vault.decimals + 1, '0');
+        const amount = vault.decimals ? digits.slice(0, -vault.decimals) + '.' + digits.slice(-vault.decimals) : digits;
+        return amount + ' · Mint ' + vault.mint;
+      }).join(' | ')],
+      ['Recorded token transfers (mint scope)', history.transfers ?? [], null]
+    ];
+    for (const [label, rows, describe] of evidenceSections) {
+      const list = create('ul');
+      list.className = 'saved-market-rows';
+      for (const sample of rows) {
+        if (label === 'Recorded token transfers (mint scope)' && sample.verification === 'VERIFIED') {
+          const row = create('li');row.append(storedTransfer(sample));list.append(row);continue;
+        }
+        list.append(create('li', sample.verification === 'VERIFIED'
+          ? describe(sample) + ' · Slot ' + sample.slot + ' · Block ' + sample.block_time_utc +
+            ' · Recorded ' + sample.observed_at_utc + ' · ' + sample.source
+          : (sample.verification === 'ERROR' ? 'Error · Observation could not be verified · ' : 'Unavailable · ') + sample.observed_at_utc));
+      }
+      const heading=create('h5',label),content=rows.length?list:create('p','Unavailable');
+      const view=label==='Holder distribution'?'holders':label==='Pool reserve history'?'liquidity':label==='Classified swaps'?'liquidity risk':'wallet-dna';
+      heading.setAttribute('data-research-views',view);content.setAttribute('data-research-views',view);
+      panel.append(heading,content);
+      if (label === 'Recorded token transfers (mint scope)') {
+        const note = create('p','Stored records for this mint only; not attributed to the selected pool. History coverage is incomplete. Owner addresses are not people; common ownership and coordinated activity are not established.');
+        note.className = 'research-warning';
+        note.setAttribute('data-research-views','wallet-dna');
+        panel.append(note);
+      }
+    }
+    if(window.RadarReserveHistory)window.RadarReserveHistory.mount(panel,history);
+    if(window.RadarHolderDistribution)window.RadarHolderDistribution.mount(panel,history);
+    panel.append(swapAttribution(history.swap_attribution));
+  }
+
+  function mount(card, {auto=false} = {}) {
+    const { chain, pool, token } = card.dataset;
+    if (!window.RADAR_CACHED_HISTORY_ENABLED || !supportedChains.has(chain) || !pool || !token) return;
+    const wrapper = create('section');
+    wrapper.className = 'cached-research';
+    const button = create('button', 'Load saved research history');
+    button.type = 'button';
+    button.className = 'outline';
+    const status = create('p');
+    status.setAttribute('role', 'status');
+    const panel = create('div');
+    const query = new URLSearchParams({ chain, address: token, pool });
+    wrapper.append(button, status, panel);
+    card.append(wrapper);
+    if (chain === 'solana') {
+      const evidence = create('section');
+      const onchainButton = create('button', 'Load finalized on-chain evidence');
+      onchainButton.type = 'button';
+      onchainButton.className = 'outline';
+      const onchainStatus = create('p');
+      onchainStatus.setAttribute('role', 'status');
+      const onchainPanel = create('div');
+      let onchainRetryAt = 0;
+      function onchainMessage(message) {
+        onchainStatus.textContent = message + (onchainPanel.childElementCount
+          ? ' Showing previously loaded saved evidence; refresh not confirmed.' : '');
+      }
+      function showOnchainCooldown() {
+        const seconds = Math.ceil((onchainRetryAt - Date.now()) / 1000);
+        onchainMessage('On-chain history service is busy. Try again in ' +
+          seconds + (seconds === 1 ? ' second.' : ' seconds.'));
+      }
+      evidence.append(onchainButton, onchainStatus, onchainPanel);
+      wrapper.append(evidence);
+      onchainButton.addEventListener('click', async () => {
+        if (onchainButton.disabled) return;
+        if (Date.now() < onchainRetryAt) {
+          showOnchainCooldown();
+          return;
+        }
+        onchainButton.disabled = true;
+        onchainPanel.setAttribute('aria-busy', 'true');
+        onchainMessage('Loading saved on-chain evidence…');
+        const controller = new AbortController();
+        const signal = controller.signal;
+        const timer = setTimeout(() => controller.abort(), 8500);
+        try {
+          const response = await fetch('/api/radar/onchain-history?' + query, {
+            credentials: 'same-origin', cache: 'no-store', signal
+          });
+          if (response.status === 401 || response.status === 403) {
+            onchainPanel.replaceChildren();
+            onchainStatus.textContent = 'Reload the page to sign in to the test environment.';
+            return;
+          }
+          if (response.status === 429) {
+            const rawRetry=response.headers.get('Retry-After')||'';
+          const delay = /^\d+$/.test(rawRetry)?Number(rawRetry):Math.ceil((Date.parse(rawRetry)-Date.now())/1000);
+            onchainRetryAt = Date.now() + (Number.isSafeInteger(delay) && delay > 0 ? delay : 30) * 1000;
+            showOnchainCooldown();
+            return;
+          }
+          if (response.status === 504) {
+            onchainMessage('Radar on-chain history request timed out. Try again.');
+            return;
+          }
+          if (response.status === 503) {
+            const failure = await response.json().catch(() => null);
+            if (failure?.status === 'BACKEND_AUTH_REQUIRED') {
+              onchainPanel.replaceChildren();
+              onchainStatus.textContent = 'The test website could not authenticate to the Radar backend.';
+              return;
+            }
+            if (failure?.status === 'ONCHAIN_JOURNAL_NOT_CONFIGURED') {
+              onchainMessage('Saved on-chain evidence storage is not configured in Radar TEST. No fresh scan was started.');
+              return;
+            }
+            if (failure?.status === 'ONCHAIN_JOURNAL_UNAVAILABLE') {
+              onchainMessage('Radar could not read its saved on-chain evidence storage. No fresh scan was started.');
+              return;
+            }
+          }
+          if (!response.ok) throw Error('On-chain history unavailable');
+          const data = await response.json();
+          if (data.status !== 'READY' && data.status !== 'EMPTY') {
+            throw Error('On-chain history unavailable');
+          }
+          if (data.status === 'EMPTY') {
+            onchainPanel.replaceChildren();
+            onchainStatus.textContent = 'No saved on-chain evidence for this token and pool.';
+            return;
+          }
+          // Build off-panel: malformed/partial rendering must not destroy the
+          // previously loaded evidence or replace it with a partial new result.
+          const nextPanel = create('div');
+          renderOnchain(nextPanel, data);
+          onchainPanel.replaceChildren(...nextPanel.children);
+          const observations = [].concat(data.holders, data.swaps, data.reserves, data.transfers ?? []);
+          const hasVerified = observations.some(row => row.verification === 'VERIFIED');
+          const hasErrors = observations.some(row => row.verification === 'ERROR');
+          const hasUnavailable = observations.some(row => row.verification === 'UNAVAILABLE');
+          onchainStatus.textContent = hasVerified
+            ? (hasErrors || hasUnavailable
+              ? 'Saved on-chain evidence partially loaded. Some observations are unavailable or have errors.'
+              : 'Saved on-chain evidence loaded.')
+            : (hasErrors ? 'Saved observations include errors and could not be verified.'
+              : 'Saved observations are unavailable or could not be verified.');
+        } catch {
+          onchainMessage(signal.aborted ? 'On-chain history request timed out. Try again.'
+            : 'Saved on-chain evidence is unavailable. Try again later.');
+        } finally {
+          clearTimeout(timer);
+          onchainPanel.setAttribute('aria-busy', 'false');
+          onchainButton.disabled = false;
+        }
+      });
+    }
+
+    let retryAt = 0, historyOrigin = '', requestId = '';
+    function showCooldown() {
+      const seconds = Math.ceil((retryAt - Date.now()) / 1000);
+      status.textContent = 'History service is busy. Try again in ' + seconds + (seconds === 1 ? ' second.' : ' seconds.');
+      if(historyOrigin)status.textContent+=' Source: '+historyOrigin+'.';
+      if(requestId)status.textContent+=' Request: '+requestId+'.';
+      if (panel.childElementCount) status.textContent += ' Showing the last saved observations loaded.';
+    }
+
+    button.addEventListener('click', async () => {
+      if (button.disabled) return;
+      if (Date.now() < retryAt) {
+        showCooldown();
+        return;
+      }
+      button.disabled = true;
+      status.className = '';
+      status.setAttribute('role', 'status');
+      status.textContent = 'Loading saved observations…';
+      if (panel.childElementCount) status.textContent += ' Showing the last saved observations loaded.';
+      const controller = new AbortController();
+      const signal = controller.signal;
+      const timer = setTimeout(() => controller.abort(), 8500);
+      try {
+        const response = await fetch('/api/radar/history?' + query, {
+          credentials: 'same-origin', cache: 'no-store', signal
+        });
+        if (response.status === 401 || response.status === 403) {
+          panel.replaceChildren();
+          status.textContent = 'Reload the page to sign in to the test environment.';
+          return;
+        }
+        if (response.status === 429) {
+          const failure=await response.json?.().catch(()=>null);
+          const rawRetry=response.headers.get('Retry-After')||'';
+          const delay = /^\d+$/.test(rawRetry)?Number(rawRetry):Math.ceil((Date.parse(rawRetry)-Date.now())/1000);
+          const origins={GATEWAY_COOLDOWN:'gateway cooldown',UPSTREAM_UNATTRIBUTED:'upstream layer unconfirmed',RADAR_APPLICATION:'Radar application'};
+          const id=failure?.diagnostic?.request_id;
+          historyOrigin=origins[failure?.diagnostic?.origin]||'response origin unconfirmed';
+          requestId=typeof id==='string'&&/^[a-f0-9-]{36}$/.test(id)?id:'';
+          retryAt = Date.now() + (Number.isSafeInteger(delay) && delay > 0 ? delay : 30) * 1000;
+          showCooldown();
+          return;
+        }
+        if (response.status === 504) {
+          status.textContent = 'Radar history request timed out. Try again.';
+          if (panel.childElementCount) status.textContent += ' Showing the last saved observations loaded.';
+          return;
+        }
+        if (response.status === 503) {
+          const failure = await response.json().catch(() => null);
+          if(failure?.status==='SAVED_HISTORY_UNAVAILABLE'){
+            panel.replaceChildren();status.className='history-held';status.setAttribute('role','alert');
+            status.textContent='Saved history could not be restored. Previously displayed observations are withheld. Retry saved history later; no market refresh was started.';
+            return;
+          }
+          if (failure?.status === 'EVIDENCE_HELD') {
+            panel.replaceChildren();
+            status.className = 'history-held';
+            status.setAttribute('role', 'alert');
+            status.textContent = failure.reason === 'HOLDER_TIME_AFTER_RECORD_TOLERANCE'
+              ? 'Saved holder evidence is withheld because its lookup time is inconsistent with the original saved record. No verified result is available. Try again later.'
+              : 'Saved evidence is withheld because its records conflict or cannot be validated. No verified result is available. Try again later.';
+            return;
+          }
+          if (failure?.status === 'BACKEND_AUTH_REQUIRED') {
+            panel.replaceChildren();
+            status.textContent = 'The test website could not authenticate to the Radar backend.';
+            return;
+          }
+        }
+        if (!response.ok) throw Error('History unavailable');
+        const history = await response.json();
+        if (history.status === 'EMPTY') {
+          panel.replaceChildren();
+          status.textContent = 'No saved observations for this pool. Chain: ' + chain +
+            ' · Token: ' + token + ' · Pool: ' + pool +
+            '. An indexed market listing does not establish saved research history.';
+          return;
+        }
+        if (history.status !== 'READY') throw Error('History unavailable');
+        render(panel, history, { chain, token, pool });
+        status.textContent = 'Saved observations loaded.';
+      } catch {
+        status.textContent = signal.aborted ? 'History request timed out. Try again.'
+          : 'Saved history is unavailable. Try again later.';
+        if (panel.childElementCount) status.textContent += ' Showing the last saved observations loaded.';
+      } finally {
+        clearTimeout(timer);
+        button.disabled = false;
+      }
+    });
+    if(auto)button.click();
+  }
+
+  window.RadarCachedHistory = { mount };
+})();
+
+

@@ -1,0 +1,205 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict');
+const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
+const Stripe=require('stripe');
+const {FixtureStore}=require('./stripe-fixture-store.cjs');
+const {createSandboxBilling,configuration}=require('./stripe-sandbox.cjs');
+const {testServer}=require('./website-test-server.cjs');
+const env={RADAR_STRIPE_SANDBOX_ENABLED:'true',STRIPE_SECRET_KEY:['sk','test','fixtureOnly'].join('_'),STRIPE_WEBHOOK_SECRET:['whsec','fixtureOnly'].join('_'),STRIPE_TEST_PRICE_PRO:'price_fixturePro',STRIPE_TEST_PRICE_STUDIO:'price_fixtureStudio',STRIPE_TEST_RETURN_ORIGIN:'https://sandbox.example.test'};
+function price(id=env.STRIPE_TEST_PRICE_PRO){return{id,livemode:false,active:true,unit_amount:id===env.STRIPE_TEST_PRICE_STUDIO?4999:1999,currency:'eur',type:'recurring',recurring:{interval:'month',interval_count:1}};}
+async function fixture(t){
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'radar-stripe-fixture-')),file=path.join(dir,'state.sqlite');let store=new FixtureStore(file);store.bindFixture('alice','cus_fixtureAlice');store.bindFixture('bob','cus_fixtureBob');
+ const state={now:Math.floor(Date.now()/1000),requests:[],sub:null};state.sub={id:'sub_fixture',customer:'cus_fixtureAlice',livemode:false,status:'active',latest_invoice:{status:'paid'},items:{data:[{price:price(),quantity:1,current_period_end:state.now+3600}]}};
+ const httpClient=Stripe.createFetchHttpClient(async(url,init)=>{
+  const u=new URL(url);assert.equal(u.hostname,'api.stripe.com');state.requests.push({path:u.pathname,body:init.body,headers:init.headers});
+  let body;
+  if(u.pathname.startsWith('/v1/prices/'))body=Object.assign(price(u.pathname.split('/').at(-1)),state.priceOverride||{});
+  else if(u.pathname==='/v1/checkout/sessions')body={id:['cs','test','fixture'].join('_'),livemode:false,url:'https://checkout.stripe.com/c/pay/fixture'};
+  else if(u.pathname==='/v1/checkout/sessions/cs_test_fixture')body=state.session;
+  else if(u.pathname==='/v1/billing_portal/sessions')body={id:'bps_fixture',url:'https://billing.stripe.com/p/session/fixture'};
+  else if(u.pathname.startsWith('/v1/subscriptions/'))body=state.sub;
+  else if(u.pathname==='/v1/invoices')body={data:[{id:'in_fixture',customer:'cus_fixtureAlice',livemode:false,status:'paid',currency:'eur'}],has_more:false};
+  else throw Error('Unexpected SDK request');
+  return Response.json(body);
+ });
+ const make=()=>createSandboxBilling({env,store,resolveUser:async req=>['alice','bob','free-fixture'].includes(req.headers['x-fixture-user'])?{id:req.headers['x-fixture-user']}:null,clock:()=>state.now,httpClient});
+ let active=make();const billing={handle:(...args)=>active.handle(...args),recordUsage:(...args)=>active.recordUsage(...args)};
+ const server=testServer({password:'fixture-login',radarKey:'fixture-backend',billing});
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const origin='http://127.0.0.1:'+server.address().port;
+ const headers={authorization:'Basic '+Buffer.from('reviewer:fixture-login').toString('base64'),'x-fixture-user':'alice',origin:env.STRIPE_TEST_RETURN_ORIGIN,'content-type':'application/json','idempotency-key':'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'};
+ t.after(()=>{server.closeAllConnections();server.close();store.close();fs.rmSync(dir,{recursive:true});});
+ return{state,origin,headers,billing,get store(){return store;},restart(){store.close();store=new FixtureStore(file);active=make();return store;},async event(id,type,created=state.now,object={id:'sub_fixture'}){
+  const payload=JSON.stringify({id,type,created,api_version:Stripe.API_VERSION,livemode:false,data:{object}});
+  return fetch(origin+'/api/billing/stripe-webhook',{method:'POST',headers:{'content-type':'application/json','stripe-signature':Stripe.webhooks.generateTestHeaderString({payload,secret:env.STRIPE_WEBHOOK_SECRET})},body:payload});
+ }};
+}
+test('configuration requires test-only secrets, isolated storage and exact trusted origin',()=>{
+ for(const changes of [{RADAR_STRIPE_SANDBOX_ENABLED:'false'},{STRIPE_WEBHOOK_SECRET:''},{STRIPE_SECRET_KEY:'live-not-allowed'},{STRIPE_TEST_PRICE_PRO:'price_...'},{STRIPE_TEST_RETURN_ORIGIN:'https://sandbox.example.test/evil'}])assert.throws(()=>configuration({...env,...changes}));
+ assert.throws(()=>new FixtureStore('/etc/state.sqlite'));
+ assert.equal(Stripe.PACKAGE_VERSION,'23.2.0');
+ const type=fs.readFileSync(path.join(path.dirname(require.resolve('stripe')),'resources/Checkout/Sessions.d.ts'),'utf8');
+ for(const field of ['hosted_page','integration_identifier','origin_context','name_collection','submit_type'])assert.ok(type.includes(field));
+});
+test('actual SDK serializes owner configuration; account/origin/price tampering fails; redirect grants nothing',async t=>{
+ const f=await fixture(t),url=f.origin+'/api/billing/checkout';
+ assert.equal((await fetch(url,{method:'POST'})).status,401);
+ assert.equal((await fetch(url,{method:'POST',headers:{...f.headers,'x-fixture-user':'unknown'},body:'{"plan":"pro"}'})).status,403);
+ assert.equal((await fetch(url,{method:'POST',headers:{...f.headers,origin:'https://evil.example'},body:'{"plan":"pro"}'})).status,403);
+ assert.equal((await fetch(url,{method:'POST',headers:f.headers,body:'{"plan":"pro","price":"evil"}'})).status,400);
+ assert.equal(f.state.requests.length,0);
+ const res=await fetch(url,{method:'POST',headers:f.headers,body:'{"plan":"pro"}'});assert.equal(res.status,200);
+ const params=new URLSearchParams(f.state.requests.find(x=>x.path==='/v1/checkout/sessions').body);
+ for(const[k,v]of Object.entries({ui_mode:'hosted_page',mode:'subscription',billing_address_collection:'auto','phone_number_collection[enabled]':'false','automatic_tax[enabled]':'false',allow_promotion_codes:'false',payment_method_collection:'always',submit_type:'auto','name_collection[individual][enabled]':'true','name_collection[individual][optional]':'true',origin_context:'web',integration_identifier:'hosted_web_0001',customer:'cus_fixtureAlice',client_reference_id:'alice','line_items[0][price]':env.STRIPE_TEST_PRICE_PRO}))assert.equal(params.get(k),v,k);
+ assert.equal(f.store.access('alice',f.state.now),'free');
+ assert.equal((await fetch(url,{method:'POST',headers:{...f.headers,'idempotency-key':'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'},body:'{"plan":"studio"}'})).status,429);
+});
+test('raw signed lifecycle is durable/idempotent; failure/cancellation/expiry hold; renewal restores only canonical paid state',async t=>{
+ const f=await fixture(t),hook=f.origin+'/api/billing/stripe-webhook';
+ assert.equal((await fetch(hook,{method:'POST',headers:{'content-type':'application/json'},body:'{}'})).status,400);assert.equal(f.state.requests.length,0);
+ const replies=await Promise.all([f.event('evt_first','customer.subscription.updated'),f.event('evt_first','customer.subscription.updated')]);assert.ok(replies.every(x=>x.status===200));
+ assert.equal(f.state.requests.length,1);assert.equal(f.store.access('alice',f.state.now),'pro');assert.equal(f.store.access('bob',f.state.now),'free');
+ f.restart();assert.equal(f.store.access('alice',f.state.now),'pro');
+ f.state.sub.status='past_due';f.state.sub.latest_invoice.status='open';
+ assert.equal((await f.event('evt_failed','invoice.payment_failed',f.state.now+1,{parent:{subscription_details:{subscription:'sub_fixture'}}})).status,200);
+ assert.equal(f.store.access('alice',f.state.now),'free');
+ f.state.sub.status='active';f.state.sub.latest_invoice.status='paid';
+ assert.equal((await f.event('evt_renewed','invoice.paid',f.state.now+2,{parent:{subscription_details:{subscription:'sub_fixture'}}})).status,200);assert.equal(f.store.access('alice',f.state.now),'pro');
+ f.state.sub.status='canceled';assert.equal((await f.event('evt_cancel','customer.subscription.deleted',f.state.now+3)).status,200);assert.equal(f.store.access('alice',f.state.now),'free');
+ f.state.sub.status='active';await f.event('evt_old','customer.subscription.updated',f.state.now-1);assert.equal(f.store.access('alice',f.state.now),'free');
+ assert.equal((await f.event('evt_cancel','customer.subscription.updated',f.state.now+3)).status,503);assert.equal(f.store.access('alice',f.state.now),'free');
+});
+test('atomic rollback, equal-time ambiguity, usage replay, portal/account/invoices stay isolated',async t=>{
+ const f=await fixture(t);assert.throws(()=>f.store.apply({id:'evt_rollback',created:f.state.now},'digest',{uid:'missing',subscription:'sub_fixture',plan:'pro',until:f.state.now+3600},f.state.now));assert.equal(f.store.seen('evt_rollback','digest'),false);
+ await f.event('evt_a','customer.subscription.updated');
+ assert.equal((await fetch(f.origin+'/api/billing/account',{headers:f.headers})).status,200);
+ const account=await(await fetch(f.origin+'/api/billing/account',{headers:f.headers})).json();assert.ok(account.features.includes('critical_risk_warnings'));assert.ok(account.features.includes('basic_discovery'));
+ assert.equal((await fetch(f.origin+'/api/billing/invoices',{headers:f.headers})).status,200);
+ assert.equal((await fetch(f.origin+'/api/billing/checkout',{method:'POST',headers:f.headers,body:'{"plan":"pro"}'})).status,409);
+ assert.equal((await fetch(f.origin+'/api/billing/portal',{method:'POST',headers:f.headers,body:'{}'})).status,200);
+ assert.equal(f.billing.recordUsage('alice','history','fixture-usage',1),true);assert.equal(f.billing.recordUsage('alice','history','fixture-usage',1),false);
+ assert.throws(()=>f.billing.recordUsage('alice','history','fixture-usage',2));
+ f.state.sub.status='canceled';await f.event('evt_equal','customer.subscription.updated');assert.equal(f.store.access('alice',f.state.now),'free');
+ assert.equal(f.store.access('alice',f.state.now+4000),'free');
+});
+test('default existing server fails closed and exposes no checkout without account integration',async t=>{
+ const server=testServer({password:'fixture-login',radarKey:'fixture-backend'});await new Promise(r=>server.listen(0,'127.0.0.1',r));t.after(()=>{server.closeAllConnections();server.close();});
+ const url='http://127.0.0.1:'+server.address().port;
+ assert.equal((await fetch(url+'/api/billing/stripe-webhook',{method:'POST'})).status,503);
+ assert.equal((await fetch(url+'/api/billing/checkout',{method:'POST',headers:{authorization:'Basic '+Buffer.from('reviewer:fixture-login').toString('base64')}})).status,503);
+});
+
+test('read-only account view isolates trusted identities, requires no customer for free, and reflects signed lifecycle',async t=>{
+ const f=await fixture(t),{project}=require('./account-review.js');
+ const get=async id=>{const response=await fetch(f.origin+'/api/billing/account',{headers:{...f.headers,'x-fixture-user':id}});assert.equal(response.status,200);return response.json();};
+ const free=await get('free-fixture');assert.equal(free.customer_mapped,false);assert.equal(project(free).name,'Free Research');assert.equal(f.state.requests.length,0);
+ assert.equal((await fetch(f.origin+'/api/billing/account',{headers:{...f.headers,'x-fixture-user':'unknown'}})).status,403);
+ await f.event('evt_account','customer.subscription.updated');assert.equal(project(await get('alice')).name,'Intelligence Pro');assert.equal(project(await get('bob')).name,'Free Research');assert.equal(f.state.requests.length,1);
+ f.state.now+=301;assert.equal(project(await get('alice')).name,'Free Research');assert.equal(f.state.requests.length,1);
+ assert.throws(()=>project({...free,plan:'studio'}));assert.throws(()=>project({...free,features:['automation','critical_risk_warnings']}));assert.throws(()=>project({...free,test_mode:false}));
+});
+
+test('first checkout creates customer through hosted session, binds only signed canonical completion across restart',async t=>{
+ const f=await fixture(t),url=f.origin+'/api/billing/checkout',headers={...f.headers,'x-fixture-user':'free-fixture'};
+ const checkout=async(h=headers,plan='pro')=>fetch(url,{method:'POST',headers:h,body:JSON.stringify({plan})});
+ assert.equal((await checkout()).status,200);
+ const params=new URLSearchParams(f.state.requests.find(x=>x.path==='/v1/checkout/sessions').body);
+ assert.equal(params.has('customer'),false);
+ assert.equal(params.get('client_reference_id'),'free-fixture');
+ const intent=params.get('metadata[radar_checkout_intent]');
+ assert.equal(params.get('subscription_data[metadata][radar_checkout_intent]'),intent);
+ assert.equal(f.store.customer('free-fixture'),undefined);
+ assert.equal(f.store.access('free-fixture',f.state.now),'free');
+ f.restart();
+ assert.equal((await checkout({...headers,'idempotency-key':'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'},'studio')).status,503);
+ assert.equal(f.state.requests.filter(x=>x.path==='/v1/checkout/sessions').length,1);
+ f.state.sub.customer='cus_fixtureNew';f.state.sub.metadata={radar_user_id:'free-fixture',radar_checkout_intent:intent};
+ f.state.session={id:'cs_test_fixture',livemode:false,mode:'subscription',status:'complete',payment_status:'paid',subscription:'sub_fixture',customer:'cus_fixtureNew',client_reference_id:'free-fixture',metadata:{radar_checkout_intent:intent}};
+ const object={id:'cs_test_fixture',subscription:'sub_fixture',customer:'cus_fixtureNew'};
+ f.state.session.client_reference_id='bob';
+ assert.equal((await f.event('evt_firstCheckout','checkout.session.completed',f.state.now,object)).status,503);
+ assert.equal(f.store.customer('free-fixture'),undefined);
+ f.state.session.client_reference_id='free-fixture';
+ assert.equal((await f.event('evt_early','customer.subscription.created')).status,503);
+ f.state.session.payment_status='unpaid';
+ assert.equal((await f.event('evt_firstCheckout','checkout.session.completed',f.state.now,object)).status,503);
+ f.state.session.payment_status='paid';
+ assert.equal((await f.event('evt_firstCheckout','checkout.session.completed',f.state.now,object)).status,200);
+ f.restart();
+ assert.equal(f.store.customer('free-fixture'),'cus_fixtureNew');
+ assert.equal(f.store.access('free-fixture',f.state.now),'pro');
+ assert.equal(f.store.access('bob',f.state.now),'free');
+ const count=f.state.requests.length;
+ assert.equal((await f.event('evt_firstCheckout','checkout.session.completed',f.state.now,object)).status,200);
+ assert.equal(f.state.requests.length,count);
+ assert.equal((await checkout()).status,409);
+});
+
+test('live/wrong-currency/annual/inactive prices and signed live events cannot create access',async t=>{
+ for(const override of [{livemode:true},{currency:'usd'},{active:false},{unit_amount:0},{recurring:{interval:'year',interval_count:1}}]){
+  const f=await fixture(t);f.state.priceOverride=override;
+  const result=await fetch(f.origin+'/api/billing/checkout',{method:'POST',headers:f.headers,body:JSON.stringify({plan:'pro'})});
+  assert.equal(result.status,503);assert.equal(f.state.requests.filter(x=>x.path==='/v1/checkout/sessions').length,0);
+  assert.equal(f.store.access('alice',f.state.now),'free');
+ }
+ const f=await fixture(t);const payload=JSON.stringify({id:'evt_live',api_version:Stripe.API_VERSION,livemode:true,created:f.state.now,type:'customer.subscription.updated',data:{object:{id:'sub_fixture'}}});
+ const header=Stripe.webhooks.generateTestHeaderString({payload,secret:env.STRIPE_WEBHOOK_SECRET});
+ assert.equal((await fetch(f.origin+'/api/billing/stripe-webhook',{method:'POST',headers:{'content-type':'application/json','stripe-signature':header},body:payload})).status,400);
+ assert.equal((await fetch(f.origin+'/api/billing/stripe-webhook',{method:'POST',headers:{'content-type':'application/json','stripe-signature':header},body:payload+' '})).status,400);
+ assert.equal(f.state.requests.length,0);
+ const unknown=JSON.stringify({...JSON.parse(payload),livemode:false,api_version:'unverified'});
+ assert.equal((await fetch(f.origin+'/api/billing/stripe-webhook',{method:'POST',headers:{'content-type':'application/json','stripe-signature':Stripe.webhooks.generateTestHeaderString({payload:unknown,secret:env.STRIPE_WEBHOOK_SECRET})},body:unknown})).status,400);
+});
+
+
+test('owner sandbox amounts are exact at checkout and signed canonical access; period-end cancellation never extends paid time',async t=>{
+ for(const plan of ['pro','studio']){
+  const f=await fixture(t);
+  assert.equal((await fetch(f.origin+'/api/billing/checkout',{method:'POST',headers:f.headers,body:JSON.stringify({plan})})).status,200);
+  const params=new URLSearchParams(f.state.requests.find(x=>x.path==='/v1/checkout/sessions').body);
+  assert.equal(params.get('line_items[0][price]'),env[plan==='pro'?'STRIPE_TEST_PRICE_PRO':'STRIPE_TEST_PRICE_STUDIO']);
+  assert.equal(f.store.access('alice',f.state.now),'free');
+ }
+ for(const amount of [100,1998,2000,4999,'1999',null]){
+  const f=await fixture(t);f.state.priceOverride={unit_amount:amount};
+  assert.equal((await fetch(f.origin+'/api/billing/checkout',{method:'POST',headers:f.headers,body:'{"plan":"pro"}'})).status,503);
+  assert.equal(f.state.requests.filter(x=>x.path==='/v1/checkout/sessions').length,0);
+ }
+ const f=await fixture(t),item=f.state.sub.items.data[0];
+ item.price=price(env.STRIPE_TEST_PRICE_STUDIO);
+ assert.equal((await f.event('evt_studio','invoice.paid',f.state.now,{subscription:'sub_fixture'})).status,200);
+ assert.equal(f.store.access('alice',f.state.now),'studio');
+ item.price.unit_amount=1999;
+ assert.equal((await f.event('evt_amountMismatch','customer.subscription.updated',f.state.now+1)).status,200);
+ assert.equal(f.store.access('alice',f.state.now),'free');
+ item.price=price();f.state.sub.cancel_at_period_end=true;item.current_period_end=f.state.now+60;
+ assert.equal((await f.event('evt_cancelScheduled','customer.subscription.updated',f.state.now+2)).status,200);
+ assert.equal(f.store.access('alice',f.state.now),'pro');
+ assert.equal(f.store.access('alice',f.state.now+60),'free');
+ f.restart();assert.equal(f.store.access('alice',f.state.now+60),'free');
+ for(const [index,patch]of [{active:false},{type:'one_time'},{unit_amount:2000}].entries()){
+  item.price={...price(),...patch};
+  assert.equal((await f.event('evt_invalidCanonical'+index,'customer.subscription.updated',f.state.now+3+index)).status,200);
+  assert.equal(f.store.access('alice',f.state.now),'free');
+ }
+});
+
+
+test('concurrent usage workers share one durable event; replay and conflicting quantities never double count',async t=>{
+ const {Worker}=require('node:worker_threads');
+ const f=await fixture(t),filename=f.store.db.prepare('PRAGMA database_list').all().find(x=>x.name==='main').file;
+ const modulePath=require.resolve('./stripe-fixture-store.cjs');
+ const run=units=>new Promise((resolve,reject)=>{
+  const worker=new Worker(`const {parentPort,workerData}=require('node:worker_threads');
+   const {FixtureStore}=require(workerData.modulePath);const store=new FixtureStore(workerData.filename);
+   parentPort.once('message',()=>{let result;try{result={accepted:store.recordUsage('alice','automation','concurrent-event',workerData.units)}}catch(e){result={error:e.message}}finally{store.close()};parentPort.postMessage(result);parentPort.close()});`,
+   {eval:true,workerData:{modulePath,filename,units}});
+  worker.once('error',reject);worker.once('message',resolve);worker.postMessage('start');
+ });
+ const results=await Promise.all([run(1),run(1)]);
+ assert.deepEqual(results.map(x=>x.accepted).sort(),[false,true]);assert.ok(results.every(x=>!x.error));
+ assert.equal(f.store.db.prepare('SELECT COUNT(*) AS n FROM usage').get().n,1);
+ f.restart();assert.equal(f.billing.recordUsage('alice','automation','concurrent-event',1),false);
+ assert.throws(()=>f.billing.recordUsage('alice','automation','concurrent-event',2),/USAGE_ID_CONFLICT/);
+ assert.equal(f.store.db.prepare('SELECT SUM(units) AS n FROM usage').get().n,1);
+ assert.equal(f.billing.recordUsage('alice','exports','after-conflict',1),true);
+});

@@ -1,4 +1,3 @@
-// Paste ONLY your public Render backend URL here (no trailing slash).
-// Example: "https://ai-meme-radar-005g.onrender.com"
-// Never put Telegram tokens, API keys, passwords or secrets in website files.
-window.RADAR_API_BASE = "https://ai-meme-radar-005g.onrender.com";
+// Authenticated cached research is enabled only by website-test-server.cjs.
+// Never place credentials in this file. Static previews make no automatic Radar request.
+window.RADAR_API_BASE = "";

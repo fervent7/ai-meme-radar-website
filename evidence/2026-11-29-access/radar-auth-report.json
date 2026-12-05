@@ -1,0 +1,9 @@
+{
+  "recorded_at_utc": "2026-11-29T11:22:58.335833+00:00",
+  "check": "radar-auth",
+  "method": "GET",
+  "authenticated": false,
+  "error": "UNAVAILABLE_OR_TIMEOUT",
+  "body_class": "NO_BODY",
+  "elapsed_seconds": 13.271
+}
