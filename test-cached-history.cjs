@@ -301,6 +301,12 @@ test('the history panel renders authenticated gateway evidence and supports retr
   context.fetch = async () => Response.json({ status: 'BACKEND_AUTH_REQUIRED' }, { status: 503 });
   await onchainButton.activate();
   assert.match(onchainStatus.textContent, /could not authenticate to the Radar backend/);
+  context.fetch = async () => Response.json({status:'ONCHAIN_JOURNAL_NOT_CONFIGURED'}, {status:503});
+  await onchainButton.activate();
+  assert.match(onchainStatus.textContent, /storage is not configured.*No fresh scan/);
+  context.fetch = async () => Response.json({status:'ONCHAIN_JOURNAL_UNAVAILABLE'}, {status:503});
+  await onchainButton.activate();
+  assert.match(onchainStatus.textContent, /could not read.*No fresh scan/);
   context.fetch = async () => new Response('', { status: 504 });
   await onchainButton.activate();
   assert.match(onchainStatus.textContent, /timed out/);
@@ -606,4 +612,16 @@ test('unattributed storage-error bodies cannot impersonate the Radar application
  const result=await fetch(origin+path,{headers:{authorization}});const body=await result.json();
  assert.equal(result.status,503);assert.equal(body.status,'UNAVAILABLE');assert.deepEqual(body.observations,[]);
  assert.ok(!JSON.stringify(body).includes('edge detail'));
+});
+
+test('on-chain journal states require correlated application response and remain route-scoped',async t=>{
+ const onchainPath='/api/radar/onchain-history?'+new URLSearchParams({chain,address,pool});
+ for(const status of ['ONCHAIN_JOURNAL_NOT_CONFIGURED','ONCHAIN_JOURNAL_UNAVAILABLE']){
+  for(const attributed of [true,false]){
+   const base=await start(t,async(url,options)=>Response.json({status,private_detail:'must not escape'},{status:503,headers:attributed?{'X-Radar-History-Origin':'APPLICATION_SAVED_HISTORY','X-Radar-Request-Id':options.headers['X-Radar-Request-Id']}: {}}));
+   const response=await fetch(base+onchainPath,{headers:{authorization}}),body=await response.json();
+   assert.equal(response.status,503);assert.equal(body.status,attributed?status:'UNAVAILABLE');assert.deepEqual(body.observations,[]);assert.ok(!JSON.stringify(body).includes('must not escape'));
+   const other=await fetch(base+path,{headers:{authorization}});assert.equal((await other.json()).status,'UNAVAILABLE');
+  }
+ }
 });

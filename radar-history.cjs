@@ -343,6 +343,7 @@ async function loadHistory(target, key, request = fetch, onchain = false, index 
         try{
           const failure=await readBounded(response);
           if(failure?.status==='SAVED_HISTORY_UNAVAILABLE'&&diagnostic.origin==='RADAR_APPLICATION')return {status:'SAVED_HISTORY_UNAVAILABLE',observations:[],diagnostic};
+          if(onchain&&diagnostic.origin==='RADAR_APPLICATION'&&['ONCHAIN_JOURNAL_NOT_CONFIGURED','ONCHAIN_JOURNAL_UNAVAILABLE'].includes(failure?.status))return {status:failure.status,observations:[],diagnostic};
         }catch{/* Unknown/malformed body remains generic unavailable; never expose storage detail. */}
         return {status:'UNAVAILABLE',observations:[],diagnostic};
       }

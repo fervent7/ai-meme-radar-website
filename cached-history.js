@@ -490,6 +490,14 @@
               onchainStatus.textContent = 'The test website could not authenticate to the Radar backend.';
               return;
             }
+            if (failure?.status === 'ONCHAIN_JOURNAL_NOT_CONFIGURED') {
+              onchainMessage('Saved on-chain evidence storage is not configured in Radar TEST. No fresh scan was started.');
+              return;
+            }
+            if (failure?.status === 'ONCHAIN_JOURNAL_UNAVAILABLE') {
+              onchainMessage('Radar could not read its saved on-chain evidence storage. No fresh scan was started.');
+              return;
+            }
           }
           if (!response.ok) throw Error('On-chain history unavailable');
           const data = await response.json();

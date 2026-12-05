@@ -32,7 +32,8 @@ function createHistoryTransport({request=fetch,clock=Date.now,cacheMs=3000,log=(
     body=new TextDecoder('utf-8',{fatal:true}).decode(Buffer.concat(chunks,size));
     if(!response.ok){
      let failure;try{failure=JSON.parse(body);}catch{}
-     body=failure?.status==='SAVED_HISTORY_UNAVAILABLE'?JSON.stringify({status:'SAVED_HISTORY_UNAVAILABLE'}):'';
+     const allowed=url.pathname==='/api/research/onchain-history'?['ONCHAIN_JOURNAL_NOT_CONFIGURED','ONCHAIN_JOURNAL_UNAVAILABLE']:['SAVED_HISTORY_UNAVAILABLE'];
+     body=allowed.includes(failure?.status)?JSON.stringify({status:failure.status}):'';
     }
    }else await response.body?.cancel();
    const value={status:response.status,headers,body};
