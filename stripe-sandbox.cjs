@@ -29,8 +29,21 @@ function createSandboxBilling({env,store,resolveUser,clock=()=>Math.floor(Date.n
   const id=event.type.startsWith('customer.subscription.')?object?.id:legacy||modern;
   if(!/^sub_[a-zA-Z0-9]+$/.test(id||''))throw Error('SUBSCRIPTION_ID_REQUIRED');
   const sub=await stripe.subscriptions.retrieve(id,{expand:['latest_invoice']});
-  if(sub.livemode!==false||sub.id!==id||typeof sub.customer!=='string'||(object?.customer&&object.customer!==sub.customer))throw Error('TEST_SUBSCRIPTION_REQUIRED');
-  const uid=store.user(sub.customer);if(!uid)throw Error('CUSTOMER_MAPPING_REQUIRED');
+  if(sub.livemode!==false||sub.id!==id||!/^cus_[a-zA-Z0-9]+$/.test(sub.customer||'')||(object?.customer&&object.customer!==sub.customer))throw Error('TEST_SUBSCRIPTION_REQUIRED');
+  let uid=store.user(sub.customer),binding=null;
+  if(event.type==='checkout.session.completed'){
+   if(!/^cs_test_[a-zA-Z0-9]+$/.test(object?.id||''))throw Error('TEST_SESSION_REQUIRED');
+   const session=await stripe.checkout.sessions.retrieve(object.id);
+   if(session.id!==object.id||session.livemode!==false||session.mode!=='subscription'||session.status!=='complete'||session.payment_status!=='paid'||session.subscription!==id||session.customer!==sub.customer)throw Error('CHECKOUT_COMPLETION_REQUIRED');
+   const owner=session.client_reference_id;
+   if(!/^[a-zA-Z0-9_-]{1,80}$/.test(owner||'')||sub.metadata?.radar_user_id!==owner||(uid&&uid!==owner))throw Error('CHECKOUT_OWNER_CONFLICT');
+   if(!uid){
+    const intent=store.intent(owner);
+    if(!intent||intent.session!==session.id||intent.intent!==session.metadata?.radar_checkout_intent||sub.metadata?.radar_checkout_intent!==intent.intent)throw Error('CHECKOUT_INTENT_REQUIRED');
+    uid=owner;binding={customer:sub.customer,intent:intent.intent,session:session.id,plan:intent.plan};
+   }
+  }
+  if(!uid||(sub.metadata?.radar_user_id&&sub.metadata.radar_user_id!==uid))throw Error('CUSTOMER_MAPPING_REQUIRED');
   const items=sub.items?.data;let plan='free',until=0;
   if(Array.isArray(items)&&items.length===1){
    const item=items[0],price=item.price;
@@ -38,7 +51,8 @@ function createSandboxBilling({env,store,resolveUser,clock=()=>Math.floor(Date.n
    until=item.current_period_end;
    if(tier&&item.quantity===1&&price.livemode===false&&price.active===true&&price.type==='recurring'&&price.currency==='eur'&&price.recurring?.interval==='month'&&price.recurring?.interval_count===1&&price.unit_amount===SANDBOX_AMOUNTS[tier]&&sub.status==='active'&&!sub.pause_collection&&sub.latest_invoice?.status==='paid'&&Number.isSafeInteger(until)&&until>clock())plan=tier;
   }
-  store.apply(event,digest,{uid,subscription:id,plan,until:Number.isSafeInteger(until)?until:0},clock());
+  if(binding&&plan!==binding.plan)throw Error('CHECKOUT_PLAN_MISMATCH');
+  store.apply(event,digest,{uid,subscription:id,plan,until:Number.isSafeInteger(until)?until:0},clock(),binding);
  }
  async function handle(req,res,url,json){
   const webhook=url.pathname==='/api/billing/stripe-webhook';
@@ -67,7 +81,8 @@ function createSandboxBilling({env,store,resolveUser,clock=()=>Math.floor(Date.n
     if(!Object.hasOwn(TIERS,plan))throw Error('INVALID_ACCOUNT_PLAN');
     return json(200,{test_mode:true,plan,features:[...new Set([...TIERS.free,...TIERS[plan]])],critical_risk_warnings:true,customer_mapped:mapped,product_access_verified:false});
    }
-   const cus=customer(uid);
+   const checkout=url.pathname.endsWith('/checkout');
+   const cus=checkout?store.customer(uid):customer(uid);
    if(['/api/billing/account','/api/billing/invoices'].includes(url.pathname)){
     if(req.method!=='GET')return json(405,{status:'METHOD_NOT_ALLOWED'});
     const result=await stripe.invoices.list({customer:cus,limit:10});
@@ -93,13 +108,16 @@ function createSandboxBilling({env,store,resolveUser,clock=()=>Math.floor(Date.n
     let session;
     if(url.pathname.endsWith('/portal'))session=await stripe.billingPortal.sessions.create({customer:cus,return_url:config.origin+'/research.html'},{idempotencyKey:key});
     else{
+     if(!cus)store.reserveIntent(uid,key,plan,clock());
      const price=await stripe.prices.retrieve(config.prices[plan]);
      if(price.id!==config.prices[plan]||price.livemode!==false||!price.active||price.currency!=='eur'||price.type!=='recurring'||price.recurring?.interval!=='month'||price.recurring?.interval_count!==1||price.unit_amount!==SANDBOX_AMOUNTS[plan])throw Error('TEST_MONTHLY_PRICE_REQUIRED');
-     session=await stripe.checkout.sessions.create({ui_mode:'hosted_page',mode:'subscription',billing_address_collection:'auto',phone_number_collection:{enabled:false},automatic_tax:{enabled:false},allow_promotion_codes:false,payment_method_collection:'always',submit_type:'auto',name_collection:{individual:{enabled:true,optional:true}},origin_context:'web',integration_identifier:'hosted_web_0001',customer:cus,client_reference_id:uid,subscription_data:{metadata:{radar_user_id:uid}},line_items:[{price:config.prices[plan],quantity:1}],success_url:config.origin+'/research.html?billing=returned',cancel_url:config.origin+'/research.html?billing=cancelled'},{idempotencyKey:key});
+     const metadata={radar_user_id:uid,...(!cus?{radar_checkout_intent:key}:{})};
+     session=await stripe.checkout.sessions.create({ui_mode:'hosted_page',mode:'subscription',billing_address_collection:'auto',phone_number_collection:{enabled:false},automatic_tax:{enabled:false},allow_promotion_codes:false,payment_method_collection:'always',submit_type:'auto',name_collection:{individual:{enabled:true,optional:true}},origin_context:'web',integration_identifier:'hosted_web_0001',...(cus?{customer:cus}:{metadata:{radar_checkout_intent:key}}),client_reference_id:uid,subscription_data:{metadata},line_items:[{price:config.prices[plan],quantity:1}],success_url:config.origin+'/research.html?billing=returned',cancel_url:config.origin+'/research.html?billing=cancelled'},{idempotencyKey:key});
      if(session.livemode!==false||!session.id?.startsWith('cs_'+'test_'))throw Error('TEST_SESSION_REQUIRED');
     }
     const dest=new URL(session.url),host=url.pathname.endsWith('/portal')?'billing.stripe.com':'checkout.stripe.com';
     if(dest.protocol!=='https:'||dest.hostname!==host||dest.username||dest.password||dest.port)throw Error('UNTRUSTED_STRIPE_URL');
+    if(checkout&&!cus)store.recordSession(uid,key,session.id);
     return session;
    })();pending.set(key,task);
    try{const session=await task;return json(200,{test_mode:true,url:session.url});}finally{pending.delete(key);}

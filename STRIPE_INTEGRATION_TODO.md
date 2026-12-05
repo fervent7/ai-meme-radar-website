@@ -46,7 +46,7 @@ sandbox acceptance remains NOT_RUN without approved test configuration.
 | origin_context | web |
 | integration_identifier | hosted_web_0001 |
 | line_items | one server-allowlisted recurring EUR monthly Price ID, quantity1 |
-| customer / client_reference_id | trusted server account mapping only |
+| customer / client_reference_id | trusted server account mapping; for first checkout omit customer, use authenticated identity and durable intent |
 | subscription_data.metadata.radar_user_id | same authenticated server user |
 | success_url | configured trusted origin + /research.html?billing=returned |
 | cancel_url | configured trusted origin + /research.html?billing=cancelled |
@@ -111,11 +111,19 @@ password and Radar backend key stay separate from billing keys and customer auth
 The owner has supplied both Price IDs, activated the sandbox customer portal and
 configured branding. These are owner-reported setup facts, not verified API or
 hosted lifecycle acceptance. Manual customer creation on Android is unnecessary.
-The current fixture adapter still requires a prebound customer; **first Checkout
-customer creation is NOT_IMPLEMENTED** and is an engineering blocker, not an
-owner action. Implement durable authenticated checkout intents, Stripe-created
-customer binding and signed canonical reconciliation before requesting a trial.
-A redirect or browser-provided user/customer ID must never establish ownership.
+First Checkout customer creation is now **FIXTURE_TESTED**. For an authenticated
+unmapped identity, the isolated adapter reserves one durable intent before the
+SDK creates a subscription session without a customer parameter. It stores the
+test session ID before returning its URL. Only a signed completion reconciled
+against Stripe's canonical paid Checkout session and active subscription with
+matching user, intent, customer and exact monthly Price binds ownership and
+entitlements atomically. Earlier subscription events remain unacknowledged until
+the customer is mapped. A redirect or browser-provided user/customer ID cannot
+establish ownership. The same intent can be retried within one hour using the
+same idempotency key; another intent or an expired intent is held until explicit
+reconciliation. Expired/abandoned session recovery, genuine per-user authentication,
+hosted durable storage and sandbox API acceptance are still outstanding. Do not
+ask the owner to create a customer manually or enable checkout yet.
 
 Do not change Render settings or deploy now. After genuine account authentication,
 approved isolated durable storage and owner-approved TEST deployment exist, set

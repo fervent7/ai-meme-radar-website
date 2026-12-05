@@ -7,3 +7,7 @@ Offline acceptance uses disposable SQLite and injected Stripe SDK transport. Tes
 No new Radar runtime or PostgreSQL change is required for this website-only commercial boundary. Radar d232725 retains the connected reserve contract and passing fixture/PG evidence. Genuine scanner, holder/buyer/wallet evidence, independent security/PVI, liquidity flows/depth/impact and hosted alert recovery remain unverified. Website interface inventory remains 13/14; full platform NO_GO.
 
 Private bot b2594e1 remains unchanged, with offline and disposable PostgreSQL16/18 green and provider checks skipped. Hosted authority and genuine scanner holder/security inputs remain blocked; no repeat unchanged probes or owner requests. Both workers remain suspended. Six gates and approved CU limits unchanged. No deployment, merge, restart, hosted DB mutation, provider request, payment, signing, trading or schedule change.
+
+## 5 December — first Checkout fixture lifecycle
+
+The isolated adapter now supports a previously unmapped authenticated identity creating a hosted subscription session. Durable intent and session identity, canonical signed completion, atomic customer binding and entitlement, and restart/replay are covered by the actual SDK's intercepted transport. The account UI remains read-only. This supersedes the earlier missing first-customer fixture gate only; hosted authentication, durable storage, actual sandbox verification and abandoned-session reconciliation remain prerequisites. No payment or external request occurred.

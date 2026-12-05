@@ -10,6 +10,7 @@ class FixtureStore{
   this.scope='ISOLATED_TEST_FIXTURE';this.db=new DatabaseSync(filename);
   this.db.exec(`PRAGMA busy_timeout=2000; PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON;
    CREATE TABLE IF NOT EXISTS users(uid TEXT PRIMARY KEY,customer TEXT UNIQUE NOT NULL);
+   CREATE TABLE IF NOT EXISTS checkout_intents(uid TEXT PRIMARY KEY,intent TEXT UNIQUE NOT NULL,plan TEXT NOT NULL,created INTEGER NOT NULL,session TEXT UNIQUE);
    CREATE TABLE IF NOT EXISTS events(id TEXT PRIMARY KEY,digest TEXT NOT NULL,created INTEGER NOT NULL);
    CREATE TABLE IF NOT EXISTS access(uid TEXT PRIMARY KEY REFERENCES users(uid),subscription TEXT,plan TEXT NOT NULL,until INTEGER NOT NULL,event_time INTEGER NOT NULL,verified INTEGER NOT NULL);
    CREATE TABLE IF NOT EXISTS usage(uid TEXT REFERENCES users(uid),feature TEXT,event_key TEXT,units INTEGER,PRIMARY KEY(uid,feature,event_key));`);
@@ -17,11 +18,31 @@ class FixtureStore{
  bindFixture(uid,customer){if(!/^[a-zA-Z0-9_-]{1,80}$/.test(uid)||!/^cus_[a-zA-Z0-9]+$/.test(customer))throw Error('INVALID_ACCOUNT');this.db.prepare('INSERT INTO users VALUES(?,?)').run(uid,customer);}
  customer(uid){return this.db.prepare('SELECT customer FROM users WHERE uid=?').get(uid)?.customer;}
  user(customer){return this.db.prepare('SELECT uid FROM users WHERE customer=?').get(customer)?.uid;}
+ intent(uid){return this.db.prepare('SELECT * FROM checkout_intents WHERE uid=?').get(uid);}
+ reserveIntent(uid,intent,plan,now){
+  this.db.exec('BEGIN IMMEDIATE');
+  try{
+   if(this.customer(uid))throw Error('ALREADY_MAPPED');
+   this.db.prepare('INSERT OR IGNORE INTO checkout_intents(uid,intent,plan,created) VALUES(?,?,?,?)').run(uid,intent,plan,now);
+   const row=this.intent(uid);
+   if(!row||row.intent!==intent||row.plan!==plan||now<row.created||now-row.created>3600)throw Error('CHECKOUT_INTENT_HELD');
+   this.db.exec('COMMIT');return row;
+  }catch(error){this.db.exec('ROLLBACK');throw error;}
+ }
+ recordSession(uid,intent,session){
+  const result=this.db.prepare('UPDATE checkout_intents SET session=? WHERE uid=? AND intent=? AND (session IS NULL OR session=?)').run(session,uid,intent,session);
+  if(result.changes!==1)throw Error('CHECKOUT_SESSION_CONFLICT');
+ }
  seen(id,digest){const row=this.db.prepare('SELECT digest FROM events WHERE id=?').get(id);if(row&&row.digest!==digest)throw Error('EVENT_ID_CONFLICT');return !!row;}
- apply(event,digest,state,now){
+ apply(event,digest,state,now,binding=null){
   this.db.exec('BEGIN IMMEDIATE');
   try{
    if(this.seen(event.id,digest)){this.db.exec('COMMIT');return false;}
+   if(binding){
+    const row=this.intent(state.uid);
+    if(!row||row.intent!==binding.intent||row.session!==binding.session||row.plan!==state.plan||this.customer(state.uid)||this.user(binding.customer))throw Error('CHECKOUT_BINDING_CONFLICT');
+    this.bindFixture(state.uid,binding.customer);
+   }
    this.db.prepare('INSERT INTO events VALUES(?,?,?)').run(event.id,digest,event.created);
    const old=this.db.prepare('SELECT * FROM access WHERE uid=?').get(state.uid);
    if(!old||event.created>=old.event_time){

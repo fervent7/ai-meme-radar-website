@@ -15,6 +15,7 @@ async function fixture(t){
   let body;
   if(u.pathname.startsWith('/v1/prices/'))body=Object.assign(price(u.pathname.split('/').at(-1)),state.priceOverride||{});
   else if(u.pathname==='/v1/checkout/sessions')body={id:['cs','test','fixture'].join('_'),livemode:false,url:'https://checkout.stripe.com/c/pay/fixture'};
+  else if(u.pathname==='/v1/checkout/sessions/cs_test_fixture')body=state.session;
   else if(u.pathname==='/v1/billing_portal/sessions')body={id:'bps_fixture',url:'https://billing.stripe.com/p/session/fixture'};
   else if(u.pathname.startsWith('/v1/subscriptions/'))body=state.sub;
   else if(u.pathname==='/v1/invoices')body={data:[{id:'in_fixture',customer:'cus_fixtureAlice',livemode:false,status:'paid',currency:'eur'}],has_more:false};
@@ -95,6 +96,42 @@ test('read-only account view isolates trusted identities, requires no customer f
  await f.event('evt_account','customer.subscription.updated');assert.equal(project(await get('alice')).name,'Intelligence Pro');assert.equal(project(await get('bob')).name,'Free Research');assert.equal(f.state.requests.length,1);
  f.state.now+=301;assert.equal(project(await get('alice')).name,'Free Research');assert.equal(f.state.requests.length,1);
  assert.throws(()=>project({...free,plan:'studio'}));assert.throws(()=>project({...free,features:['automation','critical_risk_warnings']}));assert.throws(()=>project({...free,test_mode:false}));
+});
+
+test('first checkout creates customer through hosted session, binds only signed canonical completion across restart',async t=>{
+ const f=await fixture(t),url=f.origin+'/api/billing/checkout',headers={...f.headers,'x-fixture-user':'free-fixture'};
+ const checkout=async(h=headers,plan='pro')=>fetch(url,{method:'POST',headers:h,body:JSON.stringify({plan})});
+ assert.equal((await checkout()).status,200);
+ const params=new URLSearchParams(f.state.requests.find(x=>x.path==='/v1/checkout/sessions').body);
+ assert.equal(params.has('customer'),false);
+ assert.equal(params.get('client_reference_id'),'free-fixture');
+ const intent=params.get('metadata[radar_checkout_intent]');
+ assert.equal(params.get('subscription_data[metadata][radar_checkout_intent]'),intent);
+ assert.equal(f.store.customer('free-fixture'),undefined);
+ assert.equal(f.store.access('free-fixture',f.state.now),'free');
+ f.restart();
+ assert.equal((await checkout({...headers,'idempotency-key':'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'},'studio')).status,503);
+ assert.equal(f.state.requests.filter(x=>x.path==='/v1/checkout/sessions').length,1);
+ f.state.sub.customer='cus_fixtureNew';f.state.sub.metadata={radar_user_id:'free-fixture',radar_checkout_intent:intent};
+ f.state.session={id:'cs_test_fixture',livemode:false,mode:'subscription',status:'complete',payment_status:'paid',subscription:'sub_fixture',customer:'cus_fixtureNew',client_reference_id:'free-fixture',metadata:{radar_checkout_intent:intent}};
+ const object={id:'cs_test_fixture',subscription:'sub_fixture',customer:'cus_fixtureNew'};
+ f.state.session.client_reference_id='bob';
+ assert.equal((await f.event('evt_firstCheckout','checkout.session.completed',f.state.now,object)).status,503);
+ assert.equal(f.store.customer('free-fixture'),undefined);
+ f.state.session.client_reference_id='free-fixture';
+ assert.equal((await f.event('evt_early','customer.subscription.created')).status,503);
+ f.state.session.payment_status='unpaid';
+ assert.equal((await f.event('evt_firstCheckout','checkout.session.completed',f.state.now,object)).status,503);
+ f.state.session.payment_status='paid';
+ assert.equal((await f.event('evt_firstCheckout','checkout.session.completed',f.state.now,object)).status,200);
+ f.restart();
+ assert.equal(f.store.customer('free-fixture'),'cus_fixtureNew');
+ assert.equal(f.store.access('free-fixture',f.state.now),'pro');
+ assert.equal(f.store.access('bob',f.state.now),'free');
+ const count=f.state.requests.length;
+ assert.equal((await f.event('evt_firstCheckout','checkout.session.completed',f.state.now,object)).status,200);
+ assert.equal(f.state.requests.length,count);
+ assert.equal((await checkout()).status,409);
 });
 
 test('live/wrong-currency/annual/inactive prices and signed live events cannot create access',async t=>{
