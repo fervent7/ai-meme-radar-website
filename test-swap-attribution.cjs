@@ -39,3 +39,20 @@ test('server-side on-chain loader projects only exact pool producer records and 
  reply.pool_address='11111111111111111111111111111111';
  await assert.rejects(run,/Invalid on-chain history identity/);
 });
+test('historical Whale Pad decoder amounts retain exact raw vault movement; malformed or conflicting flow held',async()=>{
+ const other='So11111111111111111111111111111111111111112';
+ const payload={slot:row.slot,block_time_utc:'2026-11-13T12:04:19+00:00',direction:'SELL',initiating_signer:row.initiating_signer,outer_index:3,inner_index:0,
+  input_mint:target.address,output_mint:other,input_amount_raw:'492719579834',output_amount_raw:'9463056',vault_balance_history:[
+   {address:'Fz7JU32xWTw7mZ8D8ZfskyDmQKRgLVpmdwokDHQQPK8x',mint:target.address,before_raw:'953518495721333',after_raw:'954011215301167'},
+   {address:'2ToEUdo84o5p4iMq2ogsLRq197bzrdPkCv7q189LqpPn',mint:other,before_raw:'19156190893',after_raw:'19146727837'}]};
+ const sample={kind:'pool_swaps',chain:'solana',token_address:target.address,pool_address:target.pool,reference:row.signature,verification:'VERIFIED',observed_at_utc:'2026-11-13T12:05:00Z',source:row.source,payload};
+ const reply={chain:'solana',token_address:target.address,pool_address:target.pool,holder_observations:[],reserves:[],swaps:[sample,sample],swap_attribution_coverage:coverage};
+ const run=()=>loadHistory({...target,chain:'solana'},'fixture-key',async()=>Response.json(reply),true);
+ const result=await run();assert.equal(result.swap_attribution.records.length,1);
+ assert.equal(result.swap_attribution.records[0].flow.input_amount_raw,'492719579834');assert.equal(result.swap_attribution.records[0].flow.output_amount_raw,'9463056');
+ sample.payload.vault_balance_history[1].after_raw='19146727838';
+ assert.equal((await run()).swap_attribution.records[0].flow,null);
+ sample.payload.vault_balance_history[1].after_raw='19146727837';
+ reply.swaps[1]=structuredClone(sample);reply.swaps[1].payload.output_amount_raw='9463057';reply.swaps[1].payload.vault_balance_history[1].after_raw='19146727836';
+ assert.equal((await run()).swap_attribution.status,'EVIDENCE_HELD');
+});

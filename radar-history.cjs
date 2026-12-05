@@ -265,7 +265,22 @@ function projectOnchain(data, target) {
   const swaps = projectRows(data.swaps, 'pool_swaps', target.pool, (value, ref) => {
     if (!['BUY', 'SELL'].includes(value.direction) || typeof ref !== 'string' ||
         !/^[1-9A-HJ-NP-Za-km-z]{64,88}$/.test(ref)) throw Error('Invalid swap evidence');
-    return { direction: value.direction, signature: ref, organic: 'UNVERIFIED',
+    let flow=null;
+    if (['input_mint','output_mint','input_amount_raw','output_amount_raw','vault_balance_history'].some(k=>Object.hasOwn(value,k))) {
+      try {
+        const {input_mint,output_mint,vault_balance_history}=value;
+        const input=BigInt(raw(value.input_amount_raw)),output=BigInt(raw(value.output_amount_raw));
+        if(!ownerAddress(input_mint)||!ownerAddress(output_mint)||input_mint===output_mint||
+          (value.direction==='SELL'?input_mint:output_mint)!==target.address||input<=0n||output<=0n||
+          !Array.isArray(vault_balance_history)||vault_balance_history.length!==2)throw Error('Invalid swap flow');
+        const [a,b]=vault_balance_history;
+        if(!ownerAddress(a.address)||!ownerAddress(b.address)||a.address===b.address||a.mint!==input_mint||b.mint!==output_mint||
+          BigInt(raw(a.after_raw))-BigInt(raw(a.before_raw))!==input||BigInt(raw(b.before_raw))-BigInt(raw(b.after_raw))!==output)throw Error('Invalid swap vault delta');
+        flow={input_mint,output_mint,input_amount_raw:String(input),output_amount_raw:String(output),
+          input_vault:a.address,output_vault:b.address};
+      }catch{flow=null;}
+    }
+    return { direction: value.direction, signature: ref, organic: 'UNVERIFIED',flow,
       initiating_signer:value.initiating_signer??null,outer_index:value.outer_index??null,
       inner_index:value.inner_index??null };
   });

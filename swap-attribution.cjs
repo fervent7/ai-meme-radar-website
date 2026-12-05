@@ -30,7 +30,7 @@ function projectSwapAttribution(swaps,coverage,target){
    Date.parse(row.block_time_utc)>Date.now()||Date.parse(row.observed_at_utc)>Date.now())return held('SWAP_SIGNER_OR_INSTRUCTION_INVALID');
   const proof={signature:row.signature,initiating_signer:row.initiating_signer,direction:row.direction,
    slot:row.slot,block_time_utc:row.block_time_utc,observed_at_utc:row.observed_at_utc,source:row.source,
-   outer_index:row.outer_index,inner_index:row.inner_index};
+   outer_index:row.outer_index,inner_index:row.inner_index,flow:row.flow??null};
   if(slots.has(row.slot)&&slots.get(row.slot)!==row.block_time_utc)return held('SWAP_CHAIN_POINT_CONFLICT');
   slots.set(row.slot,row.block_time_utc);
   const encoded=JSON.stringify(proof);

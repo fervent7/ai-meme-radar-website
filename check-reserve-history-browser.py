@@ -5,6 +5,9 @@ from playwright.sync_api import sync_playwright,expect
 fixture=json.loads(Path('test-fixtures/reserve-gateway-v1.json').read_text());mint=fixture['token_address'];pool=fixture['pool_address']
 server=subprocess.Popen(['node','-e',r'''
 const {testServer}=require('./website-test-server.cjs');const data=require('./test-fixtures/reserve-gateway-v1.json');
+const other='So11111111111111111111111111111111111111112';
+data.swap_attribution_coverage={scope:'RETURNED_EXACT_POOL_SWAPS_NOT_COMPLETE_MARKET',source_assurance:'SAVED_PRODUCER_ASSERTIONS',complete_history:false,buyer_growth_verified:false,organic_verified:false,transaction_authorized:false,record_limit:24};
+data.swaps=[{kind:'pool_swaps',chain:'solana',token_address:data.token_address,pool_address:data.pool_address,reference:'1'.repeat(64),verification:'VERIFIED',observed_at_utc:'2026-12-01T10:00:00Z',source:'https://rpc.invalid',payload:{slot:100,block_time_utc:'2026-12-01T09:59:00Z',direction:'SELL',initiating_signer:'B'.repeat(43),outer_index:0,inner_index:null,input_mint:data.token_address,output_mint:other,input_amount_raw:'9007199254740993',output_amount_raw:'5',vault_balance_history:[{address:'D'.repeat(43),mint:data.token_address,before_raw:'1',after_raw:'9007199254740994'},{address:'E'.repeat(43),mint:other,before_raw:'10',after_raw:'5'}]}}];
 const record={chain:'solana',contract_address:data.token_address,pool_address:data.pool_address,address_identity_version:2,source:'DexScreener token-pairs API',observed_at_utc:'2026-12-01T10:00:00Z',holder_status:'UNAVAILABLE',liquidity_usd:0,volume_5m_usd:0};
 const server=testServer({password:'reserve-fixture',radarKey:'backend-fixture',request:async url=>Response.json(new URL(url).pathname.includes('onchain-history')?data:{chain:'solana',contract_address:data.token_address,pools:[{pool_address:data.pool_address,observations:[record]}]})});server.listen(0,'127.0.0.1',()=>console.log(server.address().port));
 '''],stdout=subprocess.PIPE,text=True)
@@ -21,6 +24,8 @@ try:
    page.goto(origin+'/research.html?source=saved&chain=solana&address='+mint+'&pool='+pool+'#view-liquidity')
    page.get_by_role('button',name='Load finalized on-chain evidence',exact=True).click()
    region=page.get_by_role('region',name='Saved pool reserve workspace',exact=True);expect(region).to_be_visible()
+   flow=page.get_by_role('region',name='Saved exact-pool swap signers',exact=True);expect(flow).to_contain_text('Net observed swap vault movement');expect(flow).to_contain_text('+9007199254740993');expect(flow).to_contain_text('Incomplete saved sample')
+   flow.get_by_text('Inspect saved SELL swap',exact=True).click();expect(flow).to_contain_text('Pool inflow raw units');expect(flow).to_contain_text('Outflow vault')
    expect(region.locator('tbody tr')).to_have_count(2);expect(region.locator('meter')).to_have_count(3)
    expect(region).to_contain_text('SYNTHETIC CONTRACT EXAMPLE');expect(region).to_contain_text('not classified withdrawals')
    region.get_by_label('Reserve comparison',exact=True).select_option('1')
