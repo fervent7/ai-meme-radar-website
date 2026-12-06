@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080f1f">
+  <meta name="description" content="AI Meme Radar provides multichain token research with source-attributed market and holder evidence.">
+  <title>Developer Portal | AI Meme Radar</title>
+  <link rel="icon" type="image/png" sizes="64x64" href="brand-icon-64.png">
+  <link rel="apple-touch-icon" href="brand-icon-192.png">
+  <link rel="manifest" href="site.webmanifest">
+  <link rel="stylesheet" href="styles.css">
+  <script src="site.js" defer></script>
+  <script src="config.js" defer></script>
+  <script src="developer-portal.js" defer></script>
+</head>
+<body class="developer-portal-page">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="nav wrap site-nav">
+    <a class="brand" href="index.html">
+      <img class="brand-logo" src="brand-wordmark.webp" width="520" height="215" alt="AI Meme Radar — Intelligence Engine">
+    </a>
+    <button class="menu" id="menu" type="button" aria-controls="nav" aria-expanded="false">Menu</button>
+    <nav id="nav" aria-label="Main navigation">
+        <a data-nav-section="home" href="index.html">Home</a>
+        <a data-nav-section="research" href="research.html">Research</a>
+        <a data-nav-section="automation" href="automation.html">Automation</a>
+        <a data-nav-section="ecosystem" href="products.html">Ecosystem</a>
+        <a data-nav-section="developers" href="developers.html" aria-current="page">Developers</a>
+        <a data-nav-section="investors" href="investors.html">Investors</a>
+      <div class="community-links sidebar-community" role="group" aria-label="Official community channels"><a href="https://x.com/aimemeradar">X</a><a href="https://t.me/AIMemeRadarCommunity">Telegram</a></div>
+    </nav>
+  </header>
+  <main id="main" tabindex="-1" class="wrap">
+<section class="page-intro"><div class="kicker">DEVELOPERS · REVIEW CONTRACT</div><h1>Developer Portal</h1><p>Inspect the same authenticated saved evidence used by Research. This gateway sandbox is implemented for review; a public versioned API, API keys, service entitlements and delivery guarantees are unavailable.</p></section>
+<div class="developer-workspace">
+<section class="search-card" aria-labelledby="developer-builder"><h2 id="developer-builder">Build an exact-context request</h2>
+<form id="developer-form"><label for="developer-chain">Network</label><select id="developer-chain"><option value="bsc">BNB Smart Chain</option><option value="solana">Solana</option><option value="base">Base</option><option value="ethereum">Ethereum</option><option value="arbitrum">Arbitrum</option></select>
+<label for="developer-address">Token address</label><input id="developer-address" maxlength="128" autocomplete="off" spellcheck="false" required>
+<label for="developer-pool">Pool address</label><input id="developer-pool" maxlength="128" autocomplete="off" spellcheck="false" required>
+<button id="developer-run" class="primary" type="submit">Read saved response</button></form>
+<p id="developer-status" role="status" aria-live="polite"></p><h3>Request preview</h3><pre id="developer-request" tabindex="0" aria-label="Read-only request preview"></pre>
+<p>No request runs on page load or while editing. One explicit GET uses the existing website session. No wallet, RPC URL or secret is collected.</p></section>
+<section class="search-card" aria-labelledby="developer-inspector"><h2 id="developer-inspector">Inspect the response</h2><pre id="developer-response" tabindex="0" aria-label="Saved response inspector">No saved response loaded.</pre><p>Only allowlisted evidence fields appear. Null means unavailable; zero remains zero. Market and holder lookup clocks remain separate. The request scope is the selected context, not independent identity verification.</p>
+<details><summary>Contract, authentication and limits</summary><dl><dt>Review request</dt><dd>GET /api/radar/history?chain=…&amp;address=…&amp;pool=…</dd><dt>Authentication</dt><dd>Existing website test sign-in. Server-only Radar credentials never enter the request preview.</dd><dt>Bounds</dt><dd>One request in flight, 8-second browser timeout, 128 KiB preview, at most 24 observations. HTTP 429 honours cooldown without automatic retries. Gateway budgets and permissions remain authoritative.</dd><dt>Evidence</dt><dd>Historical normalized saved observations. No fresh scanner, complete holders, buyer growth, depth, sellability, PVI issuance or transaction authority is implied.</dd><dt>Public developer service</dt><dd>Unavailable pending versioned contracts, per-user authentication, entitlements, metering and hosted acceptance.</dd></dl></details>
+<a href="research.html">Return to Research Terminal →</a></section></div>
+</main>
+  <footer class="wrap"><p>© <span id="year"></span> AI Meme Radar · Research Before Risk</p><nav class="footer-links" aria-label="More information"><a href="community.html">Community</a><a href="roadmap.html">Roadmap</a><a href="liquidity.html">Liquidity Intelligence</a><a href="intelligence.html">Intelligence examples</a><a href="products.html">Commercial ecosystem</a><a href="research.html">Research Terminal</a><a href="index.html">Home</a><a href="investors.html">Investors</a><a href="roadmap.html#wallet-portfolio">Wallet &amp; Portfolio · planned</a><a href="roadmap.html#automated-trading">Public trading · future</a><a href="community.html#support">Support &amp; About</a></nav><div class="community-links"><a href="https://x.com/aimemeradar">X</a><a href="https://t.me/AIMemeRadarCommunity">Telegram</a></div></footer>
+</body>
+</html>

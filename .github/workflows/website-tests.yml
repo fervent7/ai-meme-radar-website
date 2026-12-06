@@ -1,0 +1,66 @@
+name: Website research evidence tests
+on:
+  push:
+    branches: [radar-website-research-test, review/verified-research-terminal]
+  pull_request:
+    branches: [radar-website-research-test]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  evidence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install pinned server dependencies without lifecycle scripts
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Check JavaScript syntax
+        run: node --check site.js && node --check app.js && node --check market-identity.js && node --check cached-history.js && node --check website-test-server.cjs
+      - name: Run identity and token evidence checks
+        run: node --test test-*.cjs
+  responsive-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Playwright and Chromium
+        run: |
+          python -m pip install playwright==1.62.0
+          python -m playwright install --with-deps chromium
+      - name: Test terminal interactions and authenticated research across device sizes
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          python check-account-browser.py
+          python check-reserve-history-browser.py
+          python check-distribution-browser.py
+          python check-future-browser.py
+          python check-terminal-parity-browser.py
+          python check-automation-browser.py
+          python check-responsive-browser.py
+          python check-saved-history-browser.py
+          python check-unified-search-browser.py
+      - name: Build and verify informational release candidate
+        run: |
+          node build-informational-release.cjs release-candidate
+          python check-informational-release.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: responsive-whale-pad
+          path: |
+            browser-evidence/*.png
+            browser-evidence/informational-browser-report.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: informational-release-candidate
+          path: release-candidate/

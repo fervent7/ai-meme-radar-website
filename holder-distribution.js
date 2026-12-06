@@ -1,0 +1,41 @@
+(function(root){
+'use strict';
+const ALPHABET='123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+function ownerAddress(value){
+ if(typeof value!=='string'||value.length<32||value.length>44)return false;
+ let n=0n;for(const c of value){const i=ALPHABET.indexOf(c);if(i<0)return false;n=n*58n+BigInt(i);}
+ const leading=value.match(/^1*/)[0].length;return leading+(n===0n?0:Math.ceil(n.toString(16).length/2))===32;
+}
+function raw(value){if(typeof value!=='string'||!/^\d{1,20}$/.test(value)||BigInt(value)>0xffffffffffffffffn)throw Error('INVALID_DISTRIBUTION_AMOUNT');return BigInt(value);}
+function validateSnapshot(snapshot,supplyRaw,count,topRaw){
+ if(snapshot==null)return {status:'UNAVAILABLE',reason:'Legacy record or owner set exceeds the bounded distribution contract.'};
+ if(snapshot.schema_version!==1||snapshot.encoding!=='u64-decimal-strings-v1'||!Array.isArray(snapshot.balances)||snapshot.balances.length<1||snapshot.balances.length>256||snapshot.balances.length!==count)throw Error('INVALID_DISTRIBUTION_SCOPE');
+ const supply=raw(supplyRaw),top=raw(topRaw),seen=new Set();let sum=0n;
+ const owners=snapshot.balances.map(row=>{if(!ownerAddress(row?.owner)||seen.has(row.owner))throw Error('INVALID_DISTRIBUTION_OWNER');seen.add(row.owner);const amount=raw(row.balance_raw);if(amount<=0n)throw Error('INVALID_DISTRIBUTION_BALANCE');sum+=amount;return {owner:row.owner,balance_raw:row.balance_raw};}).sort((a,b)=>{const x=raw(a.balance_raw),y=raw(b.balance_raw);return x>y?-1:x<y?1:a.owner<b.owner?-1:a.owner>b.owner?1:0;});
+ if(supply<=0n||sum!==supply||owners.slice(0,10).reduce((n,x)=>n+raw(x.balance_raw),0n)!==top)throw Error('DISTRIBUTION_RECONCILIATION_FAILED');
+ return {status:'SAVED_RECONCILED',total_supply_raw:supplyRaw,top_10_balance_raw:topRaw,owners};
+}
+function percent(value,supply){const n=raw(value),d=raw(supply);if(d<=0n||n>d)throw Error('INVALID_SHARE');if(n===0n)return '0%';if(n*10000n<d)return '<0.01%';return (Number((n*10000n+d/2n)/d)/100)+'% (rounded)';}
+function mount(container,history){
+ const doc=container.ownerDocument,el=(tag,text)=>{const e=doc.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
+ const host=el('section');host.className='holder-distribution-workspace';host.setAttribute('data-research-views','holders');host.setAttribute('aria-label','Saved owner balance distribution');host.append(el('h5','Owner balance distribution · saved mint snapshot'),el('p','Mint-wide owner addresses, not people or pool holders. Infrastructure/program/vault owners are included. Historical producer assertions; no independent current ownership, buyer growth or security clearance.'));
+ const available=(history.holders||[]).filter(r=>r.verification==='VERIFIED'&&r.owner_distribution?.status==='SAVED_RECONCILED');
+ if(!available.length){host.append(el('strong','Distribution unavailable: no exact complete owner balance snapshot supplied. Legacy counts or top-10 summaries cannot reconstruct it.'));container.append(host);return;}
+ const label=el('label','Snapshot to inspect'),select=el('select');select.setAttribute('aria-label','Owner distribution snapshot');available.forEach((r,i)=>{const o=el('option','Slot '+r.slot+' · '+r.block_time_utc);o.value=String(i);select.append(o);});label.append(select);host.append(label);
+ const source=el('p'),chart=el('div'),controls=el('div'),previous=el('button','Previous owners'),next=el('button','Next owners'),pager=el('p');previous.type=next.type='button';controls.append(previous,next,pager);host.append(source,chart,controls);
+ const scroll=el('div');scroll.className='evidence-table-scroll';scroll.tabIndex=0;scroll.setAttribute('role','region');scroll.setAttribute('aria-label','Scrollable owner balances');const table=el('table');table.className='saved-evidence-table';const cap=el('caption','Positive owners · exact raw balances and share of total mint supply');const head=el('thead'),tr=el('tr');for(const text of ['Owner address','Raw balance','Supply share']){const th=el('th',text);th.scope='col';tr.append(th);}head.append(tr);const body=el('tbody');table.append(cap,head,body);scroll.append(table);host.append(scroll);
+ const detail=el('p');detail.setAttribute('role','status');detail.setAttribute('aria-live','polite');detail.className='distribution-owner-detail';host.append(detail);let page=0,selected=0;
+ function draw(){
+  const sample=available[Number(select.value)],data=sample.owner_distribution,rows=data.owners;selected=Math.min(selected,rows.length-1);
+  source.textContent='Slot '+sample.slot+' · Original block '+sample.block_time_utc+' · Recorded '+sample.observed_at_utc+' · '+sample.source+' · '+rows.length+' positive owners · Total mint supply '+data.total_supply_raw+' raw units. Sum and top-10 reconciled within this saved record; source assertion only.';
+  chart.replaceChildren();chart.append(el('h6','Top 10 owners and remaining supply · rounded percentages'));
+  const entries=rows.slice(0,10).map((r,i)=>({label:'Owner '+(i+1),balance:r.balance_raw}));const remainder=raw(data.total_supply_raw)-raw(data.top_10_balance_raw);if(rows.length>10)entries.push({label:'Other '+(rows.length-10)+' owners',balance:String(remainder)});
+  for(const entry of entries){const line=el('p',entry.label+' · '+percent(entry.balance,data.total_supply_raw)),bar=el('meter');bar.min=0;bar.max=100;bar.value=Number(raw(entry.balance)*1000000n/raw(data.total_supply_raw))/10000;bar.setAttribute('aria-label',entry.label+' share of total mint supply');bar.setAttribute('aria-valuetext',percent(entry.balance,data.total_supply_raw));line.append(bar);chart.append(line);}
+  body.replaceChildren();rows.slice(page*20,page*20+20).forEach((row,i)=>{const index=page*20+i,line=el('tr'),cell=el('td'),button=el('button',row.owner);button.type='button';button.setAttribute('aria-pressed',String(index===selected));button.addEventListener('click',()=>{selected=index;draw();body.querySelector('[data-owner-index="'+index+'"]')?.focus({preventScroll:true});});button.dataset.ownerIndex=String(index);cell.append(button);line.append(cell,el('td',row.balance_raw),el('td',percent(row.balance_raw,data.total_supply_raw)));body.append(line);});
+  previous.disabled=page===0;next.disabled=(page+1)*20>=rows.length;pager.textContent='Owners '+(page*20+1)+'–'+Math.min((page+1)*20,rows.length)+' of '+rows.length;
+  const chosen=rows[selected];detail.textContent=chosen.owner+' · '+chosen.balance_raw+' / '+data.total_supply_raw+' raw units · '+percent(chosen.balance_raw,data.total_supply_raw)+' · Same saved slot '+sample.slot;
+ }
+ previous.addEventListener('click',()=>{page--;selected=page*20;draw();});next.addEventListener('click',()=>{page++;selected=page*20;draw();});select.addEventListener('change',()=>{page=0;selected=0;draw();});container.append(host);draw();
+}
+const api={ownerAddress,validateSnapshot,percent,mount};if(typeof module==='object'&&module.exports)module.exports=api;else root.RadarHolderDistribution=api;
+})(typeof window==='object'?window:globalThis);

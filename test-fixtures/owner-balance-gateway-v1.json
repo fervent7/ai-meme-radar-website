@@ -1,0 +1,237 @@
+{
+  "fixture_scope": "SYNTHETIC_CONTRACT_ONLY_NOT_CHAIN_OBSERVATION",
+  "chain": "solana",
+  "token_address": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+  "pool_address": "DH2nkUP6GA85ydDjo8Rz7smVcUkq841frwmNwfVCRBhC",
+  "holder_observations": [
+    {
+      "kind": "holder_distribution",
+      "chain": "solana",
+      "token_address": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "pool_address": null,
+      "source": "https://rpc.invalid",
+      "reference": "123",
+      "observed_at_utc": "2026-12-01T10:00:00Z",
+      "verification": "VERIFIED",
+      "reason": null,
+      "payload": {
+        "slot": 123,
+        "method_version": "top-10-positive-owner-balances-v1",
+        "block_time_utc": "2023-11-14T22:13:20+00:00",
+        "holder_count": 25,
+        "total_supply_raw": "9007199254741017",
+        "top_10_balance_raw": "9007199254741002",
+        "owner_balances": [
+          {
+            "owner": "4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofM",
+            "balance": 9007199254740993
+          },
+          {
+            "owner": "4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofN",
+            "balance": 1
+          },
+          {
+            "owner": "4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofP",
+            "balance": 1
+          },
+          {
+            "owner": "4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofQ",
+            "balance": 1
+          },
+          {
+            "owner": "4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofR",
+            "balance": 1
+          },
+          {
+            "owner": "4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofS",
+            "balance": 1
+          },
+          {
+            "owner": "4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofT",
+            "balance": 1
+          },
+          {
+            "owner": "4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofU",
+            "balance": 1
+          },
+          {
+            "owner": "4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofV",
+            "balance": 1
+          },
+          {
+            "owner": "4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofW",
+            "balance": 1
+          },
+          {
+            "owner": "4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofX",
+            "balance": 1
+          },
+          {
+            "owner": "4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofY",
+            "balance": 1
+          },
+          {
+            "owner": "4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofZ",
+            "balance": 1
+          },
+          {
+            "owner": "4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofa",
+            "balance": 1
+          },
+          {
+            "owner": "4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofb",
+            "balance": 1
+          },
+          {
+            "owner": "4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofc",
+            "balance": 1
+          },
+          {
+            "owner": "4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofd",
+            "balance": 1
+          },
+          {
+            "owner": "4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofe",
+            "balance": 1
+          },
+          {
+            "owner": "4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJzioff",
+            "balance": 1
+          },
+          {
+            "owner": "4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofg",
+            "balance": 1
+          },
+          {
+            "owner": "4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofh",
+            "balance": 1
+          },
+          {
+            "owner": "4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofi",
+            "balance": 1
+          },
+          {
+            "owner": "4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofj",
+            "balance": 1
+          },
+          {
+            "owner": "4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofk",
+            "balance": 1
+          },
+          {
+            "owner": "4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofm",
+            "balance": 1
+          }
+        ],
+        "owner_balance_snapshot": {
+          "schema_version": 1,
+          "encoding": "u64-decimal-strings-v1",
+          "balances": [
+            {
+              "owner": "4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofM",
+              "balance_raw": "9007199254740993"
+            },
+            {
+              "owner": "4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofN",
+              "balance_raw": "1"
+            },
+            {
+              "owner": "4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofP",
+              "balance_raw": "1"
+            },
+            {
+              "owner": "4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofQ",
+              "balance_raw": "1"
+            },
+            {
+              "owner": "4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofR",
+              "balance_raw": "1"
+            },
+            {
+              "owner": "4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofS",
+              "balance_raw": "1"
+            },
+            {
+              "owner": "4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofT",
+              "balance_raw": "1"
+            },
+            {
+              "owner": "4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofU",
+              "balance_raw": "1"
+            },
+            {
+              "owner": "4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofV",
+              "balance_raw": "1"
+            },
+            {
+              "owner": "4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofW",
+              "balance_raw": "1"
+            },
+            {
+              "owner": "4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofX",
+              "balance_raw": "1"
+            },
+            {
+              "owner": "4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofY",
+              "balance_raw": "1"
+            },
+            {
+              "owner": "4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofZ",
+              "balance_raw": "1"
+            },
+            {
+              "owner": "4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofa",
+              "balance_raw": "1"
+            },
+            {
+              "owner": "4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofb",
+              "balance_raw": "1"
+            },
+            {
+              "owner": "4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofc",
+              "balance_raw": "1"
+            },
+            {
+              "owner": "4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofd",
+              "balance_raw": "1"
+            },
+            {
+              "owner": "4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofe",
+              "balance_raw": "1"
+            },
+            {
+              "owner": "4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJzioff",
+              "balance_raw": "1"
+            },
+            {
+              "owner": "4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofg",
+              "balance_raw": "1"
+            },
+            {
+              "owner": "4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofh",
+              "balance_raw": "1"
+            },
+            {
+              "owner": "4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofi",
+              "balance_raw": "1"
+            },
+            {
+              "owner": "4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofj",
+              "balance_raw": "1"
+            },
+            {
+              "owner": "4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofk",
+              "balance_raw": "1"
+            },
+            {
+              "owner": "4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofm",
+              "balance_raw": "1"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "swaps": [],
+  "reserves": []
+}
