@@ -22,7 +22,7 @@ class FixtureStore{
  reserveIntent(uid,intent,plan,now){
   this.db.exec('BEGIN IMMEDIATE');
   try{
-   if(this.customer(uid))throw Error('ALREADY_MAPPED');
+   if(this.hasSubscription(uid))throw Error('EXISTING_SUBSCRIPTION_USE_PORTAL');
    this.db.prepare('INSERT OR IGNORE INTO checkout_intents(uid,intent,plan,created) VALUES(?,?,?,?)').run(uid,intent,plan,now);
    const row=this.intent(uid);
    if(!row||row.intent!==intent||row.plan!==plan||now<row.created||now-row.created>3600)throw Error('CHECKOUT_INTENT_HELD');

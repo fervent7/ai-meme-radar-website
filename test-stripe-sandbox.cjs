@@ -98,6 +98,16 @@ test('read-only account view isolates trusted identities, requires no customer f
  assert.throws(()=>project({...free,plan:'studio'}));assert.throws(()=>project({...free,features:['automation','critical_risk_warnings']}));assert.throws(()=>project({...free,test_mode:false}));
 });
 
+test('mapped customer cannot start a second checkout after restart before first settlement',async t=>{
+ const f=await fixture(t),url=f.origin+'/api/billing/checkout';
+ const checkout=(headers,plan)=>fetch(url,{method:'POST',headers,body:JSON.stringify({plan})});
+ assert.equal((await checkout(f.headers,'pro')).status,200);
+ f.restart();f.state.now+=31;
+ assert.equal((await checkout({...f.headers,'idempotency-key':'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'},'studio')).status,503);
+ assert.equal(f.state.requests.filter(x=>x.path==='/v1/checkout/sessions').length,1);
+ assert.equal(f.store.access('alice',f.state.now),'free');
+});
+
 test('first checkout creates customer through hosted session, binds only signed canonical completion across restart',async t=>{
  const f=await fixture(t),url=f.origin+'/api/billing/checkout',headers={...f.headers,'x-fixture-user':'free-fixture'};
  const checkout=async(h=headers,plan='pro')=>fetch(url,{method:'POST',headers:h,body:JSON.stringify({plan})});

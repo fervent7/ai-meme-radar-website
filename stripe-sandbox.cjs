@@ -108,7 +108,9 @@ function createSandboxBilling({env,store,resolveUser,clock=()=>Math.floor(Date.n
     let session;
     if(url.pathname.endsWith('/portal'))session=await stripe.billingPortal.sessions.create({customer:cus,return_url:config.origin+'/research.html'},{idempotencyKey:key});
     else{
-     if(!cus)store.reserveIntent(uid,key,plan,clock());
+     // A mapped customer without a settled subscription can otherwise open
+     // multiple checkout sessions using different nonces across restarts.
+     store.reserveIntent(uid,key,plan,clock());
      const price=await stripe.prices.retrieve(config.prices[plan]);
      if(price.id!==config.prices[plan]||price.livemode!==false||!price.active||price.currency!=='eur'||price.type!=='recurring'||price.recurring?.interval!=='month'||price.recurring?.interval_count!==1||price.unit_amount!==SANDBOX_AMOUNTS[plan])throw Error('TEST_MONTHLY_PRICE_REQUIRED');
      const metadata={radar_user_id:uid,...(!cus?{radar_checkout_intent:key}:{})};
@@ -117,7 +119,7 @@ function createSandboxBilling({env,store,resolveUser,clock=()=>Math.floor(Date.n
     }
     const dest=new URL(session.url),host=url.pathname.endsWith('/portal')?'billing.stripe.com':'checkout.stripe.com';
     if(dest.protocol!=='https:'||dest.hostname!==host||dest.username||dest.password||dest.port)throw Error('UNTRUSTED_STRIPE_URL');
-    if(checkout&&!cus)store.recordSession(uid,key,session.id);
+    if(checkout)store.recordSession(uid,key,session.id);
     return session;
    })();pending.set(key,task);
    try{const session=await task;return json(200,{test_mode:true,url:session.url});}finally{pending.delete(key);}
