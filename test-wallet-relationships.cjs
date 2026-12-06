@@ -5,6 +5,17 @@ const {projectRelationships}=require('./wallet-relationships.cjs');
 const fixture=require('./test-fixtures/wallet_relationships_gateway_v1.json');
 const target={chain:fixture.chain,address:fixture.token_address,pool:fixture.pool_address};
 const run=data=>loadHistory(target,'fixture-key',async()=>Response.json(data),true);
+test('gateway rejects otherwise matching union of conflicting transaction transfer sets',async()=>{
+ const out=await run(fixture),first=out.transfers[0],second=structuredClone(first);
+ second.movements[0].inner_index=(first.movements[0].inner_index??0)+1;
+ const graph=structuredClone(fixture.wallet_relationships),edge=graph.relationships[0];
+ const proof=structuredClone(edge.evidence[0]);proof.inner_index=second.movements[0].inner_index;edge.evidence.push(proof);
+ edge.transfer_count=2;edge.amount_raw=(2n*BigInt(edge.amount_raw)).toString();
+ Object.assign(graph.coverage,{input_records:2,available_records:2});
+ assert.throws(()=>projectRelationships(graph,[first,second],target),/Invalid wallet relationship evidence/);
+ const withheld={...graph,status:'UNAVAILABLE',relationships:[],reasons:['TRANSACTION_TRANSFER_SET_CONFLICT']};
+ assert.equal(projectRelationships(withheld,[first,second],target).withholding_reason,'TRANSACTION_TRANSFER_SET_CONFLICT');
+});
 test('different transactions sharing one slot cannot claim different block times',async()=>{
  const out=await run(fixture),first=out.transfers[0],second=structuredClone(first);
  second.signature='C'.repeat(88);

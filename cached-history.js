@@ -247,6 +247,7 @@
         TRANSACTION_CHAIN_POINT_CONFLICT:'A saved transaction has conflicting chain locations.',
         SLOT_BLOCK_TIME_CONFLICT:'Saved records disagree on the block time for one slot.',
         CONFLICTING_TRANSFER_INSTRUCTION:'Saved records disagree on a transfer instruction.',
+        TRANSACTION_TRANSFER_SET_CONFLICT:'Saved records disagree on which transfers belong to the same transaction.',
         TRANSFER_MOVEMENT_BUDGET:'The saved transfer set exceeds the supported evidence limit.',
         WRONG_TRANSFER_SCOPE:'Saved transfer records do not match the selected research scope.'};
       section.append(create('strong','Relationship evidence unavailable'),

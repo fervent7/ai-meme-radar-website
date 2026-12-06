@@ -15,12 +15,12 @@ function projectRelationships(graph, transfers, target) {
  if(graph.status==='UNAVAILABLE'){
   if(graph.relationships.length)fail();
   const allowed=new Set(['OBSERVATION_PRECEDES_BLOCK_TIME','TRANSACTION_CHAIN_POINT_CONFLICT',
-   'SLOT_BLOCK_TIME_CONFLICT','CONFLICTING_TRANSFER_INSTRUCTION','TRANSFER_MOVEMENT_BUDGET','WRONG_TRANSFER_SCOPE']);
+   'SLOT_BLOCK_TIME_CONFLICT','CONFLICTING_TRANSFER_INSTRUCTION','TRANSFER_MOVEMENT_BUDGET','WRONG_TRANSFER_SCOPE','TRANSACTION_TRANSFER_SET_CONFLICT']);
   const reason=Array.isArray(graph.reasons)&&graph.reasons.length===1&&allowed.has(graph.reasons[0])?
    graph.reasons[0]:'TRANSFER_RELATIONSHIPS_INVALID_OR_CONFLICTING';
   return {...base,status:'UNAVAILABLE',withholding_reason:reason,relationships:[]};
  }
- const events=new Map(),points=new Map(),slotTimes=new Map(),expected=new Map();
+ const events=new Map(),points=new Map(),slotTimes=new Map(),instructionSets=new Map(),expected=new Map();
  for(const sample of transfers){
   if(sample.verification!=='VERIFIED')continue;
   const point=sample.slot+':'+sample.block_time_utc;
@@ -28,6 +28,10 @@ function projectRelationships(graph, transfers, target) {
   points.set(sample.signature,point);
   if(slotTimes.has(sample.slot)&&slotTimes.get(sample.slot)!==sample.block_time_utc)fail();
   slotTimes.set(sample.slot,sample.block_time_utc);
+  const instructions=new Set(sample.movements.map(move=>move.outer_index+':'+(move.inner_index??-1)));
+  const old=instructionSets.get(sample.signature);
+  if(old&&(old.size!==instructions.size||[...instructions].some(key=>!old.has(key))))fail();
+  instructionSets.set(sample.signature,instructions);
   for(const move of sample.movements){
    const key=sample.signature+':'+move.outer_index+':'+(move.inner_index??-1);
    const proof={signature:sample.signature,slot:sample.slot,block_time_utc:sample.block_time_utc,
