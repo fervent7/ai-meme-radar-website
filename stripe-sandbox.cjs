@@ -79,7 +79,8 @@ function createSandboxBilling({env,store,resolveUser,clock=()=>Math.floor(Date.n
     if(req.method!=='GET')return json(405,{status:'METHOD_NOT_ALLOWED'});
     const mapped=!!store.customer(uid),plan=mapped?store.access(uid,clock()):'free';
     if(!Object.hasOwn(TIERS,plan))throw Error('INVALID_ACCOUNT_PLAN');
-    return json(200,{test_mode:true,plan,features:[...new Set([...TIERS.free,...TIERS[plan]])],critical_risk_warnings:true,customer_mapped:mapped,product_access_verified:false});
+    const checkoutState=store.hasSubscription(uid)?'SUBSCRIPTION_RECORDED':store.intent(uid)?'CHECKOUT_AWAITING_RECONCILIATION':'NO_CHECKOUT_RECORDED';
+    return json(200,{test_mode:true,plan,features:[...new Set([...TIERS.free,...TIERS[plan]])],critical_risk_warnings:true,customer_mapped:mapped,checkout_state:checkoutState,product_access_verified:false});
    }
    const checkout=url.pathname.endsWith('/checkout');
    const cus=checkout?store.customer(uid):customer(uid);

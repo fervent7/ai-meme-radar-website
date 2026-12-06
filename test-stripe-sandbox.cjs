@@ -106,6 +106,14 @@ test('mapped customer cannot start a second checkout after restart before first 
  assert.equal((await checkout({...f.headers,'idempotency-key':'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'},'studio')).status,503);
  assert.equal(f.state.requests.filter(x=>x.path==='/v1/checkout/sessions').length,1);
  assert.equal(f.store.access('alice',f.state.now),'free');
+ const before=f.state.requests.length;
+ const get=async id=>(await fetch(f.origin+'/api/billing/account',{headers:{...f.headers,'x-fixture-user':id}})).json();
+ const pending=await get('alice'),other=await get('bob');
+ assert.equal(pending.checkout_state,'CHECKOUT_AWAITING_RECONCILIATION');
+ assert.equal(pending.plan,'free');assert.equal(other.checkout_state,'NO_CHECKOUT_RECORDED');
+ assert.equal(f.state.requests.length,before);
+ const {project}=require('./account-review.js');assert.equal(project(pending).checkout,'CHECKOUT_AWAITING_RECONCILIATION');
+ assert.throws(()=>project({...pending,checkout_state:'PAID_BY_REDIRECT'}));
 });
 
 test('first checkout creates customer through hosted session, binds only signed canonical completion across restart',async t=>{

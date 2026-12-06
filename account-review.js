@@ -6,7 +6,9 @@ function project(v){
  if(!v||v.test_mode!==true||v.product_access_verified!==false||!Object.hasOwn(names,v.plan)||typeof v.customer_mapped!=='boolean'||(!v.customer_mapped&&v.plan!=='free')||v.critical_risk_warnings!==true||!Array.isArray(v.features)||v.features.length>Object.keys(labels).length||new Set(v.features).size!==v.features.length||!v.features.includes('critical_risk_warnings')||v.features.some(f=>!Object.hasOwn(labels,f)))throw Error('INVALID_ACCOUNT_RESPONSE');
  const allowed=['basic_discovery','pool_detection','basic_evidence','limited_history','critical_risk_warnings',...(v.plan==='free'?[]:['advanced_research','extended_history','monitoring','alerts']),...(v.plan==='studio'?['automation','exports','higher_limits']:[])];
  if(allowed.length!==v.features.length||allowed.some(f=>!v.features.includes(f)))throw Error('INVALID_TIER_FEATURES');
- return {name:names[v.plan],mapped:v.customer_mapped,features:allowed.map(f=>labels[f])};
+ const checkout=v.checkout_state??'NOT_REPORTED';
+ if(!['NOT_REPORTED','NO_CHECKOUT_RECORDED','CHECKOUT_AWAITING_RECONCILIATION','SUBSCRIPTION_RECORDED'].includes(checkout)||(!v.customer_mapped&&checkout==='SUBSCRIPTION_RECORDED')||(v.plan!=='free'&&checkout!=='NOT_REPORTED'&&checkout!=='SUBSCRIPTION_RECORDED'))throw Error('INVALID_CHECKOUT_STATE');
+ return {name:names[v.plan],mapped:v.customer_mapped,features:allowed.map(f=>labels[f]),checkout};
 }
 function mount(doc){
  const section=doc.querySelector('#account-review');if(!section)return;
@@ -22,6 +24,7 @@ function mount(doc){
    if(!response.ok){status.textContent='Sandbox account unavailable. No paid access has been established.';return;}
    const data=project(await response.json());
    status.textContent='TEST entitlement: '+data.name+' · '+(data.mapped?'Mapped sandbox customer':'No Stripe customer required for Free Research')+' · product access not verified.';
+   if(data.checkout==='CHECKOUT_AWAITING_RECONCILIATION')status.textContent+=' A checkout is recorded but not reconciled; do not start a second checkout. No access is granted by returning from checkout.';
    for(const feature of data.features){const li=doc.createElement('li');li.textContent=feature;list.append(li);}
   }catch{status.textContent='Sandbox account unavailable. No paid access has been established.';}
   finally{clearTimeout(timer);button.disabled=false;}
