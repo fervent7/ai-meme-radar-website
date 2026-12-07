@@ -37,13 +37,12 @@ function createSandboxBilling({env,store,resolveUser,clock=()=>Math.floor(Date.n
    if(session.id!==object.id||session.livemode!==false||session.mode!=='subscription'||session.status!=='complete'||session.payment_status!=='paid'||session.subscription!==id||session.customer!==sub.customer)throw Error('CHECKOUT_COMPLETION_REQUIRED');
    const owner=session.client_reference_id;
    if(!/^[a-zA-Z0-9_-]{1,80}$/.test(owner||'')||sub.metadata?.radar_user_id!==owner||(uid&&uid!==owner))throw Error('CHECKOUT_OWNER_CONFLICT');
-   if(!uid){
-    const intent=store.intent(owner);
-    if(!intent||intent.session!==session.id||intent.intent!==session.metadata?.radar_checkout_intent||sub.metadata?.radar_checkout_intent!==intent.intent)throw Error('CHECKOUT_INTENT_REQUIRED');
-    uid=owner;binding={customer:sub.customer,intent:intent.intent,session:session.id,plan:intent.plan};
-   }
+   const intent=store.intent(owner);
+   if(!intent||intent.session!==session.id||intent.intent!==session.metadata?.radar_checkout_intent||sub.metadata?.radar_checkout_intent!==intent.intent)throw Error('CHECKOUT_INTENT_REQUIRED');
+   uid=owner;binding={customer:sub.customer,intent:intent.intent,session:session.id,plan:intent.plan};
   }
   if(!uid||(sub.metadata?.radar_user_id&&sub.metadata.radar_user_id!==uid))throw Error('CUSTOMER_MAPPING_REQUIRED');
+  if(!binding&&store.intent(uid)&&!store.hasSubscription(uid))throw Error('CHECKOUT_COMPLETION_REQUIRED');
   const items=sub.items?.data;let plan='free',until=0;
   if(Array.isArray(items)&&items.length===1){
    const item=items[0],price=item.price;
@@ -114,8 +113,8 @@ function createSandboxBilling({env,store,resolveUser,clock=()=>Math.floor(Date.n
      store.reserveIntent(uid,key,plan,clock());
      const price=await stripe.prices.retrieve(config.prices[plan]);
      if(price.id!==config.prices[plan]||price.livemode!==false||!price.active||price.currency!=='eur'||price.type!=='recurring'||price.recurring?.interval!=='month'||price.recurring?.interval_count!==1||price.unit_amount!==SANDBOX_AMOUNTS[plan])throw Error('TEST_MONTHLY_PRICE_REQUIRED');
-     const metadata={radar_user_id:uid,...(!cus?{radar_checkout_intent:key}:{})};
-     session=await stripe.checkout.sessions.create({ui_mode:'hosted_page',mode:'subscription',billing_address_collection:'auto',phone_number_collection:{enabled:false},automatic_tax:{enabled:false},allow_promotion_codes:false,payment_method_collection:'always',submit_type:'auto',name_collection:{individual:{enabled:true,optional:true}},origin_context:'web',integration_identifier:'hosted_web_0001',...(cus?{customer:cus}:{metadata:{radar_checkout_intent:key}}),client_reference_id:uid,subscription_data:{metadata},line_items:[{price:config.prices[plan],quantity:1}],success_url:config.origin+'/research.html?billing=returned',cancel_url:config.origin+'/research.html?billing=cancelled'},{idempotencyKey:key});
+     const metadata={radar_user_id:uid,radar_checkout_intent:key};
+     session=await stripe.checkout.sessions.create({ui_mode:'hosted_page',mode:'subscription',billing_address_collection:'auto',phone_number_collection:{enabled:false},automatic_tax:{enabled:false},allow_promotion_codes:false,payment_method_collection:'always',submit_type:'auto',name_collection:{individual:{enabled:true,optional:true}},origin_context:'web',integration_identifier:'hosted_web_0001',...(cus?{customer:cus}:{}),metadata:{radar_checkout_intent:key},client_reference_id:uid,subscription_data:{metadata},line_items:[{price:config.prices[plan],quantity:1}],success_url:config.origin+'/research.html?billing=returned',cancel_url:config.origin+'/research.html?billing=cancelled'},{idempotencyKey:key});
      if(session.livemode!==false||!session.id?.startsWith('cs_'+'test_'))throw Error('TEST_SESSION_REQUIRED');
     }
     const dest=new URL(session.url),host=url.pathname.endsWith('/portal')?'billing.stripe.com':'checkout.stripe.com';

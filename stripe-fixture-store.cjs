@@ -40,11 +40,14 @@ class FixtureStore{
    if(this.seen(event.id,digest)){this.db.exec('COMMIT');return false;}
    if(binding){
     const row=this.intent(state.uid);
-    if(!row||row.intent!==binding.intent||row.session!==binding.session||row.plan!==state.plan||this.customer(state.uid)||this.user(binding.customer))throw Error('CHECKOUT_BINDING_CONFLICT');
-    this.bindFixture(state.uid,binding.customer);
+    const mapped=this.customer(state.uid),owner=this.user(binding.customer);
+    if(!row||row.intent!==binding.intent||row.session!==binding.session||row.plan!==state.plan||(mapped&&mapped!==binding.customer)||(owner&&owner!==state.uid))throw Error('CHECKOUT_BINDING_CONFLICT');
+    if(!mapped)this.bindFixture(state.uid,binding.customer);
    }
    this.db.prepare('INSERT INTO events VALUES(?,?,?)').run(event.id,digest,event.created);
    const old=this.db.prepare('SELECT * FROM access WHERE uid=?').get(state.uid);
+   if(old?.subscription&&old.subscription!==state.subscription)throw Error('SUBSCRIPTION_ID_CONFLICT');
+   if(!binding&&!old&&this.intent(state.uid))throw Error('CHECKOUT_COMPLETION_REQUIRED');
    if(!old||event.created>=old.event_time){
     let plan=state.plan;
     if(old&&event.created===old.event_time&&(old.plan!==plan||old.subscription!==state.subscription||old.until!==state.until))plan='free';

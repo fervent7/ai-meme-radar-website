@@ -152,6 +152,25 @@ test('first checkout creates customer through hosted session, binds only signed 
  assert.equal((await checkout()).status,409);
 });
 
+test('mapped checkout requires its own signed session and intent before any paid entitlement',async t=>{
+ const f=await fixture(t),url=f.origin+'/api/billing/checkout';
+ assert.equal((await fetch(url,{method:'POST',headers:f.headers,body:'{"plan":"pro"}'})).status,200);
+ const params=new URLSearchParams(f.state.requests.find(x=>x.path==='/v1/checkout/sessions').body),intent=params.get('metadata[radar_checkout_intent]');
+ assert.ok(intent);assert.equal(params.get('subscription_data[metadata][radar_checkout_intent]'),intent);
+ f.restart();f.state.sub.metadata={radar_user_id:'alice',radar_checkout_intent:intent};
+ f.state.session={id:'cs_test_fixture',livemode:false,mode:'subscription',status:'complete',payment_status:'paid',subscription:'sub_fixture',customer:'cus_fixtureAlice',client_reference_id:'alice',metadata:{radar_checkout_intent:'wrong'}};
+ const object={id:'cs_test_fixture',subscription:'sub_fixture',customer:'cus_fixtureAlice'};
+ assert.equal((await f.event('evt_earlyMapped','customer.subscription.created')).status,503);
+ assert.equal((await f.event('evt_wrongMapped','checkout.session.completed',f.state.now,object)).status,503);
+ assert.equal(f.store.access('alice',f.state.now),'free');
+ f.state.session.metadata.radar_checkout_intent=intent;
+ assert.equal((await f.event('evt_mappedComplete','checkout.session.completed',f.state.now,object)).status,200);
+ assert.equal(f.store.access('alice',f.state.now),'pro');assert.equal(f.store.access('bob',f.state.now),'free');
+ f.restart();f.state.sub.id='sub_other';
+ assert.equal((await f.event('evt_otherSub','customer.subscription.updated',f.state.now+1,{id:'sub_other'})).status,503);
+ assert.equal(f.store.access('alice',f.state.now),'pro');
+});
+
 test('live/wrong-currency/annual/inactive prices and signed live events cannot create access',async t=>{
  for(const override of [{livemode:true},{currency:'usd'},{active:false},{unit_amount:0},{recurring:{interval:'year',interval_count:1}}]){
   const f=await fixture(t);f.state.priceOverride=override;
