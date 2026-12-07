@@ -30,3 +30,7 @@ semantics. Keyboard, table sorting/selection, chart controls, no page overflow a
 complete Research-to-Studio handoff are acceptance gates; viewport-only checks do
 not establish desktop acceptance. The initial saved-evidence workbench and measured
 review/hosted boundaries are recorded in [desktop parity review](DESKTOP_TERMINAL_REVIEW.md).
+
+## Deferred roadmap extension — Quantum Security Intelligence (7 December 2026)
+
+Owner-approved future research only, within the living expansion phase. Not a current release gate or an operational service. After private BSC acceptance, core Radar intelligence, functional website and commercial readiness, investigate evidence-based chain/wallet cryptographic readiness, signature scheme and observable public-key exposure, migration/recovery monitoring, Wallet DNA and Living Token Passport extensions, enterprise API and internal cryptographic agility. Verify official chain roadmaps and applicable standards before implementation; distinguish proposed upgrades from deployed capabilities. No custom cryptography, quantum-resistant guarantees, new spending, or diversion of launch-critical development. Keep the private bot independent.
