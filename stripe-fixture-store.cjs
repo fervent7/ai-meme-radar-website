@@ -34,6 +34,17 @@ class FixtureStore{
   if(result.changes!==1)throw Error('CHECKOUT_SESSION_CONFLICT');
  }
  seen(id,digest){const row=this.db.prepare('SELECT digest FROM events WHERE id=?').get(id);if(row&&row.digest!==digest)throw Error('EVENT_ID_CONFLICT');return !!row;}
+ expireIntent(event,digest,{uid,intent,session}){
+  this.db.exec('BEGIN IMMEDIATE');
+  try{
+   if(this.seen(event.id,digest)){this.db.exec('COMMIT');return false;}
+   if(this.hasSubscription(uid))throw Error('EXISTING_SUBSCRIPTION_USE_PORTAL');
+   const deleted=this.db.prepare('DELETE FROM checkout_intents WHERE uid=? AND intent=? AND session=?').run(uid,intent,session);
+   if(deleted.changes!==1)throw Error('CHECKOUT_EXPIRY_CONFLICT');
+   this.db.prepare('INSERT INTO events VALUES(?,?,?)').run(event.id,digest,event.created);
+   this.db.exec('COMMIT');return true;
+  }catch(e){this.db.exec('ROLLBACK');throw e;}
+ }
  apply(event,digest,state,now,binding=null){
   this.db.exec('BEGIN IMMEDIATE');
   try{

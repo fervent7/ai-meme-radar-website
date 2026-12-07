@@ -24,6 +24,14 @@ function createSandboxBilling({env,store,resolveUser,clock=()=>Math.floor(Date.n
  async function canonical(event,digest){
   if(store.seen(event.id,digest))return;
   const object=event.data?.object;
+  if(event.type==='checkout.session.expired'){
+   if(!/^cs_test_[a-zA-Z0-9]+$/.test(object?.id||''))throw Error('TEST_SESSION_REQUIRED');
+   const session=await stripe.checkout.sessions.retrieve(object.id),uid=session.client_reference_id;
+   if(session.id!==object.id||session.livemode!==false||session.mode!=='subscription'||session.status!=='expired'||session.payment_status!=='unpaid'||session.subscription!=null||!/^[a-zA-Z0-9_-]{1,80}$/.test(uid||''))throw Error('VERIFIED_EXPIRY_REQUIRED');
+   const intent=store.intent(uid),mapped=store.customer(uid);
+   if(!intent||intent.session!==session.id||intent.intent!==session.metadata?.radar_checkout_intent||(mapped&&session.customer!==mapped)||(!mapped&&session.customer!=null))throw Error('CHECKOUT_EXPIRY_CONFLICT');
+   store.expireIntent(event,digest,{uid,intent:intent.intent,session:session.id});return;
+  }
   const legacy=object?.subscription,modern=object?.parent?.subscription_details?.subscription;
   if(legacy&&modern&&legacy!==modern)throw Error('SUBSCRIPTION_ID_CONFLICT');
   const id=event.type.startsWith('customer.subscription.')?object?.id:legacy||modern;
@@ -65,7 +73,7 @@ function createSandboxBilling({env,store,resolveUser,clock=()=>Math.floor(Date.n
     try{event=stripe.webhooks.constructEvent(raw,req.headers['stripe-signature'],config.webhookSecret,300);}catch{return json(400,{status:'INVALID_SIGNATURE'});}
     if(event.api_version!==Stripe.API_VERSION)return json(400,{status:'SNAPSHOT_API_VERSION_REQUIRED'});
     if(event.livemode!==false||!/^evt_[a-zA-Z0-9]+$/.test(event.id||'')||!Number.isSafeInteger(event.created)||event.created<=0||event.created>clock()+300)return json(400,{status:'TEST_EVENT_REQUIRED'});
-    const supported=['checkout.session.completed','customer.subscription.created','customer.subscription.updated','customer.subscription.deleted','customer.subscription.paused','customer.subscription.resumed','invoice.paid','invoice.payment_failed','invoice.payment_action_required'];
+    const supported=['checkout.session.completed','checkout.session.expired','customer.subscription.created','customer.subscription.updated','customer.subscription.deleted','customer.subscription.paused','customer.subscription.resumed','invoice.paid','invoice.payment_failed','invoice.payment_action_required'];
     if(!supported.includes(event.type))return json(200,{received:true,ignored:true});
     const task=queue.then(()=>canonical(event,hash(raw)));queue=task.catch(()=>{});await task;
     return json(200,{received:true,test_mode:true});

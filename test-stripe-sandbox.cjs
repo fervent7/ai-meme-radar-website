@@ -116,6 +116,27 @@ test('mapped customer cannot start a second checkout after restart before first 
  assert.throws(()=>project({...pending,checkout_state:'PAID_BY_REDIRECT'}));
 });
 
+test('only signed canonical expiry releases an unpaid checkout intent after restart',async t=>{
+ const f=await fixture(t),url=f.origin+'/api/billing/checkout';
+ assert.equal((await fetch(url,{method:'POST',headers:f.headers,body:'{"plan":"pro"}'})).status,200);
+ const intent=f.store.intent('alice').intent;
+ f.restart();f.state.now+=31;
+ f.state.session={id:'cs_test_fixture',livemode:false,mode:'subscription',status:'open',payment_status:'unpaid',subscription:null,customer:'cus_fixtureAlice',client_reference_id:'alice',metadata:{radar_checkout_intent:intent}};
+ const object={id:'cs_test_fixture'};
+ assert.equal((await f.event('evt_open','checkout.session.expired',f.state.now,object)).status,503);
+ f.state.session.status='expired';f.state.session.metadata.radar_checkout_intent='wrong';
+ assert.equal((await f.event('evt_wrong','checkout.session.expired',f.state.now,object)).status,503);
+ f.state.session.metadata.radar_checkout_intent=intent;
+ assert.equal((await f.event('evt_expired','checkout.session.expired',f.state.now,object)).status,200);
+ assert.equal(f.store.intent('alice'),undefined);assert.equal(f.store.access('alice',f.state.now),'free');
+ f.restart();
+ const headers={...f.headers,'idempotency-key':'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'};
+ assert.equal((await fetch(url,{method:'POST',headers,body:'{"plan":"studio"}'})).status,200);
+ const newer=f.store.intent('alice').intent;assert.notEqual(newer,intent);
+ assert.equal((await f.event('evt_expired','checkout.session.expired',f.state.now,object)).status,200);
+ assert.equal(f.store.intent('alice').intent,newer);assert.equal(f.store.access('alice',f.state.now),'free');
+});
+
 test('first checkout creates customer through hosted session, binds only signed canonical completion across restart',async t=>{
  const f=await fixture(t),url=f.origin+'/api/billing/checkout',headers={...f.headers,'x-fixture-user':'free-fixture'};
  const checkout=async(h=headers,plan='pro')=>fetch(url,{method:'POST',headers:h,body:JSON.stringify({plan})});
