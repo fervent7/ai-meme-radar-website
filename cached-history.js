@@ -249,7 +249,8 @@
         CONFLICTING_TRANSFER_INSTRUCTION:'Saved records disagree on a transfer instruction.',
         TRANSACTION_TRANSFER_SET_CONFLICT:'Saved records disagree on which transfers belong to the same transaction.',
         TRANSFER_MOVEMENT_BUDGET:'The saved transfer set exceeds the supported evidence limit.',
-        WRONG_TRANSFER_SCOPE:'Saved transfer records do not match the selected research scope.'};
+        WRONG_TRANSFER_SCOPE:'Saved transfer records do not match the selected research scope.',
+        NO_VERIFIED_TRANSFER_RECORDS:'No verified saved transfer record is available for this token. Wallet activity is unknown, not zero.'};
       section.append(create('strong','Relationship evidence unavailable'),
         create('p',reasons[graph?.withholding_reason]||'The backend has not supplied a validated relationship projection for this saved window.'));
       return section;

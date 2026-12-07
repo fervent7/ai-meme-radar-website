@@ -15,10 +15,16 @@ function projectRelationships(graph, transfers, target) {
  if(graph.status==='UNAVAILABLE'){
   if(graph.relationships.length)fail();
   const allowed=new Set(['OBSERVATION_PRECEDES_BLOCK_TIME','TRANSACTION_CHAIN_POINT_CONFLICT',
-   'SLOT_BLOCK_TIME_CONFLICT','CONFLICTING_TRANSFER_INSTRUCTION','TRANSFER_MOVEMENT_BUDGET','WRONG_TRANSFER_SCOPE','TRANSACTION_TRANSFER_SET_CONFLICT']);
+   'SLOT_BLOCK_TIME_CONFLICT','CONFLICTING_TRANSFER_INSTRUCTION','TRANSFER_MOVEMENT_BUDGET','WRONG_TRANSFER_SCOPE','TRANSACTION_TRANSFER_SET_CONFLICT','NO_VERIFIED_TRANSFER_RECORDS']);
   const reason=Array.isArray(graph.reasons)&&graph.reasons.length===1&&allowed.has(graph.reasons[0])?
    graph.reasons[0]:'TRANSFER_RELATIONSHIPS_INVALID_OR_CONFLICTING';
   return {...base,status:'UNAVAILABLE',withholding_reason:reason,relationships:[]};
+ }
+ // Older backend revisions reported empty journals as a zero-link graph.
+ // Independently withhold that result until at least one verified record exists.
+ if(!transfers.some(row=>row.verification==='VERIFIED')){
+  if(graph.status!=='NO_ATTRIBUTABLE_RELATIONSHIPS'||graph.relationships.length)fail();
+  return {...base,status:'UNAVAILABLE',withholding_reason:'NO_VERIFIED_TRANSFER_RECORDS',relationships:[]};
  }
  const events=new Map(),points=new Map(),slotTimes=new Map(),instructionSets=new Map(),expected=new Map();
  for(const sample of transfers){

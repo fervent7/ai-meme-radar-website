@@ -96,3 +96,13 @@ test('withheld graph preserves only allowlisted diagnostic enums',async()=>{
   assert.equal(JSON.stringify(graph).includes('private-secret'),false);
  }
 });
+
+test('legacy empty saved graph never reports zero known wallets',()=>{
+ const {projectRelationships}=require('./wallet-relationships.cjs');
+ const graph={...fixture.wallet_relationships,status:'NO_ATTRIBUTABLE_RELATIONSHIPS',relationships:[],linked_owner_address_count:0};
+ for(const rows of [[],[{verification:'ERROR'}]]){
+  const result=projectRelationships(graph,rows,{address:fixture.token_address});
+  assert.equal(result.status,'UNAVAILABLE');assert.equal(result.withholding_reason,'NO_VERIFIED_TRANSFER_RECORDS');
+  assert.equal(result.linked_owner_address_count,null);assert.equal(result.coverage,null);
+ }
+});
