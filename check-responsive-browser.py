@@ -446,11 +446,11 @@ try:
                     response=route.fetch()
                     value=response.json()
                     value['wallet_relationships'].update(status='UNAVAILABLE',relationships=[],
-                        withholding_reason='SLOT_BLOCK_TIME_CONFLICT')
+                        withholding_reason='TRANSACTION_TRANSFER_OWNER_CONFLICT')
                     route.fulfill(response=response,json=value)
                 page.route('**/api/radar/onchain-history?*',withheld_graph)
                 page.get_by_role('button',name='Load finalized on-chain evidence').click()
-                wallet.get_by_text('Saved records disagree on the block time for one slot.',exact=True).wait_for()
+                wallet.get_by_text('Saved transfers assign conflicting owners to one token account in the same transaction.',exact=True).wait_for()
                 wallet.screenshot(path=str(screenshots/f'withheld-wallet-dna-{w}.png'),animations='disabled')
                 page.unroute('**/api/radar/onchain-history?*',withheld_graph)
                 page.get_by_role('button',name='Load finalized on-chain evidence').click()

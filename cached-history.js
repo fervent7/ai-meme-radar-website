@@ -248,6 +248,7 @@
         SLOT_BLOCK_TIME_CONFLICT:'Saved records disagree on the block time for one slot.',
         CONFLICTING_TRANSFER_INSTRUCTION:'Saved records disagree on a transfer instruction.',
         TRANSACTION_TRANSFER_SET_CONFLICT:'Saved records disagree on which transfers belong to the same transaction.',
+        TRANSACTION_TRANSFER_OWNER_CONFLICT:'Saved transfers assign conflicting owners to one token account in the same transaction.',
         TRANSFER_MOVEMENT_BUDGET:'The saved transfer set exceeds the supported evidence limit.',
         WRONG_TRANSFER_SCOPE:'Saved transfer records do not match the selected research scope.',
         NO_VERIFIED_TRANSFER_RECORDS:'No verified saved transfer record is available for this token. Wallet activity is unknown, not zero.'};

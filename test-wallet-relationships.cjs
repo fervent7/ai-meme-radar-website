@@ -5,6 +5,23 @@ const {projectRelationships}=require('./wallet-relationships.cjs');
 const fixture=require('./test-fixtures/wallet_relationships_gateway_v1.json');
 const target={chain:fixture.chain,address:fixture.token_address,pool:fixture.pool_address};
 const run=data=>loadHistory(target,'fixture-key',async()=>Response.json(data),true);
+test('gateway withholds a graph when a transaction assigns conflicting token account owners',async()=>{
+ const out=await run(fixture),sample=structuredClone(out.transfers[0]);
+ const graph=structuredClone(fixture.wallet_relationships),edge=graph.relationships[0];
+ const first=sample.movements[0],conflict={...first,inner_index:(first.inner_index??0)+1,
+  destination_account:first.source_account};
+ sample.movements.push(conflict);
+ edge.evidence.push({...edge.evidence[0],...conflict});
+ edge.transfer_count=2;edge.amount_raw=(2n*BigInt(edge.amount_raw)).toString();
+ const reason='TRANSACTION_TRANSFER_OWNER_CONFLICT';
+ for(const candidate of [graph,{...graph,status:'UNAVAILABLE',relationships:[],reasons:[reason]}]){
+  const result=projectRelationships(candidate,[sample],target);
+  assert.equal(result.status,'UNAVAILABLE');
+  assert.equal(result.withholding_reason,reason);
+  assert.deepEqual(result.relationships,[]);
+  assert.equal(result.linked_owner_address_count,null);
+ }
+});
 test('gateway rejects otherwise matching union of conflicting transaction transfer sets',async()=>{
  const out=await run(fixture),first=out.transfers[0],second=structuredClone(first);
  second.movements[0].inner_index=(first.movements[0].inner_index??0)+1;

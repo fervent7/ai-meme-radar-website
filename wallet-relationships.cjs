@@ -15,7 +15,8 @@ function projectRelationships(graph, transfers, target) {
  if(graph.status==='UNAVAILABLE'){
   if(graph.relationships.length)fail();
   const allowed=new Set(['OBSERVATION_PRECEDES_BLOCK_TIME','TRANSACTION_CHAIN_POINT_CONFLICT',
-   'SLOT_BLOCK_TIME_CONFLICT','CONFLICTING_TRANSFER_INSTRUCTION','TRANSFER_MOVEMENT_BUDGET','WRONG_TRANSFER_SCOPE','TRANSACTION_TRANSFER_SET_CONFLICT','NO_VERIFIED_TRANSFER_RECORDS']);
+   'SLOT_BLOCK_TIME_CONFLICT','CONFLICTING_TRANSFER_INSTRUCTION','TRANSFER_MOVEMENT_BUDGET','WRONG_TRANSFER_SCOPE',
+   'TRANSACTION_TRANSFER_SET_CONFLICT','TRANSACTION_TRANSFER_OWNER_CONFLICT','NO_VERIFIED_TRANSFER_RECORDS']);
   const reason=Array.isArray(graph.reasons)&&graph.reasons.length===1&&allowed.has(graph.reasons[0])?
    graph.reasons[0]:'TRANSFER_RELATIONSHIPS_INVALID_OR_CONFLICTING';
   return {...base,status:'UNAVAILABLE',withholding_reason:reason,relationships:[]};
@@ -38,12 +39,19 @@ function projectRelationships(graph, transfers, target) {
   const old=instructionSets.get(sample.signature);
   if(old&&(old.size!==instructions.size||[...instructions].some(key=>!old.has(key))))fail();
   instructionSets.set(sample.signature,instructions);
+  const accountOwners=new Map();
   for(const move of sample.movements){
    const key=sample.signature+':'+move.outer_index+':'+(move.inner_index??-1);
    const proof={signature:sample.signature,slot:sample.slot,block_time_utc:sample.block_time_utc,
     observed_at_utc:sample.observed_at_utc,source:sample.source,...move};
    const encoded=JSON.stringify(proof);
    if(events.has(key)&&events.get(key)!==encoded)fail();
+   for(const [account,owner] of [[move.source_account,move.source_owner],[move.destination_account,move.destination_owner]]){
+    if(accountOwners.has(account)&&accountOwners.get(account)!==owner){
+     return {...base,status:'UNAVAILABLE',withholding_reason:'TRANSACTION_TRANSFER_OWNER_CONFLICT',relationships:[]};
+    }
+    accountOwners.set(account,owner);
+   }
    if(events.has(key))continue;
    events.set(key,encoded);if(events.size>1000)fail();
    if(move.source_owner===move.destination_owner||BigInt(move.amount_raw)===0n)continue;
