@@ -469,6 +469,8 @@
           return;
         }
         onchainButton.disabled = true;
+        onchainStatus.className = '';
+        onchainStatus.setAttribute('role','status');
         onchainPanel.setAttribute('aria-busy', 'true');
         onchainMessage('Loading saved on-chain evidence…');
         const controller = new AbortController();
@@ -501,12 +503,14 @@
               onchainStatus.textContent = 'The test website could not authenticate to the Radar backend.';
               return;
             }
-            if (failure?.status === 'ONCHAIN_JOURNAL_NOT_CONFIGURED') {
-              onchainMessage('Saved on-chain evidence storage is not configured in Radar TEST. No fresh scan was started.');
-              return;
-            }
-            if (failure?.status === 'ONCHAIN_JOURNAL_UNAVAILABLE') {
-              onchainMessage('Radar could not read its saved on-chain evidence storage. No fresh scan was started.');
+            if (['ONCHAIN_JOURNAL_NOT_CONFIGURED','ONCHAIN_JOURNAL_UNAVAILABLE'].includes(failure?.status)) {
+              onchainPanel.replaceChildren();
+              onchainStatus.className = 'history-held';
+              onchainStatus.setAttribute('role','alert');
+              const problem = failure.status === 'ONCHAIN_JOURNAL_NOT_CONFIGURED'
+                ? 'Saved on-chain evidence storage is not configured in Radar TEST.'
+                : 'Radar could not read its saved on-chain evidence storage.';
+              onchainStatus.textContent = problem + ' No fresh scan was started. Previously loaded evidence is withheld.';
               return;
             }
           }

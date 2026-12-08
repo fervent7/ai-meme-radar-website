@@ -54,6 +54,21 @@ test('on-chain history loads without AbortSignal.timeout and clears its timer', 
   assert.equal(h.timers.size, 0);
 });
 
+test('correlated journal failure clears the prior evidence and recovery clears the alert', async () => {
+  for (const status of ['ONCHAIN_JOURNAL_NOT_CONFIGURED','ONCHAIN_JOURNAL_UNAVAILABLE']) {
+    const h = harness(async () => Response.json({status}, {status:503}));
+    h.panel.append({tag:'previous-evidence'});
+    await h.button.activate();
+    assert.equal(h.panel.childElementCount, 0);
+    assert.equal(h.status.attributes.role, 'alert');
+    assert.match(h.status.textContent, /Previously loaded evidence is withheld/);
+    h.context.fetch = async () => Response.json({status:'EMPTY'});
+    await h.button.activate();
+    assert.equal(h.status.attributes.role, 'status');
+    assert.match(h.status.textContent, /No saved on-chain evidence/);
+  }
+});
+
 test('a hung request aborts once, rejects duplicate clicks and permits manual retry', async () => {
   const h = harness((_url, { signal }) => rejectOnAbort(signal));
   const pending = h.button.activate();
