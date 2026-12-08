@@ -7,7 +7,9 @@
  const fallbackMessage='No indexed or returned saved pools matched this exact address. Missing evidence does not mean zero liquidity or a safe contract.';
  function render(){
   if(!state||state.marketPending||state.savedPending)return;
-  const current=state;host.replaceChildren();
+  const current=state;
+  const restoreNetworkFocus=doc.activeElement?.id==='savedChainSelect';
+  host.replaceChildren();
   const savedNote=current.savedStatus==='RETRY_LATER'?' Saved-history HTTP429 cooldown remains active for '+Math.max(0,Math.ceil((retryAt-Date.now())/1000))+' seconds.':'';
   let rows;try{rows=M.merge(current.address,current.pairs,current.targets);}catch{status.textContent='Discovery identities conflict or exceed the request budget. Evidence is unavailable.';return;}
   const choice=M.choose(rows,current.chosenChain||current.chain);
@@ -18,6 +20,7 @@
    const empty=element('option','Choose a network');empty.value='';chainChoice.append(empty);
    for(const chain of choice.chains){const option=element('option',chain);option.value=chain;chainChoice.append(option);}
    chainChoice.value=choice.chain;host.append(label,chainChoice);
+   if(restoreNetworkFocus)chainChoice.focus();
    chainChoice.addEventListener('change',()=>{current.chosenChain=chainChoice.value;current.preferredPool=null;render();});
   }
   if(choice.requires_choice){status.textContent='This address matches '+choice.chains.length+' networks. Choose a network; histories are never merged across chains.'+savedNote;return;}
@@ -32,6 +35,9 @@
    const match=choice.pools.find(x=>M.same(choice.chain,x.pool_address,current.preferredPool));
    if(!match){status.textContent='The exact requested pool has no returned saved evidence. Another pool was not substituted.';host.replaceChildren();return;}
    select.value=match.pool_address;
+  }else{
+   const usable=choice.pools.find(pool=>pool.saved&&!pool.saved_held);
+   if(usable)select.value=usable.pool_address;
   }
   const detail=element('div');host.append(label,select,detail);
   function show(){
