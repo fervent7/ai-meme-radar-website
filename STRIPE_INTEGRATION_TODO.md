@@ -120,9 +120,12 @@ matching user, intent, customer and exact monthly Price binds ownership and
 entitlements atomically. Earlier subscription events remain unacknowledged until
 the customer is mapped. A redirect or browser-provided user/customer ID cannot
 establish ownership. The same intent can be retried within one hour using the
-same idempotency key; another intent or an expired intent is held until explicit
-reconciliation. Expired/abandoned session recovery, genuine per-user authentication,
-hosted durable storage and sandbox API acceptance are still outstanding. Do not
+same idempotency key. A signed `checkout.session.expired` event now releases the
+matching intent only after Stripe confirms that the exact test session is expired,
+unpaid, and has no subscription. The event and release commit together. This path
+passed fixture CI at `bf2521e`; no hosted Stripe lifecycle has been verified.
+An intent without a recorded session remains held for reconciliation. Genuine per-user
+authentication, hosted durable storage and sandbox API acceptance are outstanding. Do not
 ask the owner to create a customer manually or enable checkout yet.
 
 Do not change Render settings or deploy now. After genuine account authentication,
@@ -150,7 +153,7 @@ Stripe Dashboard → correct Sandbox → Workbench → Webhooks / Create event
  destination → Your account → **Snapshot**, not Thin → select API version matching
  installed SDK's observed Stripe.API_VERSION → select only implemented events:
 
-- checkout.session.completed
+- checkout.session.completed / expired
 - customer.subscription.created / updated / deleted / paused / resumed
 - invoice.paid / payment_failed / payment_action_required
 
