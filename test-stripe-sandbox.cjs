@@ -261,3 +261,21 @@ test('concurrent usage workers share one durable event; replay and conflicting q
  assert.equal(f.store.db.prepare('SELECT SUM(units) AS n FROM usage').get().n,1);
  assert.equal(f.billing.recordUsage('alice','exports','after-conflict',1),true);
 });
+
+test('rejected price preflight does not leave a checkout intent across restart', async t => {
+ const f = await fixture(t);
+ const url = f.origin + '/api/billing/checkout';
+ f.state.priceOverride = {active:false};
+ const first = await fetch(url, {method:'POST', headers:f.headers, body:'{"plan":"pro"}'});
+ assert.equal(first.status, 503);
+ assert.equal(f.store.intent('alice'), undefined);
+ assert.equal(f.state.requests.filter(r => r.path === '/v1/checkout/sessions').length, 0);
+ f.restart();
+ delete f.state.priceOverride;
+ const retry = await fetch(url, {method:'POST', headers:{
+  ...f.headers, 'idempotency-key':'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+ }, body:'{"plan":"studio"}'});
+ assert.equal(retry.status, 200);
+ assert.equal(f.store.intent('alice').plan, 'studio');
+ assert.equal(f.store.access('alice',f.state.now), 'free');
+});

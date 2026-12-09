@@ -83,3 +83,31 @@ test('future-dated market history cannot provide a historical liquidity comparis
   data.pools[0].observations[1].observed_at_utc='2099-01-01T00:00:00Z';
   assert.equal((await run(data)).reported_liquidity_window,null);
 });
+
+test('Arbitrum saved history is usable when only rule coverage is unsupported', async () => {
+  const identity = {chain:'arbitrum', token_address:'0x'+'1'.repeat(40), pool_address:'0x'+'2'.repeat(40)};
+  const lookup = {chain:identity.chain, address:identity.token_address, pool:identity.pool_address};
+  const pool = {
+    pool_address:identity.pool_address,
+    observations:[{chain:identity.chain, contract_address:identity.token_address,
+      pool_address:identity.pool_address, observed_at_utc:'2026-11-11T12:00:00Z',
+      source:'DexScreener token-pairs API', liquidity_usd:123}],
+    evidence_coverage:{schema_version:1, scope:'RESEARCH_ONLY', input_basis:'SAVED_HISTORY', identity,
+      status:'UNAVAILABLE', reason:'CHAIN_COVERAGE_UNSUPPORTED', metrics:{},
+      current_security_clearance:false, transaction_authorized:false}
+  };
+  const lookupHistory = () => loadHistory(lookup,'synthetic-backend-key',async () => Response.json({
+    chain:identity.chain, contract_address:identity.token_address, pools:[pool]
+  }));
+  const result = await lookupHistory();
+  assert.equal(result.status,'READY');
+  assert.equal(result.observations[0].liquidity_usd,123);
+  assert.equal(result.holder_trend,null);
+  assert.equal(result.evidence_inventory.status,'UNAVAILABLE');
+  assert.equal(result.evidence_inventory.pvi_issuance_status,'NOT_ISSUED');
+  pool.evidence_coverage.evidence_reason = 'CONFLICTING_RECORDS';
+  assert.equal((await lookupHistory()).status,'EVIDENCE_HELD');
+  delete pool.evidence_coverage.evidence_reason;
+  pool.evidence_coverage.reason = 'COVERAGE_UNAVAILABLE';
+  assert.equal((await lookupHistory()).status,'EVIDENCE_HELD');
+});

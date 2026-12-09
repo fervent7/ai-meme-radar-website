@@ -62,6 +62,13 @@ function coverageHold(value, {chain,address,pool}, observationCount) {
     id?.chain === chain && matches(chain,id.token_address,address) && matches(chain,id.pool_address,pool);
   if (!valid) return {status:'EVIDENCE_HELD',reason:'COVERAGE_INVALID',observations:[]};
   const reason = value.evidence_reason;
+  if (reason === undefined && value.status === 'UNAVAILABLE' &&
+      value.reason === 'CHAIN_COVERAGE_UNSUPPORTED' &&
+      value.metrics && !Array.isArray(value.metrics) &&
+      typeof value.metrics === 'object' && Object.keys(value.metrics).length === 0) {
+    // Keep independently validated saved rows available for broader discovery chains.
+    return null;
+  }
   if (value.status !== undefined || (reason !== undefined && reason !== 'NO_CACHED_OBSERVATIONS') ||
       (reason === 'NO_CACHED_OBSERVATIONS' && observationCount !== 0)) {
     return {status:'EVIDENCE_HELD',reason:'SAVED_EVIDENCE_NOT_VALIDATED',observations:[]};

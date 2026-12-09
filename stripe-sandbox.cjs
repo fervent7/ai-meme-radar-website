@@ -116,11 +116,12 @@ function createSandboxBilling({env,store,resolveUser,clock=()=>Math.floor(Date.n
     let session;
     if(url.pathname.endsWith('/portal'))session=await stripe.billingPortal.sessions.create({customer:cus,return_url:config.origin+'/research.html'},{idempotencyKey:key});
     else{
-     // A mapped customer without a settled subscription can otherwise open
-     // multiple checkout sessions using different nonces across restarts.
-     store.reserveIntent(uid,key,plan,clock());
+     const intent=store.intent(uid);
+     if(intent&&intent.intent!==key)throw Error('CHECKOUT_INTENT_HELD');
      const price=await stripe.prices.retrieve(config.prices[plan]);
      if(price.id!==config.prices[plan]||price.livemode!==false||!price.active||price.currency!=='eur'||price.type!=='recurring'||price.recurring?.interval!=='month'||price.recurring?.interval_count!==1||price.unit_amount!==SANDBOX_AMOUNTS[plan])throw Error('TEST_MONTHLY_PRICE_REQUIRED');
+     // Reserve only after read-only preflight, and atomically before creating a session.
+     store.reserveIntent(uid,key,plan,clock());
      const metadata={radar_user_id:uid,radar_checkout_intent:key};
      session=await stripe.checkout.sessions.create({ui_mode:'hosted_page',mode:'subscription',billing_address_collection:'auto',phone_number_collection:{enabled:false},automatic_tax:{enabled:false},allow_promotion_codes:false,payment_method_collection:'always',submit_type:'auto',name_collection:{individual:{enabled:true,optional:true}},origin_context:'web',integration_identifier:'hosted_web_0001',...(cus?{customer:cus}:{}),metadata:{radar_checkout_intent:key},client_reference_id:uid,subscription_data:{metadata},line_items:[{price:config.prices[plan],quantity:1}],success_url:config.origin+'/research.html?billing=returned',cancel_url:config.origin+'/research.html?billing=cancelled'},{idempotencyKey:key});
      if(session.livemode!==false||!session.id?.startsWith('cs_'+'test_'))throw Error('TEST_SESSION_REQUIRED');
