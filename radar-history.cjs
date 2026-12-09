@@ -62,6 +62,8 @@ function coverageHold(value, {chain,address,pool}, observationCount) {
     id?.chain === chain && matches(chain,id.token_address,address) && matches(chain,id.pool_address,pool);
   if (!valid) return {status:'EVIDENCE_HELD',reason:'COVERAGE_INVALID',observations:[]};
   const reason = value.evidence_reason;
+  if (reason === 'FUTURE_MARKET_OBSERVATION' && observationCount === 0)
+    return {status:'EVIDENCE_HELD',reason,observations:[]};
   if (reason === undefined && value.status === 'UNAVAILABLE' &&
       value.reason === 'CHAIN_COVERAGE_UNSUPPORTED' &&
       value.metrics && !Array.isArray(value.metrics) &&
@@ -145,6 +147,8 @@ function projectHistory(data, { chain, address, pool }) {
         !matches(chain, row.pool_address, pool)) throw Error('Observation identity mismatch');
     const observed = timestamp(row.observed_at_utc);
     if (!observed) throw Error('Invalid market timestamp');
+    if (Date.parse(observed) > Date.now())
+      return {status:'EVIDENCE_HELD',reason:'FUTURE_MARKET_OBSERVATION',observations:[]};
     const marketTime = instantKey(observed);
     const holderTime = timestamp(row.holder_observed_at_utc);
     const verified = chain === 'solana' && row.address_identity_version === 2 &&
