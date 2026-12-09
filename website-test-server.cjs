@@ -85,7 +85,7 @@ function testServer({ password, radarKey, request, revision, billing=null, histo
         if (url.search) return json(400, { status: 'INVALID_TARGET' });
         const snapshot = await loadSnapshot(radarKey);
         const code = {READY:200, STALE:200, EMPTY:200, DEGRADED:200, RETRY_LATER:429, BACKEND_TIMEOUT:504}[snapshot.status] ?? 503;
-        return json(code, snapshot, code === 429 ? {'Retry-After':String(snapshot.retry_after_seconds)} : undefined);
+        return json(code, {...snapshot,gateway_revision:commit}, code === 429 ? {'Retry-After':String(snapshot.retry_after_seconds)} : undefined);
       }
       if(url.pathname==='/api/radar/history-targets'){
         if(req.method!=='GET')return json(405,{status:'METHOD_NOT_ALLOWED'});

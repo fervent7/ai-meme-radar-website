@@ -33,7 +33,7 @@ function createSnapshotLoader({request=fetch,clock=Date.now}={}){
   if(typeof key!=='string'||!key)return {status:'BACKEND_AUTH_REQUIRED',tokens:[]};
   if(pending)return pending;
   if(clock()<until)return {status:'RETRY_LATER',tokens:[],retry_after_seconds:Math.ceil((until-clock())/1000)};
-  if(cached&&clock()-cached.at<3000)return projectSnapshot(cached.data,clock());
+  if(cached&&clock()-cached.at<3000)return {...projectSnapshot(cached.data,clock()),backend_revision:cached.revision};
   pending=(async()=>{
    const signal=AbortSignal.timeout(6500);
    try{
@@ -53,7 +53,11 @@ function createSnapshotLoader({request=fetch,clock=Date.now}={}){
     try{for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>262144){await reader.cancel();throw Error('Too large');}chunks.push(value);}}
     finally{reader.releaseLock();}
     const data=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(Buffer.concat(chunks,size)));
-    const out=projectSnapshot(data,clock());cached={data,at:clock()};return out;
+    const reported = response.headers.get('X-Radar-Backend-Revision');
+    const revision = /^[a-f0-9]{40}$/.test(reported || '') ? reported : null;
+    const out = projectSnapshot(data, clock());
+    cached = {data, revision, at:clock()};
+    return {...out, backend_revision:revision};
    }catch(error){until=clock()+10000;return {status:signal.aborted||error?.name==='TimeoutError'?'BACKEND_TIMEOUT':'INVALID_OR_UNAVAILABLE_SNAPSHOT',tokens:[]};}
   })();
   try{return await pending;}finally{pending=null;}

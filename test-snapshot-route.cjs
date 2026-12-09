@@ -4,10 +4,10 @@ const {once}=require('node:events'),{readFileSync}=require('node:fs');
 const {testServer}=require('./website-test-server.cjs');
 test('snapshot requires website auth, fixed read-only route and server-held backend key',async()=>{
  let calls=0;
- const server=testServer({password:'website-fixture',radarKey:'backend-fixture',request:async(url,opts)=>{
+ const server=testServer({password:'website-fixture',radarKey:'backend-fixture',revision:'a'.repeat(40),request:async(url,opts)=>{
   calls++;assert.equal(new URL(url).pathname,'/api/research/snapshot');
   assert.equal(opts.headers['X-Radar-Test-Key'],'backend-fixture');
-  return Response.json({status:'EMPTY',tokens:[]});
+  return Response.json({status:'EMPTY',tokens:[]},{headers:{'X-Radar-Backend-Revision':'b'.repeat(40)}});
  }});
  server.listen(0,'127.0.0.1');await once(server,'listening');
  const base='http://127.0.0.1:'+server.address().port;
@@ -17,7 +17,14 @@ test('snapshot requires website auth, fixed read-only route and server-held back
   assert.equal((await fetch(base+'/api/radar/snapshot?url=elsewhere',{headers})).status,400);
   assert.equal((await fetch(base+'/api/radar/snapshot',{headers,method:'POST'})).status,405);assert.equal(calls,0);
   const response=await fetch(base+'/api/radar/snapshot',{headers});
-  assert.equal(response.status,200);const text=await response.text();assert.ok(!text.includes('backend-fixture'));assert.equal(calls,1);
+  assert.equal(response.status,200);
+  const snapshot=await response.json();
+  assert.ok(!JSON.stringify(snapshot).includes('backend-fixture'));
+  assert.equal(snapshot.backend_revision,'b'.repeat(40));
+  assert.equal(snapshot.gateway_revision,'a'.repeat(40));
+  const cached=await (await fetch(base+'/api/radar/snapshot',{headers})).json();
+  assert.equal(cached.backend_revision,snapshot.backend_revision);
+  assert.equal(calls,1);
   const config=await (await fetch(base+'/config.js',{headers})).text();
   assert.match(config,/RADAR_READONLY_SNAPSHOT_ENABLED = true/);assert.ok(!config.includes('backend-fixture'));
  }finally{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
