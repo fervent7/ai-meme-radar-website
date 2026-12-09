@@ -430,6 +430,18 @@ try:
             assert page.get_by_text('Stored records for this mint only;',exact=False).is_visible()
             if w in (390,1440):
                 transfer_detail.screenshot(path=str(screenshots/f'stored-transfers-{w}.png'),animations='disabled')
+                def withheld_transfer(route):
+                    response=route.fetch()
+                    value=response.json()
+                    value['transfers'].append(dict(verification='UNAVAILABLE',
+                        reason='TRANSFER_PAYLOAD_UNAVAILABLE',observed_at_utc='2026-11-14T22:32:00Z'))
+                    route.fulfill(response=response,json=value)
+                page.route('**/api/radar/onchain-history?*',withheld_transfer)
+                page.get_by_role('button',name='Load finalized on-chain evidence').click()
+                page.get_by_text('Transfer withheld because the saved record could not be validated.',exact=False).wait_for()
+                expect(page.locator('.stored-transfer')).to_have_count(1)
+                expect(wallet.locator('.wallet-relationship-edge')).to_have_count(1)
+                page.unroute('**/api/radar/onchain-history?*',withheld_transfer)
                 def legacy_window(route):
                     response=route.fetch()
                     value=response.json()

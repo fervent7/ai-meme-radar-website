@@ -408,10 +408,15 @@
         if (label === 'Recorded token transfers (mint scope)' && sample.verification === 'VERIFIED') {
           const row = create('li');row.append(storedTransfer(sample));list.append(row);continue;
         }
+        const unavailable = sample.reason === 'TRANSFER_PAYLOAD_UNAVAILABLE'
+          ? 'Transfer withheld because the saved record could not be validated. Recorded '
+          : sample.reason === 'BLOCK_TIME_UNAVAILABLE'
+            ? 'Transfer withheld because its original block time is unavailable. Recorded '
+            : 'Unavailable · ';
         list.append(create('li', sample.verification === 'VERIFIED'
           ? describe(sample) + ' · Slot ' + sample.slot + ' · Block ' + sample.block_time_utc +
             ' · Recorded ' + sample.observed_at_utc + ' · ' + sample.source
-          : (sample.verification === 'ERROR' ? 'Error · Observation could not be verified · ' : 'Unavailable · ') + sample.observed_at_utc));
+          : (sample.verification === 'ERROR' ? 'Error · Observation could not be verified · ' : unavailable) + sample.observed_at_utc));
       }
       const heading=create('h5',label),content=rows.length?list:create('p','Unavailable');
       const view=label==='Holder distribution'?'holders':label==='Pool reserve history'?'liquidity':label==='Classified swaps'?'liquidity risk':'wallet-dna';

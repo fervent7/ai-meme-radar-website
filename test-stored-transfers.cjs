@@ -67,4 +67,19 @@ test('missing-time backend projection stays one unavailable row without hiding v
   assert.equal(out.transfers[1].verification,'UNAVAILABLE');
   assert.equal(out.transfers[1].movements,undefined);
   assert.equal(out.transfers[1].block_time_utc,undefined);
+  assert.equal(out.transfers[1].reason,'BLOCK_TIME_UNAVAILABLE');
+});
+
+test('withheld transfer diagnostics keep valid evidence and expose only a known reason',async()=>{
+  const d=fixture();
+  for(const reason of ['TRANSFER_PAYLOAD_UNAVAILABLE','private-corruption-detail']) {
+    d.token_transfers.push({...d.token_transfers[0],verification:'UNAVAILABLE',reason,payload:null});
+  }
+  const out=await run(d);
+  assert.equal(out.status,'READY');
+  assert.equal(out.transfers[0].verification,'VERIFIED');
+  assert.equal(out.transfers[1].reason,'TRANSFER_PAYLOAD_UNAVAILABLE');
+  assert.equal(out.transfers[1].movements,undefined);
+  assert.equal(out.transfers[2].reason,undefined);
+  assert.doesNotMatch(JSON.stringify(out),/private-corruption-detail/);
 });

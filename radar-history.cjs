@@ -230,7 +230,13 @@ function projectOnchain(data, target) {
         throw Error('Invalid on-chain observation');
       }
       const observed = { observed_at_utc: row.observed_at_utc, verification: row.verification };
-      if (row.verification !== 'VERIFIED') return observed;
+      if (row.verification !== 'VERIFIED') {
+        if (kind === 'token_transfers' && row.verification === 'UNAVAILABLE' &&
+            ['BLOCK_TIME_UNAVAILABLE', 'TRANSFER_PAYLOAD_UNAVAILABLE'].includes(row.reason)) {
+          observed.reason = row.reason;
+        }
+        return observed;
+      }
       const source = new URL(row.source);
       const chainTime = blockTime(row.payload);
       if (source.protocol !== 'https:' || source.username || source.password ||
