@@ -10,14 +10,20 @@ function model(history,now=Date.now()){
  const unavailable=reason=>({status:'UNAVAILABLE',reason,rows:[]});const scope=history?.reserve_scope;
  if(scope?.chain!=='solana'||!address(scope.token_address)||!address(scope.pool_address))return unavailable('Exact Solana token/pool context unavailable.');
  if(!Array.isArray(history.reserves)||history.reserves.length>24||!Number.isFinite(now))return unavailable('Bounded saved reserve history unavailable.');
- const rows=[],seen=new Map();let omitted=0;
+ const rows=[],seen=new Map();let omitted=0,amountsWithheld=0;
  try{for(const r of history.reserves){
-  if(r.verification!=='VERIFIED'){omitted++;continue;}
+  if(r.verification!=='VERIFIED'){omitted++;if(r.reason==='RESERVE_AMOUNT_UNAVAILABLE')amountsWithheld++;continue;}
   const block=instant(r.block_time_utc),recorded=instant(r.observed_at_utc),limit=BigInt(Math.floor(now))*1000n;
   if(r.protocol!=='raydium-cpmm'||!Number.isSafeInteger(r.slot)||r.slot<1||block===null||recorded===null||block>recorded||recorded>limit||block>limit)throw Error('Invalid or future reserve clocks/slot.');
   const source=new URL(r.source);if(source.protocol!=='https:'||source.username||source.password||source.origin!==r.source)throw Error('Invalid reserve source.');
   if(!Array.isArray(r.vaults)||r.vaults.length!==2||new Set(r.vaults.map(v=>v.mint)).size!==2||!r.vaults.some(v=>v.mint===scope.token_address))throw Error('Invalid reserve mint identity.');
-  const vaults=r.vaults.map(v=>{if(!address(v.mint)||!Number.isInteger(v.decimals)||v.decimals<0||v.decimals>255||(v.address!==null&&!address(v.address)))throw Error('Invalid vault identity.');raw(v.reserve_raw);return {...v};}).sort((a,b)=>a.mint<b.mint?-1:1);
+  const vaults=r.vaults.map(v=>{
+   if(!address(v.mint)||!Number.isInteger(v.decimals)||v.decimals<0||v.decimals>255||
+      (v.address!==null&&!address(v.address)))throw Error('Invalid vault identity.');
+   const reserve=raw(v.reserve_raw);
+   if(v.balance_raw!=null&&reserve>raw(v.balance_raw))throw Error('Reserve exceeds recorded vault balance.');
+   return {...v};
+  }).sort((a,b)=>a.mint<b.mint?-1:1);
   if(vaults[0].address!==null&&vaults[0].address===vaults[1].address)throw Error('Duplicate reserve vault.');
   if(r.configuration!==null&&!address(r.configuration))throw Error('Invalid pool configuration.');
   const key=r.source+'|'+r.slot,fingerprint=JSON.stringify([r.configuration,vaults,r.block_time_utc]);
@@ -25,7 +31,7 @@ function model(history,now=Date.now()){
   rows.push({...r,vaults,block,recorded});
  }}catch(e){return {status:'HELD',reason:e.message,rows:[]};}
  rows.sort((a,b)=>a.slot-b.slot||(a.block<b.block?-1:a.block>b.block?1:0));
- return {status:rows.length?'SAVED':'UNAVAILABLE',reason:rows.length?'Historical producer assertions only.':'No verified reserve snapshots supplied.',scope,rows,omitted};
+ return {status:rows.length?'SAVED':'UNAVAILABLE',reason:rows.length?'Historical producer assertions only.':'No verified reserve snapshots supplied.',scope,rows,omitted,amountsWithheld};
 }
 function compare(data,start,end){
  const held=reason=>({status:'HELD',reason});if(data.status!=='SAVED')return held(data.reason);
@@ -46,6 +52,7 @@ function mount(container,history){
  host.append(el('h5','Pool reserve history · fee-adjusted saved amounts'),el('p','Exact Raydium CPMM pool snapshots. Reserve changes are net differences, not classified withdrawals, deposits, swaps or liquidity drains. Executable depth, quotes and price impact remain unavailable. No refresh or trade action.'));
  const data=model(history);container.append(host);
  if(data.scope?.synthetic_example)host.append(el('strong','SYNTHETIC CONTRACT EXAMPLE — NOT GENUINE CHAIN ACCEPTANCE'));
+ if(data.amountsWithheld)host.append(el('p',data.amountsWithheld+' saved reserve record(s) withheld because the vault amounts could not be reconciled.'));
  if(data.status!=='SAVED'){host.append(el('p',data.status+' · '+data.reason));return;}
  host.append(el('p','Solana · Mint '+data.scope.token_address+' · Pool '+data.scope.pool_address+' · '+data.omitted+' unavailable/error records omitted from chart.'));
  const controls=el('div');controls.className='reserve-selectors';const selects=[];
@@ -55,7 +62,16 @@ function mount(container,history){
  const provenance=el('p'),status=el('p'),chart=el('div'),detail=el('p');status.setAttribute('role','status');status.setAttribute('aria-live','polite');detail.setAttribute('role','status');detail.className='reserve-record-detail';chart.className='reserve-history-chart';host.append(provenance,status,el('p','Chart includes only the selected source, vault, configuration and decimals. Gaps are unavailable; missing amounts are never zero.'),chart,detail);
  const scroll=el('div');scroll.className='evidence-table-scroll';scroll.tabIndex=0;scroll.setAttribute('role','region');scroll.setAttribute('aria-label','Scrollable reserve comparison');const table=el('table');table.className='saved-evidence-table';const cap=el('caption','Exact fee-adjusted reserve comparison · each mint separately'),head=el('thead'),line=el('tr');for(const t of ['Mint / vault','Baseline raw','Comparison raw','Net raw change','Net token-unit change','Percent change']){const th=el('th',t);th.scope='col';line.append(th);}head.append(line);const body=el('tbody');table.append(cap,head,body);scroll.append(table);host.append(scroll);
  let selected=0;
- function inspect(){const r=data.rows[selected],v=r.vaults.find(v=>v.mint===mint.value);detail.textContent='Slot '+r.slot+' · Block '+r.block_time_utc+' · Recorded '+r.observed_at_utc+' · '+r.source+' · Configuration '+(r.configuration||'Unavailable')+' · Vault '+(v?.address||'Unavailable')+' · Mint '+mint.value+' · Reserve '+(v?v.reserve_raw+' raw / '+units(v.reserve_raw,v.decimals):'Unavailable');}
+ function inspect(){
+  const record=data.rows[selected],vault=record.vaults.find(v=>v.mint===mint.value);
+  const reserve=vault?vault.reserve_raw+' raw / '+units(vault.reserve_raw,vault.decimals):'Unavailable';
+  const balance=vault?.balance_raw;
+  const accounting=balance==null?'Gross vault balance unavailable.':
+   'Gross vault balance '+balance+' raw · Excluded from reserve '+String(raw(balance)-raw(vault.reserve_raw))+' raw';
+  detail.textContent='Slot '+record.slot+' · Block '+record.block_time_utc+' · Recorded '+record.observed_at_utc+
+   ' · '+record.source+' · Configuration '+(record.configuration||'Unavailable')+' · Vault '+(vault?.address||'Unavailable')+
+   ' · Mint '+mint.value+' · Reserve '+reserve+' · '+accounting;
+ }
  function draw(){
   const a=data.rows[Number(baseline.value)],b=data.rows[Number(end.value)];provenance.textContent='Baseline slot '+a.slot+' · '+a.source+' · Block '+a.block_time_utc+' · Recorded '+a.observed_at_utc+' | Comparison slot '+b.slot+' · '+b.source+' · Block '+b.block_time_utc+' · Recorded '+b.observed_at_utc;
   const result=compare(data,Number(baseline.value),Number(end.value));status.textContent=result.status+' · '+(result.reason||'Net saved reserve changes over '+result.elapsed_seconds+' whole seconds; no event classification.');body.replaceChildren();

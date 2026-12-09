@@ -231,8 +231,10 @@ function projectOnchain(data, target) {
       }
       const observed = { observed_at_utc: row.observed_at_utc, verification: row.verification };
       if (row.verification !== 'VERIFIED') {
-        if (kind === 'token_transfers' && row.verification === 'UNAVAILABLE' &&
-            ['BLOCK_TIME_UNAVAILABLE', 'TRANSFER_PAYLOAD_UNAVAILABLE'].includes(row.reason)) {
+        const knownTransferReason = kind === 'token_transfers' &&
+          ['BLOCK_TIME_UNAVAILABLE', 'TRANSFER_PAYLOAD_UNAVAILABLE'].includes(row.reason);
+        const knownReserveReason = kind === 'pool_reserves' && row.reason === 'RESERVE_AMOUNT_UNAVAILABLE';
+        if (row.verification === 'UNAVAILABLE' && (knownTransferReason || knownReserveReason)) {
           observed.reason = row.reason;
         }
         return observed;
@@ -301,7 +303,11 @@ function projectOnchain(data, target) {
     return { protocol:value.protocol, configuration:value.configuration??null, vaults: value.vaults.map(vault => {
       if (!validAddress('solana', vault.mint) || !Number.isInteger(vault.decimals) ||
           vault.decimals < 0 || vault.decimals > 255) throw Error('Invalid vault evidence');
-      return { address:vault.address??null, mint: vault.mint, reserve_raw: raw(vault.reserve_raw), decimals: vault.decimals };
+      const reserve = raw(vault.reserve_raw);
+      const balance = Object.hasOwn(vault, 'balance_raw') ? raw(vault.balance_raw) : null;
+      if (balance !== null && BigInt(reserve) > BigInt(balance)) throw Error('Invalid reserve accounting');
+      return { address:vault.address??null, mint:vault.mint, reserve_raw:reserve,
+        balance_raw:balance, decimals:vault.decimals };
     }) };
   });
   const scope = 'STORED_MINT_RECORDS_NOT_POOL_ATTRIBUTED';

@@ -16,7 +16,8 @@ try:
  with sync_playwright() as p:
   browser=p.chromium.launch()
   for width in (1280,1440,1920,768,1024,360,390):
-   context=browser.new_context(viewport={'width':width,'height':1000},http_credentials={'username':'reviewer','password':'reserve-fixture'});requests=[];external=[]
+   context=browser.new_context(viewport={'width':width,'height':1000},has_touch=width<=390,
+                               http_credentials={'username':'reviewer','password':'reserve-fixture'});requests=[];external=[]
    def route(r):
     if r.request.url.startswith(origin+'/'):r.continue_()
     else:external.append(r.request.url);r.abort()
@@ -40,8 +41,12 @@ try:
    if overflowing:
     page.keyboard.press('ArrowRight');page.wait_for_timeout(100);assert scroll.evaluate('e=>e.scrollLeft>0');scroll.evaluate('e=>e.scrollLeft=0')
    assert region.locator('tbody td').nth(1).evaluate('e=>getComputedStyle(e).whiteSpace')=='nowrap'
-   before=len(requests);button=region.get_by_role('button',name='Inspect reserve slot 100',exact=True);button.focus();page.keyboard.press('Enter');expect(button).to_be_focused()
+   before=len(requests);button=region.get_by_role('button',name='Inspect reserve slot 100',exact=True)
+   if width<=390:button.tap()
+   else:
+    button.focus();page.keyboard.press('Enter');expect(button).to_be_focused()
    expect(region.locator('.reserve-record-detail')).to_contain_text('9007199254740993 raw');expect(region.locator('.reserve-record-detail')).to_contain_text('Vault '+'D'*43)
+   expect(region.locator('.reserve-record-detail')).to_contain_text('Gross vault balance 9007199254741000 raw · Excluded from reserve 7 raw')
    region.get_by_label('Reserve baseline',exact=True).select_option('2');expect(region.locator('tbody tr')).to_have_count(0);expect(region).to_contain_text('Comparison requires increasing slots')
    region.get_by_label('Reserve baseline',exact=True).select_option('0');region.get_by_label('Reserve chart mint',exact=True).select_option('So11111111111111111111111111111111111111112')
    expect(region.locator('.reserve-record-detail')).to_contain_text('1500000000 raw')

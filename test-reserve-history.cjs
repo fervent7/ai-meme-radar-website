@@ -13,6 +13,25 @@ test('legacy records inspect amounts but cannot assert comparable vault/config i
  const legacy=structuredClone(fixture);for(const r of legacy.reserves){delete r.payload.configuration;for(const v of r.payload.vaults)delete v.address;}
  const data=model(await run(legacy));assert.equal(data.status,'SAVED');assert.equal(compare(data,0,1).status,'UNAVAILABLE');assert.equal(data.rows[0].vaults[0].reserve_raw,'9007199254740993');
 });
+test('gross balance proves an upper bound and unavailable reserve rows remain explicit',async()=>{
+ const good=await run(fixture);
+ assert.equal(good.reserves[0].vaults[0].balance_raw,'9007199254741000');
+ const corrupt=structuredClone(fixture);
+ corrupt.reserves[1].payload.vaults[0].balance_raw='1';
+ await assert.rejects(()=>run(corrupt),/Invalid reserve accounting/);
+ const projected=structuredClone(fixture);
+ Object.assign(projected.reserves[1],{verification:'UNAVAILABLE',reason:'RESERVE_AMOUNT_UNAVAILABLE',payload:null});
+ delete projected.reserves[2].payload.vaults[0].balance_raw;
+ const out=await run(projected);
+ assert.equal(out.reserves[1].reason,'RESERVE_AMOUNT_UNAVAILABLE');
+ assert.equal(out.reserves[2].vaults[0].balance_raw,null);
+ const data=model(out);
+ assert.equal(data.amountsWithheld,1);
+ assert.equal(data.rows.length,2);
+ const tampered=structuredClone(good);
+ tampered.reserves[0].vaults[0].balance_raw='1';
+ assert.equal(model(tampered).status,'HELD');
+});
 test('outer identity and malformed claimed vault/configuration fail closed at gateway',async()=>{
  for(const change of [x=>x.pool_address='C'.repeat(43),x=>x.reserves[0].pool_address='C'.repeat(43),x=>x.reserves[0].payload.configuration='0'.repeat(43),x=>x.reserves[0].payload.vaults[0].address='0'.repeat(43),x=>x.reserves[0].payload.vaults[1].address=x.reserves[0].payload.vaults[0].address,x=>x.reserves[0].payload.vaults[0].reserve_raw=9007199254740992]){
   const data=structuredClone(fixture);change(data);await assert.rejects(()=>run(data));
