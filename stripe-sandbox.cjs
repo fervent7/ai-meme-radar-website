@@ -21,6 +21,51 @@ function createSandboxBilling({env,store,resolveUser,clock=()=>Math.floor(Date.n
  if(Stripe.PACKAGE_VERSION!=='23.2.0')throw Error('SDK_VERSION_NOT_VALIDATED');
  let queue=Promise.resolve();const pending=new Map(),last=new Map();
  const customer=uid=>{const value=store.customer(uid);if(!value)throw Error('CUSTOMER_MAPPING_REQUIRED');return value;};
+ function paidPeriod(sub, now){
+  const items=sub.items?.data;let plan='free',until=0;
+  if(Array.isArray(items)&&items.length===1){
+   const item=items[0],price=item.price;
+   const tier=Object.keys(config.prices).find(k=>config.prices[k]===price?.id);
+   until=item.current_period_end;
+   if(tier&&item.quantity===1&&price.livemode===false&&price.active===true&&price.type==='recurring'&&price.currency==='eur'&&price.recurring?.interval==='month'&&price.recurring?.interval_count===1&&price.unit_amount===SANDBOX_AMOUNTS[tier]&&sub.status==='active'&&!sub.pause_collection&&sub.latest_invoice?.status==='paid'&&Number.isSafeInteger(until)&&until>now)plan=tier;
+  }
+  return {plan,until};
+ }
+ function takeRequestSlot(account,now){
+  for(const [id,stamp] of last)if(now-stamp>60)last.delete(id);
+  if(last.size>=256||pending.size>=2)return 'SANDBOX_BUDGET';
+  if(last.has(account)&&now-last.get(account)<30)return 'SANDBOX_COOLDOWN';
+  last.set(account,now);
+  return null;
+ }
+ async function accountPlan(uid, mappedCustomer){
+  const now=clock(),plan=store.access(uid,now);
+  if(plan!=='free'||!mappedCustomer)return plan;
+  const previous=store.paidState(uid);
+  if(!previous||!Object.hasOwn(config.prices,previous.plan)||previous.until<=now||
+      previous.verified>now||!/^sub_[a-zA-Z0-9]+$/.test(previous.subscription||''))return 'free';
+
+  const key='account-refresh:'+uid;
+  if(!pending.has(key)){
+   if(takeRequestSlot(key,now))return 'free';
+   const refresh=(async()=>{
+    try{
+     const sub=await stripe.subscriptions.retrieve(previous.subscription,{expand:['latest_invoice']});
+     if(sub.id!==previous.subscription||sub.livemode!==false||
+        sub.customer!==mappedCustomer||store.customer(uid)!==mappedCustomer||
+        (sub.metadata?.radar_user_id&&sub.metadata.radar_user_id!==uid))return;
+     const checkedAt=clock(),period=paidPeriod(sub,checkedAt);
+     // A read may confirm an existing paid period. Only a signed webhook may change it.
+     if(period.plan===previous.plan&&period.until===previous.until)
+      store.refreshPaidState(previous,checkedAt);
+    }catch{/* Leave stale evidence unverified. */}
+   })().finally(()=>pending.delete(key));
+   pending.set(key,refresh);
+  }
+  await pending.get(key);
+  return store.access(uid,clock());
+ }
+
  async function canonical(event,digest){
   if(store.seen(event.id,digest))return;
   const object=event.data?.object;
@@ -51,13 +96,7 @@ function createSandboxBilling({env,store,resolveUser,clock=()=>Math.floor(Date.n
   }
   if(!uid||(sub.metadata?.radar_user_id&&sub.metadata.radar_user_id!==uid))throw Error('CUSTOMER_MAPPING_REQUIRED');
   if(!binding&&store.intent(uid)&&!store.hasSubscription(uid))throw Error('CHECKOUT_COMPLETION_REQUIRED');
-  const items=sub.items?.data;let plan='free',until=0;
-  if(Array.isArray(items)&&items.length===1){
-   const item=items[0],price=item.price;
-   const tier=Object.keys(config.prices).find(k=>config.prices[k]===price?.id);
-   until=item.current_period_end;
-   if(tier&&item.quantity===1&&price.livemode===false&&price.active===true&&price.type==='recurring'&&price.currency==='eur'&&price.recurring?.interval==='month'&&price.recurring?.interval_count===1&&price.unit_amount===SANDBOX_AMOUNTS[tier]&&sub.status==='active'&&!sub.pause_collection&&sub.latest_invoice?.status==='paid'&&Number.isSafeInteger(until)&&until>clock())plan=tier;
-  }
+  const {plan,until}=paidPeriod(sub,clock());
   if(binding&&plan!==binding.plan)throw Error('CHECKOUT_PLAN_MISMATCH');
   store.apply(event,digest,{uid,subscription:id,plan,until:Number.isSafeInteger(until)?until:0},clock(),binding);
  }
@@ -84,7 +123,8 @@ function createSandboxBilling({env,store,resolveUser,clock=()=>Math.floor(Date.n
    // Trusted identities can inspect Free Research before any Stripe customer exists.
    if(url.pathname==='/api/billing/account'){
     if(req.method!=='GET')return json(405,{status:'METHOD_NOT_ALLOWED'});
-    const mapped=!!store.customer(uid),plan=mapped?store.access(uid,clock()):'free';
+    const mappedCustomer=store.customer(uid),plan=await accountPlan(uid,mappedCustomer);
+    const mapped=!!mappedCustomer;
     if(!Object.hasOwn(TIERS,plan))throw Error('INVALID_ACCOUNT_PLAN');
     const checkoutState=store.hasSubscription(uid)?'SUBSCRIPTION_RECORDED':store.intent(uid)?'CHECKOUT_AWAITING_RECONCILIATION':'NO_CHECKOUT_RECORDED';
     return json(200,{test_mode:true,plan,features:[...new Set([...TIERS.free,...TIERS[plan]])],critical_risk_warnings:true,customer_mapped:mapped,checkout_state:checkoutState,product_access_verified:false});
@@ -108,10 +148,8 @@ function createSandboxBilling({env,store,resolveUser,clock=()=>Math.floor(Date.n
    if(url.pathname.endsWith('/checkout')&&store.hasSubscription(uid))return json(409,{status:'EXISTING_SUBSCRIPTION_USE_PORTAL'});
    const key=hash(JSON.stringify([uid,url.pathname,plan,nonce]));
    if(pending.has(key)){const session=await pending.get(key);return json(200,{test_mode:true,url:session.url});}
-   for(const[id,stamp]of last)if(clock()-stamp>60)last.delete(id);
-   if(last.size>=256||pending.size>=2)return json(429,{status:'SANDBOX_BUDGET'});
-   if(last.has(uid)&&clock()-last.get(uid)<30)return json(429,{status:'SANDBOX_COOLDOWN'});
-   last.set(uid,clock());
+   const hold=takeRequestSlot(uid,clock());
+   if(hold)return json(429,{status:hold});
    const task=(async()=>{
     let session;
     if(url.pathname.endsWith('/portal'))session=await stripe.billingPortal.sessions.create({customer:cus,return_url:config.origin+'/research.html'},{idempotencyKey:key});

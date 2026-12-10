@@ -17,7 +17,12 @@ async function fixture(t){
   else if(u.pathname==='/v1/checkout/sessions')body={id:['cs','test','fixture'].join('_'),livemode:false,url:'https://checkout.stripe.com/c/pay/fixture'};
   else if(u.pathname==='/v1/checkout/sessions/cs_test_fixture')body=state.session;
   else if(u.pathname==='/v1/billing_portal/sessions')body={id:'bps_fixture',url:'https://billing.stripe.com/p/session/fixture'};
-  else if(u.pathname.startsWith('/v1/subscriptions/'))body=state.sub;
+  else if(u.pathname.startsWith('/v1/subscriptions/')){
+   body=structuredClone(state.sub);
+   const beforeReply=state.beforeSubscriptionReply;
+   state.beforeSubscriptionReply=null;
+   if(beforeReply)await beforeReply();
+  }
   else if(u.pathname==='/v1/invoices')body={data:[{id:'in_fixture',customer:'cus_fixtureAlice',livemode:false,status:'paid',currency:'eur'}],has_more:false};
   else throw Error('Unexpected SDK request');
   return Response.json(body);
@@ -94,8 +99,42 @@ test('read-only account view isolates trusted identities, requires no customer f
  const free=await get('free-fixture');assert.equal(free.customer_mapped,false);assert.equal(project(free).name,'Free Research');assert.equal(f.state.requests.length,0);
  assert.equal((await fetch(f.origin+'/api/billing/account',{headers:{...f.headers,'x-fixture-user':'unknown'}})).status,403);
  await f.event('evt_account','customer.subscription.updated');assert.equal(project(await get('alice')).name,'Intelligence Pro');assert.equal(project(await get('bob')).name,'Free Research');assert.equal(f.state.requests.length,1);
- f.state.now+=301;assert.equal(project(await get('alice')).name,'Free Research');assert.equal(f.state.requests.length,1);
+ f.state.now += 301;
+ const renewed = await Promise.all([get('alice'), get('alice')]);
+ assert.ok(renewed.every(result => project(result).name === 'Intelligence Pro'));
+ assert.equal(f.state.requests.length, 2);
+ assert.equal(project(await get('alice')).name, 'Intelligence Pro');
+ assert.equal(f.state.requests.length, 2);
+ f.restart();
+ assert.equal(project(await get('alice')).name, 'Intelligence Pro');
+ assert.equal(f.state.requests.length, 2);
+ f.state.now += 301;
+ f.state.sub.latest_invoice.status = 'open';
+ assert.equal(project(await get('alice')).name, 'Free Research');
+ assert.equal(project(await get('alice')).name, 'Free Research');
+ assert.equal(f.state.requests.length, 3);
  assert.throws(()=>project({...free,plan:'studio'}));assert.throws(()=>project({...free,features:['automation','critical_risk_warnings']}));assert.throws(()=>project({...free,test_mode:false}));
+});
+
+test('a concurrent signed revocation wins over a stale paid-account read',async t=>{
+ const f=await fixture(t);
+ const get=async()=>await (await fetch(f.origin+'/api/billing/account',{headers:f.headers})).json();
+ assert.equal((await f.event('evt_active','customer.subscription.updated')).status,200);
+ f.state.now += 301;
+
+ let markStarted, releaseResponse;
+ const started=new Promise(resolve=>{markStarted=resolve;});
+ const released=new Promise(resolve=>{releaseResponse=resolve;});
+ f.state.beforeSubscriptionReply=async()=>{markStarted();await released;};
+ const refresh=get();
+ try{
+  await started;
+  f.state.sub.status='canceled';
+  assert.equal((await f.event('evt_revoke','customer.subscription.deleted')).status,200);
+ }finally{releaseResponse();}
+ assert.equal((await refresh).plan,'free');
+ assert.equal((await get()).plan,'free');
+ assert.equal(f.state.requests.length,3);
 });
 
 test('mapped customer cannot start a second checkout after restart before first settlement',async t=>{

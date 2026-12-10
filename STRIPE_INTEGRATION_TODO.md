@@ -181,8 +181,11 @@ per-user cooldown. No raw event bodies, email, keys or provider responses logged
 - Event ID/digest and entitlement commit in one SQLite transaction. Duplicate
   delivery/restart is idempotent; stale event timestamps cannot restore revoked
   access, equal-time conflicting state holds, failed write rolls back both rows.
-- Fixture entitlement reads expire after300seconds without verified reconciliation;
-  usage events are idempotent internal counters, not billable Stripe usage calls.
+- After 300 seconds, a sandbox account read can revalidate an existing paid
+  period with one coalesced Stripe subscription lookup. The subscription, owner,
+  tier and paid period must still match. Only a signed webhook can grant or
+  change access, and a concurrent webhook wins over an older read. Failed
+  revalidation displays Free Research. Usage events remain internal counters.
 
 124 local Node checks passed, including6 new SDK/real HTTP server/real SQLite
 fixture tests. Covered raw signature/tampering, live and malformed price rejection,

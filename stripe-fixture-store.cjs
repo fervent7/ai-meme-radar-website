@@ -67,8 +67,16 @@ class FixtureStore{
    this.db.exec('COMMIT');return true;
   }catch(e){this.db.exec('ROLLBACK');throw e;}
  }
- hasSubscription(uid){return !!this.db.prepare('SELECT subscription FROM access WHERE uid=?').get(uid)?.subscription;}
- access(uid,now){const row=this.db.prepare('SELECT * FROM access WHERE uid=?').get(uid);return row&&row.until>now&&now>=row.verified&&now-row.verified<=300?row.plan:'free';}
+ hasSubscription(uid){return !!this.paidState(uid)?.subscription;}
+ paidState(uid){return this.db.prepare('SELECT * FROM access WHERE uid=?').get(uid);}
+ access(uid,now){const row=this.paidState(uid);return row&&row.until>now&&now>=row.verified&&now-row.verified<=300?row.plan:'free';}
+ refreshPaidState(previous, now){
+  // A concurrent webhook owns any changed subscription, tier, period or verification.
+  this.db.prepare(`UPDATE access SET verified=? WHERE uid=? AND subscription=? AND plan=?
+    AND until=? AND event_time=? AND verified=? AND until>? AND verified<=?`)
+    .run(now,previous.uid,previous.subscription,previous.plan,previous.until,
+         previous.event_time,previous.verified,now,now);
+ }
  recordUsage(uid,feature,key,units){
   if(!['history','alerts','exports','automation','api'].includes(feature)||!this.customer(uid)||!/^[-a-zA-Z0-9]{1,80}$/.test(key)||!Number.isSafeInteger(units)||units<1||units>1000)throw Error('INVALID_USAGE');
   this.db.exec('BEGIN IMMEDIATE');
