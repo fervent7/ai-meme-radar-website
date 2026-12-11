@@ -48,6 +48,14 @@ try:
      if name=='index.html':
       expect(page.get_by_role('img', name='AI Meme Radar multichain evidence architecture')).to_be_visible()
       expect(page.locator('#network-caption')).to_contain_text('Target network coverage')
+      canvas = page.locator('#platform-network')
+      expect(canvas).to_be_visible()
+      assert canvas.evaluate('''(el) => {
+        const pixels = el.getContext('2d').getImageData(0, 0, el.width, el.height).data;
+        return pixels.some((channel, index) => index % 4 === 3 && channel > 0);
+      }''')
+      architecture = page.get_by_role('link', name='Explore the architecture')
+      expect(architecture).to_have_attribute('href', 'roadmap.html#architecture')
       assert page.locator('.research-visuals article svg').count() == 3
       reduced = page.locator('.network-sweep')
       assert reduced.evaluate('(el) => getComputedStyle(el).animationName') == 'network-sweep'
@@ -109,6 +117,14 @@ try:
       page.get_by_role('link',name='Give developer feedback').click()
       expect(page.get_by_role('link',name='Ask in Telegram')).to_have_attribute('href','https://t.me/AIMemeRadarCommunity')
       expect(page.get_by_role('link',name='Follow updates on X')).to_have_attribute('href','https://x.com/aimemeradar')
+     if name=='roadmap.html':
+      topology = page.locator('#architecture')
+      expect(topology.get_by_role('heading')).to_have_text('How research evidence reaches the terminal')
+      summary = topology.get_by_text('Rules and delivery', exact=True)
+      summary.focus()
+      summary.press('Enter')
+      expect(topology.get_by_role('link', name='Open Automation Studio')).to_be_visible()
+      topology.screenshot(path=str(shots/f'redesign-architecture-{width}.png'), animations='disabled')
      if name=='products.html':
       expect(page.get_by_text('Checkout and paid access are unavailable.',exact=False)).to_be_visible()
       assert page.locator('#account-review button').count()==0

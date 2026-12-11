@@ -2,7 +2,7 @@
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const PAGES=['index.html','research.html','developers.html','community.html','products.html','intelligence.html',
  'liquidity.html','roadmap.html','investors.html','automation.html','future.html'];
-const FILES=[...PAGES,'public-evidence-comparison.js','styles.css','pvi.css','site.js','ecosystem.js','future-workspace.js',
+const FILES=[...PAGES,'public-evidence-comparison.js','platform-network.js','styles.css','pvi.css','site.js','ecosystem.js','future-workspace.js',
  'passport-preview.js','roadmap-inspector.js','passport-preview-fixture.json','site.webmanifest',
  'brand-wordmark.webp','brand-icon-64.png','brand-icon-192.png','brand-icon-512.png'];
 function replaceSection(html, boundary, replacement) {
@@ -15,7 +15,6 @@ function informationalHome(html){
   '<section id="radar" class="wrap page-note" aria-labelledby="release-service-status"><h2 id="release-service-status">Research preview</h2><p>Compare saved holder observations you already have. Live token lookup, wallet monitoring, alerts and Passport issuance are in development.</p><a href="research.html">Compare holder observations →</a></section>\n')
   .replace('Research Before Risk · Review build','Research Before Risk')
   .replace('Research a token','Compare holder observations')
-  .replace('Explore the product system','Explore the research tools')
   .replace('In development. This review build is not a public service launch. Live coverage depends on verified backend evidence.','Use the free research worksheet with your own observations. Live multichain intelligence is in development.')
   .replace('Multichain intelligence for people who need more than a token chart. Investigate holders, wallet movements, liquidity and security—with a source, time and clear limit for every finding.',
    'Compare how holder counts changed between two observations, keep the original timestamps and source, and copy a record for your own research.');
