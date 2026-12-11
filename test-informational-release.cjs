@@ -1,17 +1,41 @@
 'use strict';
-const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
-const {build,FILES,informationalHome}=require('./build-informational-release.cjs');
-test('candidate uses exact asset allowlist, isolated config and explicit release boundary',()=>{
- const root=fs.mkdtempSync(path.join(os.tmpdir(),'radar-info-')),source=path.join(root,'source'),output=path.join(root,'candidate');
- try{fs.mkdirSync(source);for(const name of FILES)fs.writeFileSync(path.join(source,name),name==='index.html'?'<body><script src="app.js" defer></script><section class="metrics wrap dashboard-workspace"><section>old live</section></section><section class="wrap community-panel">community</section><a href="https://github.com/fervent7/ai-meme-radar/actions/runs/1">private evidence</a><a href="https://github.com/fervent7/ai-meme-radar-website/pull/3">public review</a></body>':'fixture');
- const m=build(output,{source,revision:'a'.repeat(40)});const html=fs.readFileSync(path.join(output,'index.html'),'utf8');
- assert.doesNotMatch(html,/old live|src="app.js"/);assert.match(html,/launch gate: not passed/);assert.match(html,/community/);assert.doesNotMatch(html,/href="https:\/\/github.com\/fervent7\/ai-meme-radar\//);assert.match(html,/requires owner access/);assert.match(html,/ai-meme-radar-website\/pull/);
- assert.equal(m.live_radar_connection,false);assert.equal(m.deployment_authorized,false);assert.equal(m.private_bot_included,false);
- assert.equal(Object.keys(m.files).length,FILES.length);assert.match(fs.readFileSync(path.join(output,'config.js'),'utf8'),/RADAR_API_BASE = ""/);
- assert.throws(()=>build(output,{source}));
- }finally{fs.rmSync(root,{recursive:true,force:true});}
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const { build, FILES, informationalHome } = require('./build-informational-release.cjs');
+
+test('public package includes its working assets and excludes hosted clients', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'radar-info-'));
+  const output = path.join(root, 'candidate');
+  try {
+    const manifest = build(output, { revision: 'a'.repeat(40) });
+    const read = name => fs.readFileSync(path.join(output, name), 'utf8');
+    assert.match(read('index.html'), /Compare holder observations/);
+    assert.doesNotMatch(read('index.html'), /id="refresh"|src="app.js"|ai-meme-radar\/actions/);
+    assert.match(read('research.html'), /id="public-comparison"/);
+    assert.match(read('developers.html'), /radar\.local-holder-comparison\.v1/);
+    assert.match(read('community.html'), /Registration is currently closed/);
+    assert.doesNotMatch(read('products.html'), /Check sandbox account/);
+    assert.doesNotMatch(read('automation.html'), /id="ruleForm"/);
+    assert.ok(!FILES.some(name => /^(app|config|account-review|automation|developer-portal)\.js$|server|test-|\.py$|^evidence/.test(name)));
+    assert.equal(manifest.live_radar_connection, false);
+    assert.equal(manifest.early_access_registration, false);
+    assert.equal(manifest.private_bot_included, false);
+    assert.deepEqual(Object.keys(manifest.files), FILES);
+    for (const name of FILES) {
+      const bytes = fs.readFileSync(path.join(output, name));
+      assert.equal(manifest.files[name], crypto.createHash('sha256').update(bytes).digest('hex'));
+    }
+    assert.throws(() => build(output), { code: 'EEXIST' });
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });
-test('unexpected home boundaries fail closed rather than silently changing release scope',()=>{
- assert.throws(()=>informationalHome('<body>different structure</body>'),/HOME_BOUNDARY_NOT_FOUND/);
- assert.ok(!FILES.some(n=>/server|test-|\.py$|^evidence/.test(n)));
+
+test('unexpected home structure fails closed', () => {
+  assert.throws(() => informationalHome('<body>different structure</body>'), /PUBLIC_RELEASE_BOUNDARY_NOT_FOUND/);
 });

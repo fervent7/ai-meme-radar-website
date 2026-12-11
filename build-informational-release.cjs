@@ -1,26 +1,99 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
-const FILES=['account-review.js','reserve-history-workspace.js','holder-distribution.js','future.html','future-workspace.js','saved-holder-workspace.js','saved-risk-inspector.js','developers.html','developer-portal.js','saved-evidence-workbench.js','automation.html','automation.js','index.html','research.html','intelligence.html','liquidity.html','roadmap.html','community.html','products.html','investors.html',
- 'styles.css','pvi.css','site.js','app.js','config.js','ecosystem.js','market-identity.js','cached-history.js','saved-history-search.js','unified-search.js','wallet-network.js','holder-history.js',
- 'research-workspace.js','passport-preview.js','roadmap-inspector.js','research-copy.js','passport-preview-fixture.json','site.webmanifest',
+const PAGES=['index.html','research.html','developers.html','community.html','products.html','intelligence.html',
+ 'liquidity.html','roadmap.html','investors.html','automation.html','future.html'];
+const FILES=[...PAGES,'public-evidence-comparison.js','styles.css','pvi.css','site.js','ecosystem.js','future-workspace.js',
+ 'passport-preview.js','roadmap-inspector.js','passport-preview-fixture.json','site.webmanifest',
  'brand-wordmark.webp','brand-icon-64.png','brand-icon-192.png','brand-icon-512.png'];
-function informationalHome(html){
- const start=html.indexOf('<section class="metrics wrap dashboard-workspace"'),end=html.indexOf('<section class="wrap community-panel"');
- if(start<0||end<start)throw Error('HOME_BOUNDARY_NOT_FOUND');
- return (html.slice(0,start)+'<section id="radar" class="wrap page-note" aria-labelledby="release-service-status"><h2 id="release-service-status">Research service launch gate: not passed</h2><p>This informational candidate does not connect to the Radar worker or display live discovery, verified holders, alerts or PVI issuance. The token research interface can query third-party indexed markets; missing authenticated intelligence stays unavailable.</p><a href="research.html">Inspect indexed market research and its limits →</a></section>\n'+html.slice(end))
-  .replace(/\s*<script src="(?:app|config)\.js" defer><\/script>/g,'');
+function replaceSection(html, boundary, replacement) {
+ if(!boundary.test(html))throw Error('PUBLIC_RELEASE_BOUNDARY_NOT_FOUND: '+boundary.source);
+ return html.replace(boundary,()=>replacement);
 }
+
+function informationalHome(html){
+ return replaceSection(html,/<section class="wrap workspace-heading">[\s\S]*?(?=<section class="wrap community-panel")/,
+  '<section id="radar" class="wrap page-note" aria-labelledby="release-service-status"><h2 id="release-service-status">Research preview</h2><p>Compare saved holder observations you already have. Live token lookup, wallet monitoring, alerts and Passport issuance are in development.</p><a href="research.html">Compare holder observations →</a></section>\n')
+  .replace('Research Before Risk · Review build','Research Before Risk')
+  .replace('Research a token','Compare holder observations')
+  .replace('Explore the product system','Explore the research tools')
+  .replace('In development. This review build is not a public service launch. Live coverage depends on verified backend evidence.','Use the free research worksheet with your own observations. Live multichain intelligence is in development.')
+  .replace('Multichain intelligence for people who need more than a token chart. Investigate holders, wallet movements, liquidity and security—with a source, time and clear limit for every finding.',
+   'Compare how holder counts changed between two observations, keep the original timestamps and source, and copy a record for your own research.')
+  .replace('Concept illustration—not live token data, a safety rating or trading permission.','Illustrated workflow. Live token data and risk assessment are in development.');
+}
+
+const comparison = `<section class="wrap page-intro"><h1>Compare holder observations</h1>
+<p>Calculate net owner change from two complete counts for the same chain, token, source and counting method. Use the original UTC time from each observation. Leave this comparison unused if coverage is incomplete or unknown.</p>
+<p>The worksheet runs in your browser. Live lookup and saved Radar history are unavailable in this preview.</p></section>
+<div class="wrap"><form class="search-card" id="public-comparison" method="post">
+<label for="comparison-scope">Chain and token address</label>
+<input id="comparison-scope" name="scope" required maxlength="160" autocomplete="off" spellcheck="false">
+<label for="comparison-source">Source and counting method</label>
+<input id="comparison-source" name="source" required maxlength="160" autocomplete="off">
+<label for="earlier-time">Earlier observation (UTC)</label>
+<input id="earlier-time" name="earlier-time" required maxlength="20" placeholder="YYYY-MM-DDThh:mm:ssZ" autocomplete="off">
+<label for="earlier-count">Earlier distinct positive-balance owners</label>
+<input id="earlier-count" name="earlier-count" type="number" min="0" max="9007199254740991" step="1" inputmode="numeric" required>
+<label for="later-time">Later observation (UTC)</label>
+<input id="later-time" name="later-time" required maxlength="20" placeholder="YYYY-MM-DDThh:mm:ssZ" autocomplete="off">
+<label for="later-count">Later distinct positive-balance owners</label>
+<input id="later-count" name="later-count" type="number" min="0" max="9007199254740991" step="1" inputmode="numeric" required>
+<label><input name="complete" type="checkbox" required> Both counts are complete and use the same scope and counting method.</label>
+<button class="primary" type="submit">Calculate change</button></form>
+<p id="comparison-result" role="status"></p><pre id="comparison-record" aria-label="Local comparison record" tabindex="0" hidden></pre>
+<p><a href="developers.html">Read the comparison record documentation →</a></p></div>`;
+
+const developerDocs = `<section class="page-intro"><h1>Developer documentation</h1>
+<p>The <a href="research.html">holder comparison worksheet</a> produces a copyable JSON record locally. Public API access is in development.</p>
+<h2>Local comparison record</h2><dl>
+<dt><code>schema</code></dt><dd><code>radar.local-holder-comparison.v1</code></dd>
+<dt><code>evidence_status</code></dt><dd><code>USER_SUPPLIED_UNVERIFIED</code> identifies visitor inputs.</dd>
+<dt><code>scope</code> and <code>source</code></dt><dd>Chain, token and counting method supplied by the researcher.</dd>
+<dt><code>earlier</code> and <code>later</code></dt><dd>Each contains an original UTC <code>observed_at</code> and a whole owner <code>count</code>.</dd>
+<dt><code>net_owner_change</code></dt><dd>Later count minus earlier count. Equal counts produce zero.</dd>
+<dt><code>change_percent</code></dt><dd>Net change divided by the earlier count, times 100. A zero baseline yields JSON <code>null</code>.</dd>
+</dl><p>A comparison carries no Radar verification, PVI or transaction authorization.</p>
+<p><a href="community.html#support">Give developer feedback →</a></p></section>`;
+
+function publicPage(name, html) {
+ // Public research and developer pages have their own scope. Other routes keep their review labels.
+ if(name==='index.html')return informationalHome(html);
+ if(name==='research.html' || name==='developers.html'){
+  const markup=name==='research.html'?comparison:developerDocs;
+  const script=name==='research.html'?'<script src="public-evidence-comparison.js" defer></script>':'';
+  return replaceSection(html,/(<main id="main"[^>]*>)[\s\S]*?<\/main>/,
+   `<main id="main" tabindex="-1"${name==='developers.html'?' class="wrap"':''}>${markup}</main>`)
+   .replace(/<script src="(?!site\.js)[^"]+" defer><\/script>/g,'')
+   .replace('</head>',script+'</head>');
+ }
+ if(name==='automation.html')return replaceSection(html,/<form id="ruleForm">[\s\S]*?<\/form>/,
+  '<section class="page-note"><h2>Rule evaluation is in development</h2><p>Hosted evaluation and alert delivery are unavailable in this preview.</p></section>')
+  .replace('<script src="automation.js" defer></script>','')
+  .replace('Build a research condition workflow','Automation Studio')
+  .replace('Edit AND conditions and inspect the saved evidence behind each decision. No rule is saved, scheduled or delivered.','Automation Studio is being built for repeatable research conditions based on saved evidence.')
+  .replace(/<p>Supported preview networks:[^<]*<\/p>/,'');
+ if(name==='liquidity.html')return html.replace(/<a\b[^>]*href="research.html#view-liquidity"[^>]*>[\s\S]*?<\/a>/,
+  '<span>Hosted liquidity history is in development.</span>');
+ if(name==='community.html')return replaceSection(html,/<span id="support"><\/span>/,
+  '<section id="support" class="wrap page-intro"><h2>Feedback and early access</h2><p>Ask a research question in Telegram or follow X for early-access announcements. Registration is currently closed.</p><div class="community-links"><a href="https://t.me/AIMemeRadarCommunity">Ask in Telegram</a><a href="https://x.com/aimemeradar">Follow updates on X</a></div></section>');
+ if(name==='products.html')return replaceSection(html,/<button[^>]+disabled>Check sandbox account<\/button>[\s\S]*?<\/ul>/,
+  '<p>Checkout and paid access are unavailable. <a href="community.html#support">Follow availability updates</a>.</p>')
+  .replace('Basic discovery, pool detection, basic evidence and limited history are the intended free scope.','The local holder comparison worksheet is available. Discovery, pool detection and hosted history are in development.');
+ return html;
+}
+
 function build(output,{source=__dirname,revision=process.env.GITHUB_SHA||null}={}){
  const dir=path.resolve(output);fs.mkdirSync(dir,{recursive:false});
  for(const name of FILES){let bytes=fs.readFileSync(path.join(source,name));
-  if(name==='index.html')bytes=Buffer.from(informationalHome(bytes.toString()));
-  if(name.endsWith('.html'))bytes=Buffer.from(bytes.toString().replace(/<a\b[^>]*href="https:\/\/github\.com\/fervent7\/(?:ai-meme-radar|personal-bsc-auto-trader)(?=\/|")[^"]*"[^>]*>[\s\S]*?<\/a>/g,'<span>Backend/private-project evidence requires owner access; public service acceptance remains pending.</span>'));
-  if(name==='config.js')bytes=Buffer.from('// Informational candidate: no worker/gateway connection or credentials.\nwindow.RADAR_API_BASE = "";\nwindow.RADAR_CACHED_HISTORY_ENABLED = false;\n');
+  if(name.endsWith('.html'))bytes=Buffer.from(publicPage(name,bytes.toString())
+    .replace('</head>', `<meta http-equiv="Content-Security-Policy" content="connect-src 'self'; form-action 'none'"></head>`)
+    .replace(/\s*<script src="(?:app|config|account-review)\.js" defer><\/script>/g,'').replace(/<a\b[^>]*href="https:\/\/github\.com\/fervent7\/(?:ai-meme-radar|personal-bsc-auto-trader)(?=\/|")[^"]*"[^>]*>[\s\S]*?<\/a>/g,'<span>Backend/private-project evidence requires owner access; public service acceptance remains pending.</span>'));
   fs.writeFileSync(path.join(dir,name),bytes,{flag:'wx'});
  }
  const manifest={profile:'INFORMATIONAL_CANDIDATE_NOT_RESEARCH_PRODUCT_LAUNCH',source_revision:/^[a-f0-9]{40}$/.test(revision||'')?revision:null,
   deployment_authorized:false,public_deployment_verified:false,live_radar_connection:false,authenticated_history:false,pvi_issuance:false,
-  enquiries:'UNAVAILABLE_NO_COLLECTION_BACKEND',private_bot_included:false,full_research_launch_gate:'NOT_PASSED',
+  research:'LOCAL_USER_SUPPLIED_HOLDER_COMPARISON',
+  enquiries:'OFFICIAL_COMMUNITY_CHANNELS',early_access_registration:false,private_bot_included:false,full_research_launch_gate:'NOT_PASSED',
   files:Object.fromEntries(FILES.map(name=>[name,crypto.createHash('sha256').update(fs.readFileSync(path.join(dir,name))).digest('hex')]))};
  fs.writeFileSync(path.join(dir,'release-manifest.json'),JSON.stringify(manifest,null,2)+'\n',{flag:'wx'});
  return manifest;

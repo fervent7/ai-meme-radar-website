@@ -464,3 +464,19 @@ footer .community-links { justify-content: flex-end; }
 
 .reserve-history-workspace{border:1px solid var(--border,#26394a);border-radius:12px;padding:1rem;margin:1rem 0;min-width:0;overflow-wrap:anywhere}.reserve-history-workspace p,.reserve-history-workspace td{font-size:1rem}.reserve-history-workspace h5,.reserve-history-workspace h6{font-size:1rem}.reserve-history-workspace th,.reserve-selectors label{font-size:.875rem}.reserve-selectors{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.75rem}.reserve-selectors label,.reserve-selectors select{display:block;min-width:0;max-width:100%;width:100%}.reserve-selectors select{padding:.75rem}.reserve-history-chart button{font-size:1rem}.reserve-history-workspace meter{display:block;width:100%;height:1rem;accent-color:#54cddd}.reserve-history-workspace meter::-webkit-meter-bar{background:#142333;border:1px solid #385366}.reserve-history-workspace meter::-webkit-meter-optimum-value{background:#54cddd}.reserve-history-workspace meter::-moz-meter-bar{background:#54cddd}.reserve-history-workspace :focus-visible{outline:2px solid #54cddd;outline-offset:3px}@media(max-width:767px){.reserve-selectors{grid-template-columns:minmax(0,1fr)}}
 .reserve-selectors select{appearance:none;background-color:#112c3b;color:#e2f7ff;border:1px solid #47718a;border-radius:8px;min-height:44px;padding-right:2rem;font-size:1rem;background-image:linear-gradient(45deg,transparent 50%,#b5dfeb 50%),linear-gradient(135deg,#b5dfeb 50%,transparent 50%);background-position:calc(100% - 17px) 50%,calc(100% - 12px) 50%;background-size:5px 5px;background-repeat:no-repeat}.reserve-history-chart button{background:#112c3b;color:#e2f7ff;border:1px solid #47718a;border-radius:8px;min-height:44px;padding:.6rem .8rem;margin-right:.5rem}.reserve-history-workspace table{min-width:1150px;table-layout:auto}.reserve-history-workspace th,.reserve-history-workspace td{white-space:nowrap;overflow-wrap:normal;word-break:normal}.reserve-history-workspace td:first-child{min-width:18rem;max-width:22rem;white-space:normal;overflow-wrap:anywhere}.reserve-history-workspace caption{white-space:normal}
+
+#public-comparison input[type="checkbox"] {
+  width: auto;
+  min-height: 0;
+  margin-right: .4rem;
+  accent-color: var(--accent);
+}
+
+#comparison-record {
+  padding: 1rem;
+  border: 1px solid #25465b;
+  border-radius: .75rem;
+  background: #080f1f;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

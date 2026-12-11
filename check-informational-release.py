@@ -5,6 +5,7 @@ from pathlib import Path
 from threading import Thread
 from urllib.parse import urlsplit
 import json
+import os
 from playwright.sync_api import sync_playwright, expect
 
 root=Path('release-candidate').resolve()
@@ -16,37 +17,81 @@ shots=Path('browser-evidence');shots.mkdir(exist_ok=True)
 rows=[]
 try:
  with sync_playwright() as p:
-  browser=p.chromium.launch()
+  browser=p.chromium.launch(executable_path=os.getenv('RADAR_CHROMIUM_BINARY'))
   try:
    for width in (360,390,1440):
-    ctx=browser.new_context(viewport={'width':width,'height':900})
-    external=[];errors=[]
+    device = p.devices['Pixel 7'] if width < 500 else {}
+    ctx=browser.new_context(**{**device, 'viewport': {'width':width,'height':900}})
+    external=[];errors=[];failures=[]
     def intercept(route):
      if urlsplit(route.request.url).netloc != urlsplit(origin).netloc:
       external.append(route.request.url);route.abort()
      else:route.continue_()
     ctx.route('**/*',intercept)
     page=ctx.new_page();page.on('pageerror',lambda error:errors.append(str(error)))
-    for name in ('index.html','research.html','intelligence.html','liquidity.html','roadmap.html','community.html','products.html','investors.html'):
+    page.on('response', lambda response: failures.append(response.url) if response.status >= 400 else None)
+    for name in ('index.html','research.html','intelligence.html','liquidity.html','roadmap.html','community.html','products.html','investors.html','developers.html','automation.html','future.html'):
      response=page.goto(origin+'/'+name,wait_until='networkidle');assert response.status==200
      assert page.locator('main h1').count()==1
      assert page.locator('#nav [data-nav-section]').count()==6
      assert page.evaluate('document.documentElement.scrollWidth')<=width
      if name=='index.html':
-      expect(page.locator('#release-service-status')).to_have_text('Research service launch gate: not passed')
+      expect(page.locator('#release-service-status')).to_have_text('Research preview')
       assert page.locator('#refresh').count()==0
       assert page.locator('script[src="app.js"]').count()==0
       page.screenshot(path=str(shots/f'informational-home-{width}.png'),full_page=True,animations='disabled')
+      page.get_by_role('link', name='Compare holder observations').first.click()
+      expect(page.get_by_role('heading', name='Compare holder observations')).to_be_visible()
+     if name=='research.html':
+      for field, value in {
+       'comparison-scope': 'Solana / manual test',
+       'comparison-source': 'Browser test input',
+       'earlier-time': '2026-12-10T20:21:00Z',
+       'later-time': '2026-12-10T20:27:00Z',
+       'earlier-count': '2',
+       'later-count': '2',
+      }.items():
+       page.locator('#'+field).fill(value)
+      button=page.get_by_role('button',name='Calculate change')
+      button.click()
+      expect(page.locator('#comparison-record')).to_be_hidden()
+      page.get_by_role('checkbox').check()
+      button.click()
+      expect(page.locator('#comparison-result')).to_contain_text('0 net owners. 0% change.')
+      page.locator('#later-count').fill('3')
+      expect(page.locator('#comparison-record')).to_be_hidden()
+      button.click()
+      record=json.loads(page.locator('#comparison-record').inner_text())
+      assert record['change_percent']==50 and record['evidence_status']=='USER_SUPPLIED_UNVERIFIED'
+      page.screenshot(path=str(shots/f'informational-research-{width}.png'),full_page=True,animations='disabled')
+      page.locator('#earlier-count').fill('0')
+      button.click()
+      assert json.loads(page.locator('#comparison-record').inner_text())['change_percent'] is None
+      page.locator('#earlier-time').fill('2026-12-10T20:27:00Z')
+      button.click()
+      expect(page.locator('#comparison-result')).to_contain_text('chronological order')
+      expect(page.locator('#comparison-record')).to_be_hidden()
+      page.get_by_role('link',name='Read the comparison record documentation').click()
+      expect(page.get_by_role('heading',name='Developer documentation')).to_be_visible()
+      page.get_by_role('link',name='Give developer feedback').click()
+      expect(page.get_by_role('link',name='Ask in Telegram')).to_have_attribute('href','https://t.me/AIMemeRadarCommunity')
+      expect(page.get_by_role('link',name='Follow updates on X')).to_have_attribute('href','https://x.com/aimemeradar')
+     if name=='products.html':
+      expect(page.get_by_text('Checkout and paid access are unavailable.',exact=False)).to_be_visible()
+      assert page.locator('#account-review button').count()==0
+     if name=='automation.html':
+      assert page.locator('#ruleForm').count()==0
      if name=='intelligence.html':
       page.locator('#passport-scenario').select_option('revoked')
       expect(page.locator('#passport-status')).to_have_text('Revoked reference (example)')
     assert not external,external
     assert not errors,errors
-    rows.append({'width':width,'routes':8,'external_requests':0,'no_horizontal_overflow':True})
+    assert not failures,failures
+    rows.append({'width':width,'routes':11,'holder_comparison':'PASS','touch_emulated':width<500,'external_requests':0,'no_horizontal_overflow':True})
     ctx.close()
   finally:browser.close()
 finally:
  server.shutdown();thread.join(timeout=5);server.server_close()
-report={'profile':'INFORMATIONAL_CANDIDATE_NOT_RESEARCH_PRODUCT_LAUNCH','tested_data':'STATIC_CONTENT_AND_LABELLED_SYNTHETIC_PREVIEW','public_deployment_verified':False,'full_research_launch_gate':'NOT_PASSED','results':rows}
+report={'profile':'INFORMATIONAL_CANDIDATE_NOT_RESEARCH_PRODUCT_LAUNCH','tested_data':'VISITOR_INPUT_FIXTURES_AND_LABELLED_SYNTHETIC_PASSPORT','public_deployment_verified':False,'full_research_launch_gate':'NOT_PASSED','results':rows}
 (shots/'informational-browser-report.json').write_text(json.dumps(report,indent=2)+'\n')
 print(json.dumps(report))
