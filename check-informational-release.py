@@ -46,8 +46,13 @@ try:
       assert link.bounding_box()['height'] >= 44, (name, width, link.get_attribute('href'))
      assert footer.locator('.site-footer-copyright').bounding_box()['y'] > footer.locator('nav').last.bounding_box()['y']
      if name=='index.html':
-      expect(page.get_by_role('img', name='AI Meme Radar multichain evidence architecture')).to_be_visible()
-      expect(page.locator('#network-caption')).to_contain_text('Target network coverage')
+      expect(page.get_by_role('heading', name='Multichain blockchain intelligence')).to_be_visible()
+      expect(page.get_by_role('img', name='Wallet relationship evidence graph')).to_be_visible()
+      expect(page.locator('#console-caption')).to_contain_text('Example relationships')
+      manifest = page.request.get(origin + '/release-manifest.json').json()
+      revision = manifest['source_revision'] or 'unversioned'
+      expect(page.locator('meta[name=radar-source-revision]')).to_have_attribute('content', revision)
+      expect(page.locator('#preview-revision')).to_have_text('Build '+revision[:8] if revision != 'unversioned' else 'Build unversioned')
       canvas = page.locator('#platform-network')
       expect(canvas).to_be_visible()
       assert canvas.evaluate('''(el) => {
@@ -56,20 +61,16 @@ try:
       }''')
       architecture = page.get_by_role('link', name='Explore the architecture')
       expect(architecture).to_have_attribute('href', 'roadmap.html#architecture')
-      assert page.locator('.research-visuals article svg').count() == 3
-      reduced = page.locator('.network-sweep')
-      assert reduced.evaluate('(el) => getComputedStyle(el).animationName') == 'network-sweep'
-      page.emulate_media(reduced_motion='reduce')
-      assert reduced.evaluate('(el) => getComputedStyle(el).animationName') == 'none'
-      panel = page.get_by_text('Read the graph', exact=True)
-      if width < 500:
-       panel.tap()
+      assert page.locator('.capability-grid a').count() == 6
+      copy = page.locator('.platform-copy').bounding_box()
+      console = page.locator('.forensic-console').bounding_box()
+      if width >= 900:
+       assert console['x'] >= copy['x'] + copy['width']
       else:
-       panel.focus()
-       panel.press('Enter')
-      expect(page.get_by_text('Conceptual wallet graph.', exact=False)).to_be_visible()
+       assert console['y'] >= copy['y'] + copy['height']
+      page.emulate_media(reduced_motion='reduce')
       page.locator('.launch-hero').screenshot(path=str(shots/f'redesign-hero-{width}.png'), animations='disabled')
-      page.locator('.research-showcase').screenshot(path=str(shots/f'redesign-demonstrations-{width}.png'), animations='disabled')
+      page.locator('.capability-section').screenshot(path=str(shots/f'redesign-demonstrations-{width}.png'), animations='disabled')
       footer.screenshot(path=str(shots/f'redesign-footer-{width}.png'), animations='disabled')
       expect(page.locator('#release-service-status')).to_have_text('Research preview')
       assert page.locator('#refresh').count()==0

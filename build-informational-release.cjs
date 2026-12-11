@@ -13,11 +13,10 @@ function replaceSection(html, boundary, replacement) {
 function informationalHome(html){
  return replaceSection(html,/<section class="wrap workspace-heading">[\s\S]*?(?=<section class="wrap community-panel")/,
   '<section id="radar" class="wrap page-note" aria-labelledby="release-service-status"><h2 id="release-service-status">Research preview</h2><p>Compare saved holder observations you already have. Live token lookup, wallet monitoring, alerts and Passport issuance are in development.</p><a href="research.html">Compare holder observations →</a></section>\n')
-  .replace('Research Before Risk · Review build','Research Before Risk')
-  .replace('Research a token','Compare holder observations')
-  .replace('In development. This review build is not a public service launch. Live coverage depends on verified backend evidence.','Use the free research worksheet with your own observations. Live multichain intelligence is in development.')
-  .replace('Multichain intelligence for people who need more than a token chart. Investigate holders, wallet movements, liquidity and security—with a source, time and clear limit for every finding.',
-   'Compare how holder counts changed between two observations, keep the original timestamps and source, and copy a record for your own research.');
+  .replace('Review build · Hosted intelligence is in development.', 'Public preview · Hosted intelligence is in development.')
+  .replace('Open Research Terminal', 'Compare holder observations')
+  .replace('Find a token and scope the research to its pool.', 'Compare two holder observations using the local worksheet.')
+  .replace('Inspect available relationships and holder observations.', 'View the holder worksheet. Hosted wallet research is in development.');
 }
 
 const comparison = `<section class="wrap page-intro"><h1>Compare holder observations</h1>
@@ -91,14 +90,17 @@ function publicPage(name, html) {
 }
 
 function build(output,{source=__dirname,revision=process.env.GITHUB_SHA||null}={}){
+ const sourceRevision=/^[a-f0-9]{40}$/.test(revision||'')?revision:null;
  const dir=path.resolve(output);fs.mkdirSync(dir,{recursive:false});
  for(const name of FILES){let bytes=fs.readFileSync(path.join(source,name));
   if(name.endsWith('.html'))bytes=Buffer.from(publicPage(name,bytes.toString())
-    .replace('</head>', `<meta http-equiv="Content-Security-Policy" content="connect-src 'self'; form-action 'none'"></head>`)
+    .replace('</head>', `<meta name="radar-source-revision" content="${sourceRevision||'unversioned'}"></head>`)
+    .replace('</head>',  `<meta http-equiv="Content-Security-Policy" content="connect-src 'self'; form-action 'none'"></head>`)
+     .replace('<p class="platform-status">Public preview · Hosted intelligence is in development.</p>', `<p class="platform-status">Public preview · Hosted intelligence is in development. <a id="preview-revision" href="release-manifest.json">Build ${sourceRevision?.slice(0,8)||'unversioned'}</a></p>`)
     .replace(/\s*<script src="(?:app|config|account-review)\.js" defer><\/script>/g,'').replace(/<a\b[^>]*href="https:\/\/github\.com\/fervent7\/(?:ai-meme-radar|personal-bsc-auto-trader)(?=\/|")[^"]*"[^>]*>[\s\S]*?<\/a>/g,'<span>Backend/private-project evidence requires owner access; public service acceptance remains pending.</span>'));
   fs.writeFileSync(path.join(dir,name),bytes,{flag:'wx'});
  }
- const manifest={profile:'INFORMATIONAL_CANDIDATE_NOT_RESEARCH_PRODUCT_LAUNCH',source_revision:/^[a-f0-9]{40}$/.test(revision||'')?revision:null,
+ const manifest={profile:'INFORMATIONAL_CANDIDATE_NOT_RESEARCH_PRODUCT_LAUNCH',source_revision:sourceRevision,
   deployment_authorized:false,public_deployment_verified:false,live_radar_connection:false,authenticated_history:false,pvi_issuance:false,
   research:'LOCAL_USER_SUPPLIED_HOLDER_COMPARISON',
   enquiries:'OFFICIAL_COMMUNITY_CHANNELS',early_access_registration:false,private_bot_included:false,full_research_launch_gate:'NOT_PASSED',

@@ -34,81 +34,57 @@
     </nav>
   </header>
   <main id="main" tabindex="-1">
-<section class="wrap launch-hero" aria-labelledby="showcase-title">
+<section class="platform-intro" aria-labelledby="showcase-title">
   <canvas id="platform-network" aria-hidden="true"></canvas>
-  <div class="launch-copy">
-    <p class="brand-tagline">Research Before Risk · Review build</p>
-    <h1 id="showcase-title">See the evidence.<br><em>Understand the unknowns.</em></h1>
-    <p class="launch-lead">Multichain intelligence for people who need more than a token chart. Investigate holders, wallet movements, liquidity and security—with a source, time and clear limit for every finding.</p>
-    <div class="launch-actions"><a class="primary" href="research.html">Research a token <span aria-hidden="true">↗</span></a><a class="outline" href="roadmap.html#architecture">Explore the architecture</a></div>
-    <p class="launch-boundary">In development. This review build is not a public service launch. Live coverage depends on verified backend evidence.</p>
+  <div class="wrap launch-hero">
+    <div class="platform-copy">
+      <p class="platform-eyebrow">Research Before Risk</p>
+      <h1 id="showcase-title">Multichain blockchain <em>intelligence</em></h1>
+      <p class="platform-lead">Inspect wallet relationships, liquidity and token history with the source, scope and observation time alongside each finding.</p>
+      <div class="platform-actions">
+        <a class="platform-action" href="research.html">Open Research Terminal <span aria-hidden="true">→</span></a>
+        <a class="platform-link" href="roadmap.html#architecture">Explore the architecture</a>
+      </div>
+      <ul class="platform-scope" aria-label="Target network coverage">
+        <li>Solana</li><li>BNB Chain</li><li>Ethereum</li><li>Base</li>
+      </ul>
+      <p class="platform-status">Review build · Hosted intelligence is in development.</p>
+    </div>
+    <figure class="forensic-console" aria-labelledby="console-caption">
+      <div class="console-heading"><strong>Wallet DNA</strong><span>Illustration</span></div>
+      <svg viewBox="0 0 400 225" role="img" aria-labelledby="console-graph-title console-graph-description">
+        <title id="console-graph-title">Wallet relationship evidence graph</title>
+        <desc id="console-graph-description">A central pool connects to transaction paths and a group of relationships awaiting corroboration. The graph illustrates the research method.</desc>
+        <defs>
+          <pattern id="console-grid" width="25" height="25" patternUnits="userSpaceOnUse"><path d="M25 0H0V25" fill="none" stroke="#1b364c" stroke-width="1"/></pattern>
+          <radialGradient id="console-halo"><stop stop-color="#21c9f0" stop-opacity=".42"/><stop offset="1" stop-color="#21c9f0" stop-opacity="0"/></radialGradient>
+        </defs>
+        <path d="M0 0h400v225H0z" fill="#050c18"/><path d="M0 0h400v225H0z" fill="url(#console-grid)"/>
+        <g fill="none" stroke="#24526d" stroke-dasharray="3 7"><circle cx="188" cy="112" r="44"/><circle cx="188" cy="112" r="82"/><path d="M188 18v188M55 112h270"/></g>
+        <circle cx="188" cy="112" r="36" fill="url(#console-halo)"/>
+        <path d="M188 112 104 63 48 78m140 34-82 32-52 37m134-69-30-78m30 78-14 73" fill="none" stroke="#56d8ef" stroke-width="1.5"/>
+        <path d="M188 112 281 69l56 32-14 49-41 22-1-103" fill="none" stroke="#ffc879" stroke-width="1.5" stroke-dasharray="5 6"/>
+        <ellipse cx="306" cy="120" rx="54" ry="65" fill="#ffc879" fill-opacity=".08" stroke="#d9aa6a" stroke-dasharray="3 7"/>
+        <g fill="#72ecd8"><circle cx="104" cy="63" r="5"/><circle cx="48" cy="78" r="4"/><circle cx="106" cy="144" r="6"/><circle cx="54" cy="181" r="4"/><circle cx="158" cy="34" r="4"/><circle cx="174" cy="185" r="5"/></g>
+        <g fill="#ffc879"><circle cx="281" cy="69" r="6"/><circle cx="337" cy="101" r="5"/><circle cx="323" cy="150" r="4"/><circle cx="282" cy="172" r="5"/></g>
+        <circle cx="188" cy="112" r="10" fill="#0c2536" stroke="#8beaff" stroke-width="3"/><circle cx="188" cy="112" r="3" fill="#8beaff"/>
+        <text x="188" y="146" text-anchor="middle" fill="#a5eaff" font-size="12" font-family="system-ui,sans-serif">Pool</text>
+      </svg>
+      <div class="console-key"><span>Transaction path</span><span>Needs corroboration</span></div>
+      <figcaption id="console-caption">Example relationships. Open research to inspect available evidence.</figcaption>
+    </figure>
   </div>
-  <figure class="network-hero" aria-labelledby="network-caption">
-    <svg viewBox="0 0 640 400" role="img" aria-labelledby="network-title network-description">
-      <title id="network-title">AI Meme Radar multichain evidence architecture</title>
-      <desc id="network-description">Four intended network sources connect to a common evidence layer. This diagram illustrates architecture.</desc>
-      <defs>
-        <pattern id="network-grid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="#1e3d57" stroke-opacity=".55"/></pattern>
-        <radialGradient id="network-glow"><stop stop-color="#0e5970"/><stop offset="1" stop-color="#081524"/></radialGradient>
-      </defs>
-      <path d="M0 0h640v400H0z" fill="#081524"/>
-      <ellipse cx="320" cy="200" rx="270" ry="200" fill="url(#network-glow)" opacity=".75"/>
-      <path d="M0 0h640v400H0z" fill="url(#network-grid)"/>
-      <g fill="none" stroke="#41809a" opacity=".66">
-        <circle cx="320" cy="200" r="52"/><circle cx="320" cy="200" r="92"/><circle cx="320" cy="200" r="132"/>
-        <path d="M320 58v284M178 200h284M226 106l188 188m0-188L226 294" stroke-dasharray="3 7"/>
-        <path d="M140 112h64l66 57m100 0 66-57h64M140 288h64l66-57m100 0 66 57h64" stroke="#5bd9ee" stroke-width="2"/>
-      </g>
-      <path class="network-sweep" d="M320 200l-40-126a132 132 0 0 1 124 24z" fill="#36e6ff" opacity=".2"/>
-      <g fill="#071624" stroke="#5bd9ee" stroke-width="1.5">
-        <rect x="36" y="89" width="112" height="46" rx="12"/><rect x="492" y="89" width="112" height="46" rx="12"/>
-        <rect x="36" y="265" width="112" height="46" rx="12"/><rect x="492" y="265" width="112" height="46" rx="12"/>
-        <circle cx="320" cy="200" r="43" stroke="#6af0ca" stroke-width="2"/>
-      </g>
-      <g fill="#e1faff" font-size="21" font-weight="650" text-anchor="middle" font-family="system-ui,sans-serif">
-        <text x="92" y="120">Solana</text><text x="548" y="120">BNB Chain</text>
-        <text x="92" y="296">Ethereum</text><text x="548" y="296">Base</text>
-        <text x="320" y="206" fill="#90ffe1" font-size="17">Evidence</text>
-      </g>
-      <g fill="#73f5d2"><circle cx="204" cy="112" r="5"/><circle cx="436" cy="112" r="5"/><circle cx="204" cy="288" r="5"/><circle cx="436" cy="288" r="5"/></g>
-    </svg>
-    <figcaption id="network-caption">Architecture illustration · Target network coverage</figcaption>
-  </figure>
 </section>
-<section class="wrap research-showcase" aria-labelledby="research-showcase-title">
-  <h2 id="research-showcase-title">See what the evidence can show</h2>
-  <div class="research-visuals">
-    <article>
-      <svg viewBox="0 0 300 130" aria-hidden="true" focusable="false">
-        <path d="M50 64 144 36l98 28-98 30zM144 36v58" fill="none" stroke="#59cbe4" stroke-width="2"/>
-        <g fill="#0c2536" stroke="#74edcf" stroke-width="2"><circle cx="50" cy="64" r="14"/><circle cx="144" cy="36" r="14"/><circle cx="242" cy="64" r="14"/><circle cx="144" cy="94" r="14"/></g>
-      </svg>
-      <h3>Wallet DNA</h3>
-      <details><summary>Read the graph</summary><p>Conceptual wallet graph. Each line represents a possible transaction relationship. Links need transaction provenance before they can support a finding.</p></details>
-      <a href="research.html">Open research tools</a>
-    </article>
-    <article>
-      <svg viewBox="0 0 300 130" aria-hidden="true" focusable="false">
-        <path d="M28 103h246M28 70h246M28 37h246" stroke="#2d526c" stroke-dasharray="4 5"/>
-        <path d="M48 82h36v22H48zm56-13h36v35h-36zm56-16h36v51h-36zm56-21h36v72h-36z" fill="#55d6ef" opacity=".38"/>
-        <path d="m66 82 56-13 56-16 56-21" fill="none" stroke="#8ff5d7" stroke-width="3"/>
-      </svg>
-      <h3>Holders and liquidity</h3>
-      <details><summary>Read the trend</summary><p>Illustrative trend. Compare observations with the same scope and method. Depth and flows need separate pool evidence.</p></details>
-      <a href="liquidity.html">Explore liquidity research</a>
-    </article>
-    <article>
-      <svg viewBox="0 0 300 130" aria-hidden="true" focusable="false">
-        <path d="M48 64h204" stroke="#59cbe4" stroke-width="2" stroke-dasharray="5 6"/>
-        <g fill="#0c2536" stroke-width="2"><circle cx="50" cy="64" r="17" stroke="#73efca"/><circle cx="150" cy="64" r="17" stroke="#6adefc"/><circle cx="250" cy="64" r="17" stroke="#f8c975"/></g>
-        <path d="m44 65 4 4 8-10m94-4v9l6 3m94-11v8m0 5v2" fill="none" stroke="#ddf7ff" stroke-width="2"/>
-      </svg>
-      <h3>Living Token Passport</h3>
-      <details><summary>Read the timeline</summary><p>Illustrative timeline. Evidence has a recorded observation time and can expire or be revoked. Passport issuance remains in development.</p></details>
-      <a href="intelligence.html#passport-preview">Inspect the labelled example</a>
-    </article>
+<section class="wrap capability-section" aria-labelledby="capabilities-title">
+  <h2 id="capabilities-title">Explore the research platform</h2>
+  <div class="capability-grid">
+    <a href="research.html"><strong>Research Terminal</strong><span>Find a token and scope the research to its pool.</span></a>
+    <a href="research.html"><strong>Wallets and holders</strong><span>Inspect available relationships and holder observations.</span></a>
+    <a href="liquidity.html"><strong>Liquidity and risk</strong><span>Review pool evidence, coverage and open questions.</span></a>
+    <a href="intelligence.html#passport-preview"><strong>Living Token Passport</strong><span>Explore the labelled example and evidence timeline.</span></a>
+    <a href="automation.html"><strong>Automation Studio</strong><span>Review how research rules evaluate saved evidence.</span></a>
+    <a href="developers.html"><strong>Developer resources</strong><span>Open the evidence contract and integration notes.</span></a>
   </div>
-  <p class="research-visual-note">Concept demonstrations · no live token observations</p>
 </section>
 <section class="wrap launch-proof" aria-labelledby="launch-proof-title">
   <div><p class="kicker">Built, tested, still being verified</p><h2 id="launch-proof-title">Progress you can inspect.</h2><p>Review-only milestones checked 24 November 2026. Passing tests do not establish deployed or live service coverage.</p></div>

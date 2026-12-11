@@ -6,9 +6,11 @@ The preview shows live lookup, saved Radar history, Wallet DNA, wallet monitorin
 
 ## Visual review
 
-The homepage network graphic and product demonstrations are original inline SVG in `index.html`. The radar sweeps once for four seconds and remains static with reduced motion. The common footer on all eleven routes uses the existing `brand-wordmark.webp` and responsive styles in `styles.css`. The public comparison chart in `build-informational-release.cjs` and `public-evidence-comparison.js` draws only from the visitor's valid worksheet inputs.
+The physical Android review at 16:52–53 Madrid on 11 December rejected the previous appearance. Its headline, CTA and illustrations all exist in the exact deployed commit reported by the owner. The visible review label and CTA match the repository-root HTML, while the informational package rewrites both. This is strong evidence for the source-root presentation, but the live response and Render publish directory were not independently accessible.
 
-The visual artifact contains separate hero, demonstrations, footer and worksheet chart screenshots at 360, 390, 768, 1024 and 1440 pixels. These are review-build captures. Verify the pinned build on the physical Android browser after test deployment approval.
+The new candidate replaces the hero and showcase with a compact cyan action, split Wallet DNA console and six route-linked capability cards. The exact design blueprint stays in the original attachment. The screenshots in CI come from the built candidate. Before requesting another deploy, render the exact private reference alongside the candidate at 1440 and 390 CSS pixels and compare the two captures.
+
+The public build now displays a short revision link and serves the full SHA in both HTML metadata and `release-manifest.json`. These must agree with the approved candidate. Missing markers identify an unverified response. Before approving rollout, independently verify the live preview's full revision and confirm the configured Render publish directory is `release-candidate`.
 
 ## Review and approval
 

@@ -108,7 +108,7 @@ try:
             assert page.evaluate("document.activeElement.classList.contains('skip-link')")
             page.keyboard.press('Enter')
             page.wait_for_function("document.activeElement.id === 'main'")
-            page.locator('.launch-actions a[href="research.html"]').click(trial=True)
+            page.locator('.platform-actions a[href="research.html"]').click(trial=True)
             page.locator('.launch-hero').screenshot(path=str(screenshots / f'homepage-hero-{w}.png'), animations='disabled')
             page.locator('#tokenRows .tablelink').wait_for()
             table=page.locator('.tablewrap')
@@ -128,7 +128,7 @@ try:
                 assert market['x'] + market['width'] <= monitor['x']
                 assert abs(market['y'] - monitor['y']) < 2
                 assert page.locator('#showcase-title').is_visible()
-                page.locator('.launch-actions a[href="research.html"]').click(trial=True)
+                page.locator('.platform-actions a[href="research.html"]').click(trial=True)
                 if w in (1366, 1440, 1920):
                     page.screenshot(path=str(screenshots / f'dashboard-{w}.png'), animations='disabled')
             verify_community_links(page.locator('.community-panel'))
