@@ -1,6 +1,6 @@
 # AI Meme Radar platform acceptance
 
-The owner-provided HTML is preserved at `docs/design-reference/owner-approved-platform.html`, commit `f26865ea0bdc1d2a64b40b13b45ab395f80f1f57`. Production pages use local styles and the official wordmark. The reference's mock telemetry, prices and demo JavaScript stay outside both server and static asset allowlists.
+The working site follows the owner-supplied HTML reference and uses local styles and the official wordmark. The reference stays in the original attachment. Its mock telemetry, prices and demo JavaScript are excluded from both server and static asset allowlists.
 
 | Capability | Actual route and contract | Evidence and remaining acceptance |
 | --- | --- | --- |
