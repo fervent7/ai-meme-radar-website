@@ -33,6 +33,10 @@ test('review pages and shared navigation are served behind the existing sign-in'
     assert.deepEqual([...sidebar.matchAll(/data-nav-section="([a-z]+)"/g)].map(m=>m[1]),
       ['home','research','automation','ecosystem','developers','investors']);
     const footer = html.match(/<footer[\s\S]*?<\/footer>/)[0];
+    assert.deepEqual([...footer.matchAll(/<h2>([^<]+)<\/h2>/g)].map(match=>match[1]),
+      ['Intelligence','Developers','Company','Resources']);
+    assert.match(footer, /<img src="brand-wordmark.webp"/);
+    assert.ok(footer.lastIndexOf('site-footer-copyright') > footer.lastIndexOf('</nav>'));
     const main = html.match(/<main[\s\S]*?<\/main>/)[0];
     for (const [name, url] of [
       ['X', 'https://x.com/aimemeradar'],

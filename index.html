@@ -41,16 +41,72 @@
     <div class="launch-actions"><a class="primary" href="research.html">Research a token <span aria-hidden="true">↗</span></a><a class="outline" href="products.html">Explore the product system</a></div>
     <p class="launch-boundary">In development. This review build is not a public service launch. Live coverage depends on verified backend evidence.</p>
   </div>
-  <aside class="signal-map" aria-labelledby="signal-map-title">
-    <p class="kicker">The evidence model · Illustrated workflow</p>
-    <h2 id="signal-map-title">A finding is only as useful as its proof.</h2>
-    <ol class="signal-path">
-      <li><span class="signal-dot" aria-hidden="true"></span><div><strong>Observe</strong><p>Chain, token, pool and original block reference</p></div></li>
-      <li><span class="signal-dot" aria-hidden="true"></span><div><strong>Check</strong><p>Holder, liquidity, wallet and security provenance</p></div></li>
-      <li><span class="signal-dot unknown" aria-hidden="true"></span><div><strong>Keep uncertainty visible</strong><p>Missing, stale or revoked evidence stays unavailable</p></div></li>
-    </ol>
-    <p class="signal-caption">Concept illustration—not live token data, a safety rating or trading permission.</p>
-  </aside>
+  <figure class="network-hero" aria-labelledby="network-caption">
+    <svg viewBox="0 0 640 400" role="img" aria-labelledby="network-title network-description">
+      <title id="network-title">AI Meme Radar multichain evidence architecture</title>
+      <desc id="network-description">Four intended network sources connect to a common evidence layer. This diagram illustrates architecture.</desc>
+      <defs>
+        <pattern id="network-grid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="#1e3d57" stroke-opacity=".55"/></pattern>
+        <radialGradient id="network-glow"><stop stop-color="#0e5970"/><stop offset="1" stop-color="#081524"/></radialGradient>
+      </defs>
+      <path d="M0 0h640v400H0z" fill="#081524"/>
+      <ellipse cx="320" cy="200" rx="270" ry="200" fill="url(#network-glow)" opacity=".75"/>
+      <path d="M0 0h640v400H0z" fill="url(#network-grid)"/>
+      <g fill="none" stroke="#41809a" opacity=".66">
+        <circle cx="320" cy="200" r="52"/><circle cx="320" cy="200" r="92"/><circle cx="320" cy="200" r="132"/>
+        <path d="M320 58v284M178 200h284M226 106l188 188m0-188L226 294" stroke-dasharray="3 7"/>
+        <path d="M140 112h64l66 57m100 0 66-57h64M140 288h64l66-57m100 0 66 57h64" stroke="#5bd9ee" stroke-width="2"/>
+      </g>
+      <path class="network-sweep" d="M320 200l-40-126a132 132 0 0 1 124 24z" fill="#36e6ff" opacity=".2"/>
+      <g fill="#071624" stroke="#5bd9ee" stroke-width="1.5">
+        <rect x="36" y="89" width="112" height="46" rx="12"/><rect x="492" y="89" width="112" height="46" rx="12"/>
+        <rect x="36" y="265" width="112" height="46" rx="12"/><rect x="492" y="265" width="112" height="46" rx="12"/>
+        <circle cx="320" cy="200" r="43" stroke="#6af0ca" stroke-width="2"/>
+      </g>
+      <g fill="#e1faff" font-size="21" font-weight="650" text-anchor="middle" font-family="system-ui,sans-serif">
+        <text x="92" y="120">Solana</text><text x="548" y="120">BNB Chain</text>
+        <text x="92" y="296">Ethereum</text><text x="548" y="296">Base</text>
+        <text x="320" y="206" fill="#90ffe1" font-size="17">Evidence</text>
+      </g>
+      <g fill="#73f5d2"><circle cx="204" cy="112" r="5"/><circle cx="436" cy="112" r="5"/><circle cx="204" cy="288" r="5"/><circle cx="436" cy="288" r="5"/></g>
+    </svg>
+    <figcaption id="network-caption">Architecture illustration · Target network coverage</figcaption>
+  </figure>
+</section>
+<section class="wrap research-showcase" aria-labelledby="research-showcase-title">
+  <h2 id="research-showcase-title">See what the evidence can show</h2>
+  <div class="research-visuals">
+    <article>
+      <svg viewBox="0 0 300 130" aria-hidden="true" focusable="false">
+        <path d="M50 64 144 36l98 28-98 30zM144 36v58" fill="none" stroke="#59cbe4" stroke-width="2"/>
+        <g fill="#0c2536" stroke="#74edcf" stroke-width="2"><circle cx="50" cy="64" r="14"/><circle cx="144" cy="36" r="14"/><circle cx="242" cy="64" r="14"/><circle cx="144" cy="94" r="14"/></g>
+      </svg>
+      <h3>Wallet DNA</h3>
+      <details><summary>Read the graph</summary><p>Conceptual wallet graph. Each line represents a possible transaction relationship. Links need transaction provenance before they can support a finding.</p></details>
+      <a href="research.html">Open research tools</a>
+    </article>
+    <article>
+      <svg viewBox="0 0 300 130" aria-hidden="true" focusable="false">
+        <path d="M28 103h246M28 70h246M28 37h246" stroke="#2d526c" stroke-dasharray="4 5"/>
+        <path d="M48 82h36v22H48zm56-13h36v35h-36zm56-16h36v51h-36zm56-21h36v72h-36z" fill="#55d6ef" opacity=".38"/>
+        <path d="m66 82 56-13 56-16 56-21" fill="none" stroke="#8ff5d7" stroke-width="3"/>
+      </svg>
+      <h3>Holders and liquidity</h3>
+      <details><summary>Read the trend</summary><p>Illustrative trend. Compare observations with the same scope and method. Depth and flows need separate pool evidence.</p></details>
+      <a href="liquidity.html">Explore liquidity research</a>
+    </article>
+    <article>
+      <svg viewBox="0 0 300 130" aria-hidden="true" focusable="false">
+        <path d="M48 64h204" stroke="#59cbe4" stroke-width="2" stroke-dasharray="5 6"/>
+        <g fill="#0c2536" stroke-width="2"><circle cx="50" cy="64" r="17" stroke="#73efca"/><circle cx="150" cy="64" r="17" stroke="#6adefc"/><circle cx="250" cy="64" r="17" stroke="#f8c975"/></g>
+        <path d="m44 65 4 4 8-10m94-4v9l6 3m94-11v8m0 5v2" fill="none" stroke="#ddf7ff" stroke-width="2"/>
+      </svg>
+      <h3>Living Token Passport</h3>
+      <details><summary>Read the timeline</summary><p>Illustrative timeline. Evidence has a recorded observation time and can expire or be revoked. Passport issuance remains in development.</p></details>
+      <a href="intelligence.html#passport-preview">Inspect the labelled example</a>
+    </article>
+  </div>
+  <p class="research-visual-note">Concept demonstrations · no live token observations</p>
 </section>
 <section class="wrap launch-proof" aria-labelledby="launch-proof-title">
   <div><p class="kicker">Built, tested, still being verified</p><h2 id="launch-proof-title">Progress you can inspect.</h2><p>Review-only milestones checked 24 November 2026. Passing tests do not establish deployed or live service coverage.</p></div>
@@ -158,6 +214,22 @@
   <aside class="service-boundary"><strong>Research access, with clear limits.</strong><p>These are review-build tools and development plans, not a public release announcement. No live trading or matching service is offered. The Personal BSC Auto-Trader is a separate private project; research and wallet access grant no trading permission. Future RFQ or execution services require separate safety and legal review. Optional token-gated access is exploratory; no token launch or financial benefit is promised.</p></aside>
 </section>
   </main>
-  <footer class="wrap"><p>© <span id="year"></span> AI Meme Radar · Research Before Risk</p><nav class="footer-links" aria-label="More information"><a href="community.html">Community</a><a href="roadmap.html">Roadmap</a><a href="liquidity.html">Liquidity Intelligence</a><a href="intelligence.html">Intelligence examples</a><a href="products.html">Commercial ecosystem</a><a href="research.html">Research Terminal</a><a href="index.html">Home</a><a href="investors.html">Investors</a><a href="roadmap.html#wallet-portfolio">Wallet &amp; Portfolio · planned</a><a href="roadmap.html#automated-trading">Public trading · future</a><a href="community.html#support">Support &amp; About</a></nav><div class="community-links"><a href="https://x.com/aimemeradar">X</a><a href="https://t.me/AIMemeRadarCommunity">Telegram</a></div></footer>
+  <footer class="site-footer">
+    <div class="wrap site-footer-inner">
+      <div class="site-footer-brand">
+        <a href="index.html"><img src="brand-wordmark.webp" width="520" height="215" loading="lazy" alt="AI Meme Radar — Intelligence Engine"></a>
+        <p>Multichain token research with source and freshness in view.</p>
+        <strong>Research Before Risk</strong>
+        <div class="site-footer-social" aria-label="Official community channels" role="group"><a href="https://x.com/aimemeradar">X</a><a href="https://t.me/AIMemeRadarCommunity">Telegram</a></div>
+      </div>
+      <div class="site-footer-groups">
+        <nav aria-label="Footer intelligence"><h2>Intelligence</h2><ul><li><a href="research.html">Research tools</a></li><li><a href="liquidity.html">Liquidity</a></li><li><a href="intelligence.html">Passport example</a></li><li><a href="automation.html">Automation Studio</a></li></ul></nav>
+        <nav aria-label="Footer developers"><h2>Developers</h2><ul><li><a href="developers.html">Documentation</a></li><li><a href="products.html#account-review">Plans and access</a></li></ul></nav>
+        <nav aria-label="Footer company"><h2>Company</h2><ul><li><a href="products.html">Products</a></li><li><a href="investors.html">Investors</a></li><li><a href="community.html#support">Contact and feedback</a></li></ul></nav>
+        <nav aria-label="Footer resources"><h2>Resources</h2><ul><li><a href="community.html">Community</a></li><li><a href="roadmap.html">Roadmap</a></li><li><a href="roadmap.html#wallet-portfolio">Wallet &amp; Portfolio · planned</a></li><li><a href="roadmap.html#automated-trading">Public trading · future</a></li></ul></nav>
+      </div>
+      <p class="site-footer-copyright">© <span id="year"></span> AI Meme Radar</p>
+    </div>
+  </footer>
 </body>
 </html>

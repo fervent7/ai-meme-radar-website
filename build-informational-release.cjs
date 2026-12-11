@@ -18,8 +18,7 @@ function informationalHome(html){
   .replace('Explore the product system','Explore the research tools')
   .replace('In development. This review build is not a public service launch. Live coverage depends on verified backend evidence.','Use the free research worksheet with your own observations. Live multichain intelligence is in development.')
   .replace('Multichain intelligence for people who need more than a token chart. Investigate holders, wallet movements, liquidity and security—with a source, time and clear limit for every finding.',
-   'Compare how holder counts changed between two observations, keep the original timestamps and source, and copy a record for your own research.')
-  .replace('Concept illustration—not live token data, a safety rating or trading permission.','Illustrated workflow. Live token data and risk assessment are in development.');
+   'Compare how holder counts changed between two observations, keep the original timestamps and source, and copy a record for your own research.');
 }
 
 const comparison = `<section class="wrap page-intro"><h1>Compare holder observations</h1>
@@ -40,7 +39,17 @@ const comparison = `<section class="wrap page-intro"><h1>Compare holder observat
 <input id="later-count" name="later-count" type="number" min="0" max="9007199254740991" step="1" inputmode="numeric" required>
 <label><input name="complete" type="checkbox" required> Both counts are complete and use the same scope and counting method.</label>
 <button class="primary" type="submit">Calculate change</button></form>
-<p id="comparison-result" role="status"></p><pre id="comparison-record" aria-label="Local comparison record" tabindex="0" hidden></pre>
+<p id="comparison-result" role="status"></p>
+<figure id="comparison-chart" class="comparison-chart" hidden>
+  <figcaption>Distinct positive-balance owners · your unverified inputs</figcaption>
+  <dl><div><dt>Earlier</dt><dd id="chart-earlier-count"></dd></div><div><dt>Later</dt><dd id="chart-later-count"></dd></div></dl>
+  <svg viewBox="0 0 300 65" aria-hidden="true" focusable="false">
+    <path d="M0 4h300v23H0zm0 34h300v23H0z" fill="#204357"/>
+    <rect id="chart-earlier-bar" y="4" height="23" width="0" fill="#5ed5ec"/>
+    <rect id="chart-later-bar" y="38" height="23" width="0" fill="#76ecc8"/>
+  </svg>
+</figure>
+<pre id="comparison-record" aria-label="Local comparison record" tabindex="0" hidden></pre>
 <p><a href="developers.html">Read the comparison record documentation →</a></p></div>`;
 
 const developerDocs = `<section class="page-intro"><h1>Developer documentation</h1>

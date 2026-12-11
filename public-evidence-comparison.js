@@ -3,10 +3,16 @@
 const comparisonForm = document.querySelector('#public-comparison');
 const comparisonResult = document.querySelector('#comparison-result');
 const comparisonRecord = document.querySelector('#comparison-record');
+const comparisonChart = document.querySelector('#comparison-chart');
+const chartRows = ['earlier', 'later'].map(name => ({
+  count: document.querySelector(`#chart-${name}-count`),
+  bar: document.querySelector(`#chart-${name}-bar`),
+}));
 
 comparisonForm.addEventListener('input', () => {
   comparisonResult.textContent = '';
   comparisonRecord.hidden = true;
+  comparisonChart.hidden = true;
   comparisonRecord.textContent = '';
 });
 
@@ -40,5 +46,11 @@ comparisonForm.addEventListener('submit', event => {
     evidence_status: 'USER_SUPPLIED_UNVERIFIED',
     scope, source, earlier, later, net_owner_change: change, change_percent: percent,
   }, null, 2);
+  const scale = Math.max(1, earlier.count, later.count);
+  [earlier, later].forEach((point, index) => {
+    chartRows[index].count.textContent = point.count.toLocaleString();
+    chartRows[index].bar.setAttribute('width', String(300 * (point.count / scale)));
+  });
+  comparisonChart.hidden = false;
   comparisonRecord.hidden = false;
 });

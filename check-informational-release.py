@@ -19,7 +19,7 @@ try:
  with sync_playwright() as p:
   browser=p.chromium.launch(executable_path=os.getenv('RADAR_CHROMIUM_BINARY'))
   try:
-   for width in (360,390,1440):
+   for width in (360,390,768,1024,1440):
     device = p.devices['Pixel 7'] if width < 500 else {}
     ctx=browser.new_context(**{**device, 'viewport': {'width':width,'height':900}})
     external=[];errors=[];failures=[]
@@ -34,8 +34,35 @@ try:
      response=page.goto(origin+'/'+name,wait_until='networkidle');assert response.status==200
      assert page.locator('main h1').count()==1
      assert page.locator('#nav [data-nav-section]').count()==6
-     assert page.evaluate('document.documentElement.scrollWidth')<=width
+     assert page.evaluate('document.documentElement.scrollWidth') <= width, (name, width)
+     footer = page.locator('.site-footer')
+     assert footer.locator('nav').count() == 4
+     columns = footer.locator('.site-footer-groups').evaluate(
+      '(el) => getComputedStyle(el).gridTemplateColumns.split(" ").length'
+     )
+     assert columns == (2 if width <= 760 else 4), (name, width, columns)
+     footer_links = footer.get_by_role('link')
+     for link in footer_links.all():
+      assert link.bounding_box()['height'] >= 44, (name, width, link.get_attribute('href'))
+     assert footer.locator('.site-footer-copyright').bounding_box()['y'] > footer.locator('nav').last.bounding_box()['y']
      if name=='index.html':
+      expect(page.get_by_role('img', name='AI Meme Radar multichain evidence architecture')).to_be_visible()
+      expect(page.locator('#network-caption')).to_contain_text('Target network coverage')
+      assert page.locator('.research-visuals article svg').count() == 3
+      reduced = page.locator('.network-sweep')
+      assert reduced.evaluate('(el) => getComputedStyle(el).animationName') == 'network-sweep'
+      page.emulate_media(reduced_motion='reduce')
+      assert reduced.evaluate('(el) => getComputedStyle(el).animationName') == 'none'
+      panel = page.get_by_text('Read the graph', exact=True)
+      if width < 500:
+       panel.tap()
+      else:
+       panel.focus()
+       panel.press('Enter')
+      expect(page.get_by_text('Conceptual wallet graph.', exact=False)).to_be_visible()
+      page.locator('.launch-hero').screenshot(path=str(shots/f'redesign-hero-{width}.png'), animations='disabled')
+      page.locator('.research-showcase').screenshot(path=str(shots/f'redesign-demonstrations-{width}.png'), animations='disabled')
+      footer.screenshot(path=str(shots/f'redesign-footer-{width}.png'), animations='disabled')
       expect(page.locator('#release-service-status')).to_have_text('Research preview')
       assert page.locator('#refresh').count()==0
       assert page.locator('script[src="app.js"]').count()==0
@@ -58,9 +85,15 @@ try:
       page.get_by_role('checkbox').check()
       button.click()
       expect(page.locator('#comparison-result')).to_contain_text('0 net owners. 0% change.')
+      expect(page.locator('#chart-earlier-bar')).to_have_attribute('width', '300')
+      expect(page.locator('#chart-later-bar')).to_have_attribute('width', '300')
       page.locator('#later-count').fill('3')
       expect(page.locator('#comparison-record')).to_be_hidden()
+      expect(page.locator('#comparison-chart')).to_be_hidden()
       button.click()
+      expect(page.locator('#chart-earlier-bar')).to_have_attribute('width', '200')
+      expect(page.locator('#chart-later-count')).to_have_text('3')
+      page.locator('#comparison-chart').screenshot(path=str(shots/f'redesign-chart-{width}.png'), animations='disabled')
       record=json.loads(page.locator('#comparison-record').inner_text())
       assert record['change_percent']==50 and record['evidence_status']=='USER_SUPPLIED_UNVERIFIED'
       page.screenshot(path=str(shots/f'informational-research-{width}.png'),full_page=True,animations='disabled')
@@ -87,7 +120,7 @@ try:
     assert not external,external
     assert not errors,errors
     assert not failures,failures
-    rows.append({'width':width,'routes':11,'holder_comparison':'PASS','touch_emulated':width<500,'external_requests':0,'no_horizontal_overflow':True})
+    rows.append({'width':width,'routes':11,'holder_comparison':'PASS','visuals_and_footer':'PASS','touch_emulated':width<500,'external_requests':0,'no_horizontal_overflow':True})
     ctx.close()
   finally:browser.close()
 finally:
