@@ -1,0 +1,137 @@
+'use strict';
+
+const { createHash, timingSafeEqual } = require('node:crypto');
+const { readFile } = require('node:fs/promises');
+const { createServer } = require('node:http');
+const { join } = require('node:path');
+const { readTarget, readAsset, loadHistory, loadSavedTargets } = require('./radar-history.cjs');
+
+const { createSnapshotLoader } = require('./radar-snapshot.cjs');
+
+const {createHistoryTransport}=require('./history-transport.cjs');
+const {createRulePreview}=require('./rule-preview.cjs');
+
+const ASSETS = new Map([
+  ['/account-review.js','account-review.js'], ['/platform-network.js','platform-network.js'],
+  ['/saved-risk-inspector.js','saved-risk-inspector.js'],
+  ['/reserve-history-workspace.js','reserve-history-workspace.js'],['/holder-distribution.js','holder-distribution.js'],['/future.html','future.html'],['/future-workspace.js','future-workspace.js'],['/developers.html','developers.html'],['/developer-portal.js','developer-portal.js'],
+  ['/saved-evidence-workbench.js','saved-evidence-workbench.js'],
+  ['/automation.html','automation.html'],['/automation.js','automation.js'],
+  ['/saved-history-search.js','saved-history-search.js'], ['/unified-search.js','unified-search.js'],
+  ['/products.html','products.html'], ['/research.html','research.html'], ['/intelligence.html','intelligence.html'],
+  ['/liquidity.html','liquidity.html'], ['/roadmap.html','roadmap.html'],
+  ['/community.html','community.html'], ['/site.js','site.js'],
+  ['/wallet-network.js','wallet-network.js'], ['/holder-history.js','holder-history.js'], ['/saved-holder-workspace.js','saved-holder-workspace.js'],
+  ['/research-workspace.js','research-workspace.js'], ['/investors.html','investors.html'],
+  ['/','index.html'], ['/index.html','index.html'], ['/styles.css','styles.css'],
+  ['/ecosystem.js','ecosystem.js'], ['/app.js','app.js'], ['/market-identity.js','market-identity.js'],
+  ['/pvi.css','pvi.css'], ['/roadmap-inspector.js','roadmap-inspector.js'],
+  ['/passport-preview.js','passport-preview.js'], ['/passport-preview-fixture.json','passport-preview-fixture.json'], ['/research-copy.js','research-copy.js'], ['/cached-history.js','cached-history.js'], ['/config.js','config.js'],
+  ['/site.webmanifest','site.webmanifest'], ['/brand-wordmark.webp','brand-wordmark.webp'],
+  ['/brand-icon-64.png','brand-icon-64.png'], ['/brand-icon-192.png','brand-icon-192.png'],
+  ['/brand-icon-512.png','brand-icon-512.png']
+]);
+const TYPES = {
+  html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8',
+  json: 'application/json; charset=utf-8', js: 'application/javascript; charset=utf-8', webmanifest: 'application/manifest+json',
+  webp: 'image/webp', png: 'image/png'
+};
+const digest = value => createHash('sha256').update(value).digest();
+const TEST_HEADERS = {
+  'Content-Security-Policy': [
+    "default-src 'self'",
+    "connect-src 'self' https://api.dexscreener.com",
+    "frame-ancestors 'none'",
+    "base-uri 'none'",
+    "object-src 'none'",
+    "form-action 'self'"
+  ].join('; '),
+  'Cache-Control': 'no-store',
+  'X-Content-Type-Options': 'nosniff',
+  'X-Robots-Tag': 'noindex, nofollow',
+  'Referrer-Policy': 'no-referrer'
+};
+
+function testServer({ password, radarKey, request, revision, billing=null, historyCacheMs=3000 }) {
+  if (!password || !radarKey || password === radarKey) throw Error('Set distinct website and Radar test credentials');
+  const loadSnapshot = createSnapshotLoader({ request });
+  const rulePreview=createRulePreview({key:radarKey,request});
+  const historyRequest=createHistoryTransport({request,cacheMs:historyCacheMs,log:entry=>console.info(JSON.stringify(entry))});
+  const commit = typeof revision === 'string' && /^[a-f0-9]{40}$/.test(revision) ? revision : null;
+  const expected = digest('Basic ' + Buffer.from('reviewer:' + password).toString('base64'));
+
+  return createServer(async (req, res) => {
+    const send = (code, type, body, headers = {}) => {
+      res.writeHead(code, { ...TEST_HEADERS, 'Content-Type': type, ...headers });
+      res.end(req.method === 'HEAD' ? undefined : body);
+    };
+    const json = (code, body, headers) => send(code, 'application/json', JSON.stringify(body), headers);
+    let url;
+    try { url = new URL(req.url, 'http://localhost'); }
+    catch { return json(400, { status: 'INVALID_URL' }); }
+    if(url.pathname==='/api/billing/stripe-webhook')return billing?billing.handle(req,res,url,json):json(503,{status:'SANDBOX_DISABLED',access_granted:false});
+    if (url.pathname === '/healthz' && ['GET', 'HEAD'].includes(req.method)) return json(200, { status: 'OK', revision: commit });
+    if (!timingSafeEqual(expected, digest(req.headers.authorization || ''))) {
+      return send(401, 'text/plain', 'Sign in to the website test environment.', {
+        'WWW-Authenticate': 'Basic realm="AI Meme Radar website test", charset="UTF-8"'
+      });
+    }
+
+    try {
+      if(url.pathname==='/api/radar/rules/evaluate')return rulePreview(req,res,url,json);
+      if(url.pathname.startsWith('/api/billing/'))return billing?billing.handle(req,res,url,json):json(503,{status:'SANDBOX_ACCOUNT_ADAPTER_UNAVAILABLE',access_granted:false});
+      if (url.pathname === '/api/radar/snapshot') {
+        if (req.method !== 'GET') return json(405, { status: 'METHOD_NOT_ALLOWED' });
+        if (url.search) return json(400, { status: 'INVALID_TARGET' });
+        const snapshot = await loadSnapshot(radarKey);
+        const code = {READY:200, STALE:200, EMPTY:200, DEGRADED:200, RETRY_LATER:429, BACKEND_TIMEOUT:504}[snapshot.status] ?? 503;
+        return json(code, {...snapshot,gateway_revision:commit}, code === 429 ? {'Retry-After':String(snapshot.retry_after_seconds)} : undefined);
+      }
+      if(url.pathname==='/api/radar/history-targets'){
+        if(req.method!=='GET')return json(405,{status:'METHOD_NOT_ALLOWED'});
+        const address=url.searchParams.get('address');
+        const model=require('./unified-search.js');
+        if(url.searchParams.size!==1||!model.CHAINS.some(chain=>model.valid(chain,address)))return json(400,{status:'INVALID_TARGET'});
+        const result=await loadSavedTargets(address,radarKey,historyRequest);
+        const code={READY:200,EMPTY:200,RETRY_LATER:429,BACKEND_TIMEOUT:504}[result.status]??503;
+        return json(code,result,code===429?{'Retry-After':String(result.retry_after_seconds)}:undefined);
+      }
+      const onchain = url.pathname === '/api/radar/onchain-history';
+      const index=url.pathname==='/api/radar/history-pools';
+      if (index || onchain || url.pathname === '/api/radar/history') {
+        if (req.method !== 'GET') return json(405, { status: 'METHOD_NOT_ALLOWED' });
+        const target = index?readAsset(url.searchParams):readTarget(url.searchParams);
+        if (!target || (onchain && target.chain !== 'solana')) return json(400, { status: 'INVALID_TARGET' });
+        const history = await loadHistory(target, radarKey, historyRequest, onchain, index);
+        const code = {
+          READY: 200, EMPTY: 200, RETRY_LATER: 429, BACKEND_TIMEOUT: 504
+        }[history.status] ?? 503;
+        const headers = code === 429 ? { 'Retry-After': String(history.retry_after_seconds) } : undefined;
+        return json(code, history, {...headers,'X-Radar-Gateway-Revision':commit||'UNREPORTED',
+         'X-Radar-History-Hop':history.diagnostic?.origin||'GATEWAY_VALIDATION',
+         ...(history.diagnostic?.request_id?{'X-Radar-Request-Id':history.diagnostic.request_id}:{})});
+      }
+      if (!['GET', 'HEAD'].includes(req.method)) return json(405, { status: 'METHOD_NOT_ALLOWED' });
+      const file = ASSETS.get(url.pathname);
+      if (!file) return json(404, { status: 'NOT_FOUND' });
+      let body = await readFile(join(__dirname, file));
+      if (file === 'config.js') {
+        body = body + '\nwindow.RADAR_CACHED_HISTORY_ENABLED = true;\nwindow.RADAR_READONLY_SNAPSHOT_ENABLED = true;\nwindow.RADAR_ACCOUNT_REVIEW_ENABLED = '+String(billing!==null)+';\n';
+      }
+      return send(200, TYPES[file.split('.').pop()], body);
+    } catch {
+      return json(503, { status: 'UNAVAILABLE' });
+    }
+  });
+}
+
+if (require.main === module) {
+  const server = testServer({
+    password: process.env.RADAR_WEBSITE_TEST_PASSWORD,
+    radarKey: process.env.RADAR_TEST_ACCESS_KEY,
+    revision: process.env.RENDER_GIT_COMMIT
+  });
+  server.listen(Number(process.env.PORT) || 10000, '0.0.0.0');
+}
+
+module.exports = { testServer };
