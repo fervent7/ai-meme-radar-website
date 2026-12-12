@@ -31,10 +31,23 @@ const ASSETS = new Map([
   ['/brand-icon-64.png','brand-icon-64.png'], ['/brand-icon-192.png','brand-icon-192.png'],
   ['/brand-icon-512.png','brand-icon-512.png']
 ]);
+// V4 is a review-only namespace using the existing authenticated gateway.
+const FRONTEND_REVIEW = 'frontend-v4-review';
+const reviewFiles = [
+  'index.html', 'css/styles.css', 'js/app.js', 'js/rules.js', 'js/workspace.js',
+  ...['hero-forensics', 'holders', 'liquidity', 'network-globe', 'passport', 'pvi',
+      'risk', 'wallet', 'workflow'].map(name => `assets/${name}.svg`),
+  ...['account', 'alerts', 'api-access', 'automation', 'company', 'developers', 'holders',
+      'intelligence', 'liquidity', 'monitor', 'passport', 'pricing', 'pvi', 'risk', 'roadmap',
+      'terminal', 'wallet'].map(name => `pages/${name}.html`)
+];
+for (const file of reviewFiles) ASSETS.set(`/${FRONTEND_REVIEW}/${file}`, `${FRONTEND_REVIEW}/${file}`);
+ASSETS.set(`/${FRONTEND_REVIEW}/`, `${FRONTEND_REVIEW}/index.html`);
+
 const TYPES = {
   html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8',
   json: 'application/json; charset=utf-8', js: 'application/javascript; charset=utf-8', webmanifest: 'application/manifest+json',
-  webp: 'image/webp', png: 'image/png'
+  webp: 'image/webp', png: 'image/png', svg: 'image/svg+xml'
 };
 const digest = value => createHash('sha256').update(value).digest();
 const TEST_HEADERS = {
@@ -112,6 +125,9 @@ function testServer({ password, radarKey, request, revision, billing=null, histo
          ...(history.diagnostic?.request_id?{'X-Radar-Request-Id':history.diagnostic.request_id}:{})});
       }
       if (!['GET', 'HEAD'].includes(req.method)) return json(405, { status: 'METHOD_NOT_ALLOWED' });
+      if (url.pathname === `/${FRONTEND_REVIEW}`) {
+        return send(308, 'text/plain', '', { Location: `/${FRONTEND_REVIEW}/` });
+      }
       const file = ASSETS.get(url.pathname);
       if (!file) return json(404, { status: 'NOT_FOUND' });
       let body = await readFile(join(__dirname, file));
