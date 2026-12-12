@@ -68,6 +68,12 @@ test('V4 serves authenticated pages and assets with links to existing research v
     assert.ok(html.includes(`href="${destination}"`), page);
     const view = destination.split('#view-')[1];
     if (view) assert.ok(research.includes(`data-view="${view}"`), destination);
+    if (destination.startsWith('/research.html')) {
+      assert.ok(html.includes(`id="lookup" action="${destination}" method="get"`), page);
+      assert.match(html, /name="source" value="saved"/);
+      assert.match(html, /id="chain" name="chain"/);
+      assert.match(html, /id="token" name="address"/);
+    }
   }
 
   const resources = new Set();
@@ -83,4 +89,34 @@ test('V4 serves authenticated pages and assets with links to existing research v
     if (path.endsWith('.svg')) assert.equal(response.headers.get('content-type'), 'image/svg+xml');
   }
   assert.equal(upstreamRequests, 0);
+});
+
+test('saved research form normalizes its token and blocks mismatched address types', () => {
+  const { readFileSync } = require('node:fs');
+  const { join } = require('node:path');
+  const { runInNewContext } = require('node:vm');
+  const code = readFileSync(join(__dirname, 'frontend-v4-review/js/workspace.js'), 'utf8');
+  const sol = 'So11111111111111111111111111111111111111112';
+  const evm = '0x' + 'a'.repeat(40);
+  for (const [chain, value, blocked] of [
+    ['', sol, false], ['', evm, false], ['solana', sol, false], ['base', evm, false],
+    ['solana', evm, true], ['bsc', sol, true], ['', 'bad', true]
+  ]) {
+    let submit;
+    let focused = false;
+    let cancelled = false;
+    const elements = {
+      lookup: { addEventListener(event, callback) { assert.equal(event, 'submit'); submit = callback; } },
+      chain: { value: chain },
+      token: { value: ' ' + value + ' ', focus() { focused = true; } },
+      status: { textContent: '' }
+    };
+    const document = { currentScript: { dataset: { module: 'terminal' } }, getElementById: id => elements[id] };
+    runInNewContext(code, { document });
+    submit({ preventDefault() { cancelled = true; } });
+    assert.equal(elements.token.value, value);
+    assert.equal(cancelled, blocked);
+    assert.equal(focused, blocked);
+    if (blocked) assert.match(elements.status.textContent, /invalid/);
+  }
 });

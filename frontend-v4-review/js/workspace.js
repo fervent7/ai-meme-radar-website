@@ -2,7 +2,19 @@
 const moduleName=document.currentScript.dataset.module;
 const by=id=>document.getElementById(id);
 const lookup=by('lookup');
-if(lookup) lookup.addEventListener('submit',e=>{e.preventDefault();const chain=by('chain').value, token=by('token').value.trim();const valid=chain==='solana'?/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(token):/^0x[0-9a-fA-F]{40}$/.test(token);by('status').textContent=valid?'Research context prepared: '+chain+' / '+token+'. Pool detection and evidence require the authenticated engine. No request sent.':'Address format invalid for selected network.';});
+if (lookup) lookup.addEventListener('submit', event => {
+  const chain = by('chain').value;
+  const input = by('token');
+  input.value = input.value.trim();
+  const solana = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(input.value);
+  const evm = /^0x[0-9a-fA-F]{40}$/.test(input.value);
+  const valid = chain === 'solana' ? solana : chain ? evm : solana || evm;
+  if (!valid) {
+    event.preventDefault();
+    by('status').textContent = 'Address format invalid for selected network.';
+    input.focus();
+  }
+});
 const visual=by('visual'), detail=by('detail');
 const samples={holders:[['Holder observations',[20,24,23,29]],['Unique buyer observations',[8,12,10,14]]],liquidity:[['Liquidity USD',[4000,4500,4200,3600]]],risk:[['Contract check','Example: unknown authority'],['Sell route','Example: not verified']],passport:[['Observation 1','Example: pool discovered'],['Observation 2','Example: holder snapshot']],pvi:[['Holder evidence','Example input only'],['Buyer evidence','Example input only'],['Methodology','Not approved; no score calculated']],monitor:[['Transfer','Example: wallet A to wallet B'],['Concentration','Example: change requires verification']]};
 function showDetail(t){detail.textContent='FICTIONAL EXAMPLE — '+t;}
