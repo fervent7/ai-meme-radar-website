@@ -142,7 +142,7 @@ test('foreground timeout, retry, rate limit and private errors produce safe rese
 
 
 
-function pauseHarness(request){
+function pauseHarness(request, search){
   const source=readFileSync(join(__dirname,'app.js'),'utf8');
   const start=source.indexOf('const LIVE_INTERVAL_MS'),end=source.indexOf('function radarPreviewLink',start);
   const timers=new Set(),status={textContent:''},attrs={},control={
@@ -153,7 +153,8 @@ function pauseHarness(request){
     setInterval(){timers.add(++timer);return timer;},clearInterval(id){timers.delete(id);},
     Date:class extends Date{static now(){return now;}},
     document:{hidden:false,getElementById:id=>id==='liveRefreshToggle'?control:status},
-    results:{querySelectorAll:()=>cards},window:{RadarIdentity:require('./market-identity.js')},fetch:request};
+    results:{querySelectorAll:()=>cards},URLSearchParams,
+    window:{location:{search},RadarIdentity:require('./market-identity.js')},fetch:request};
   const api=vm.runInNewContext(source.slice(start,end)+
     '\nrenderLivePair=pair=>pair;({startLive,refreshLive,setLivePaused})',context);
   return {api,timers,status,attrs,control,cards,get replacements(){return replacements;},set now(value){now=value;}};
@@ -196,4 +197,15 @@ test('pause and resume cannot bypass the existing rate-limit cooldown',async()=>
   assert.equal(calls,1);
   h.now=60000;await h.api.refreshLive();assert.equal(calls,2);
   h.api.setLivePaused(true);
+});
+
+test('a saved-only deep link starts paused and schedules no market requests',async()=>{
+  let calls=0;
+  const h=pauseHarness(async()=>{calls++;return {ok:false,status:429};},'?source=saved&chain=solana');
+  assert.equal(h.attrs['aria-pressed'],'true');
+  assert.match(h.status.textContent,/Automatic market refresh paused/);
+  h.api.startLive();
+  await h.api.refreshLive();
+  assert.equal(h.timers.size,0);
+  assert.equal(calls,0);
 });

@@ -51,7 +51,9 @@ const LIVE_RATE_LIMIT_COOLDOWN_MS=60000;
 let liveTimer=null;
 let liveRun=null;
 let liveRetryAt=0;
-let livePaused=false;
+const savedOnlyEntry = typeof window !== 'undefined' && typeof window.location?.search === 'string' &&
+ new URLSearchParams(window.location.search).get('source') === 'saved';
+let livePaused = savedOnlyEntry;
 function stopLive(){
  if(liveTimer){clearInterval(liveTimer);liveTimer=null}
  const previous=liveRun;
@@ -133,6 +135,7 @@ const liveToggle=document.getElementById('liveRefreshToggle');
 if(liveToggle?.addEventListener){
  liveToggle.addEventListener('click',()=>setLivePaused(!livePaused));
  syncLiveControl();
+ if (savedOnlyEntry) pausedLiveMessage();
 }
 
 function radarPreviewLink(chain,address){
@@ -159,7 +162,15 @@ function reportUnified(detail){
  if(typeof window.dispatchEvent==='function'&&typeof CustomEvent==='function')window.dispatchEvent(new CustomEvent('radar:market-search',{detail}));
  return detail.seq;
 }
-if(typeof window!=='undefined')window.addEventListener?.('radar:saved-only',()=>setLivePaused(true));
+if(typeof window!=='undefined')window.addEventListener?.('radar:saved-only',()=>{
+ const pending = researchController;
+ if (pending) {
+  researchController = null;
+  pending.abort();
+  $('searchBtn').disabled = false;
+ }
+ setLivePaused(true);
+});
 
 async function research({chain: selectedChain} = {}){const address=$('address').value.trim();if(!valid(address)){set('searchHelp','Paste a valid 0x EVM address (42 characters) or Solana-style base58 mint (32–44 characters).');return}
 if(selectedChain && !window.RadarIdentity.addressMatchesNetwork(selectedChain,address)){
@@ -235,7 +246,7 @@ renderLivePair=(pair)=>pairCard(pair,true);for(const [chain,pairs] of groups){pa
 }}
 $('searchBtn').addEventListener('click',()=>research({chain:$('network')?.value || undefined}));
 $('address').addEventListener('keydown',e=>{if(e.key==='Enter')research({chain:$('network')?.value || undefined})});
-if (typeof window.location?.search === 'string' && new URLSearchParams(window.location.search).get('source') !== 'saved') {
+if (typeof window.location?.search === 'string' && !savedOnlyEntry) {
  const params = new URLSearchParams(window.location.search);
  const address = params.get('address');
  const chain = params.get('chain');

@@ -267,3 +267,6 @@ body{background:#050a14}.nav-inner{max-width:1600px;gap:22px;padding:16px 3vw}.b
 .v4-saved-wallet .wallet-network-links,
 .v4-saved-wallet .wallet-network-pager { display: flex; flex-wrap: wrap; gap: .5rem; }
 .v4-saved-wallet .wallet-network button { max-width: 100%; overflow-wrap: anywhere; }
+
+.v4-gateway a { color: #76eaff; text-decoration: underline; text-underline-offset: .2em; }
+.v4-gateway a:focus-visible { outline: 2px solid #76eaff; outline-offset: 3px; }
