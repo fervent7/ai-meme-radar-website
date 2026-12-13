@@ -434,7 +434,7 @@
     panel.append(swapAttribution(history.swap_attribution));
   }
 
-  function mount(card, {auto=false} = {}) {
+  function mount(card, {auto=false, walletOnly=false} = {}) {
     const { chain, pool, token } = card.dataset;
     if (!window.RADAR_CACHED_HISTORY_ENABLED || !supportedChains.has(chain) || !pool || !token) return;
     const wrapper = create('section');
@@ -446,8 +446,12 @@
     status.setAttribute('role', 'status');
     const panel = create('div');
     const query = new URLSearchParams({ chain, address: token, pool });
-    wrapper.append(button, status, panel);
+    if (!walletOnly) wrapper.append(button, status, panel);
     card.append(wrapper);
+    if (walletOnly && chain !== 'solana') {
+      wrapper.append(create('p', 'Saved Wallet DNA evidence is available for supported Solana records only.'));
+      return;
+    }
     if (chain === 'solana') {
       const evidence = create('section');
       const onchainButton = create('button', 'Load finalized on-chain evidence');
@@ -534,8 +538,12 @@
           // previously loaded evidence or replace it with a partial new result.
           const nextPanel = create('div');
           renderOnchain(nextPanel, data);
-          onchainPanel.replaceChildren(...nextPanel.children);
-          const observations = [].concat(data.holders, data.swaps, data.reserves, data.transfers ?? []);
+          const evidence = [...nextPanel.children].filter(element =>
+            !walletOnly || element.getAttribute('data-research-views') === 'wallet-dna');
+          onchainPanel.replaceChildren(...evidence);
+          const observations = walletOnly
+            ? data.transfers ?? []
+            : [].concat(data.holders, data.swaps, data.reserves, data.transfers ?? []);
           const hasVerified = observations.some(row => row.verification === 'VERIFIED');
           const hasErrors = observations.some(row => row.verification === 'ERROR');
           const hasUnavailable = observations.some(row => row.verification === 'UNAVAILABLE');
@@ -555,6 +563,8 @@
         }
       });
     }
+
+    if (walletOnly) return;
 
     let retryAt = 0, historyOrigin = '', requestId = '';
     function showCooldown() {

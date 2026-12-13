@@ -2,6 +2,7 @@
  'use strict';
  const doc=root.document,button=doc?.getElementById('savedHistorySearch'),status=doc?.getElementById('savedHistoryStatus'),host=doc?.getElementById('savedHistoryResults'),M=root.RadarUnifiedSearch;
  if(!button||!status||!host||!M)return;
+ const walletOnly=host.dataset?.researchScope==='wallet-dna';
  let generation=0,controller=null,retryAt=0,state=null;
  const element=(tag,text)=>{const e=doc.createElement(tag);if(text)e.textContent=text;return e;};
  const fallbackMessage='No indexed or returned saved pools matched this exact address. Missing evidence does not mean zero liquidity or a safe contract.';
@@ -51,7 +52,7 @@
    if(selected.saved_held){
     const held=element('p','Saved evidence HELD: conflicting or unvalidated records cannot be loaded automatically. Any indexed liquidity shown is a separate provider-reported observation, not clearance.');
     held.className='history-held';held.setAttribute('role','alert');card.append(held);
-   }else root.RadarCachedHistory?.mount(card,{auto:current.savedOK&&selected.saved});
+   }else root.RadarCachedHistory?.mount(card,{auto:!walletOnly&&current.savedOK&&selected.saved,walletOnly});
    status.textContent=(selected.saved_held?'Discovery completed; saved evidence HELD for this exact chain and pool.':current.savedOnly?'Saved pools loaded independently of market refresh.':current.marketStatus==='READY'?'Indexed and saved discovery completed for the selected evidence context.':'Saved target discovery completed; indexed discovery remains unavailable.')+(current.savedOK?' Original times remain authoritative.':' Saved evidence remains unavailable.')+savedNote;
   }
   select.addEventListener('change',()=>{const query=new URLSearchParams({source:current.savedOnly?'saved':'unified',chain:choice.chain,address:current.address,pool:select.value});root.history.replaceState(null,'',root.location.pathname+'?'+query+(root.location.hash||''));current.preferredPool=select.value;show();});
@@ -60,6 +61,7 @@
  async function begin({address,chain='',seq=null,pairs=[],marketPending=false,savedOnly=true,preferredPool=null,marketStatus='READY'}){
   if(!root.RADAR_CACHED_HISTORY_ENABLED){status.textContent='Saved research requires the authenticated test gateway.';return;}
   chain=M.canonical(chain);
+  if(walletOnly&&chain!=='solana'){status.textContent='Select Solana for saved Wallet DNA evidence.';return;}
   if(!M.CHAINS.some(c=>M.valid(c,address))||(chain&&!M.CHAINS.includes(chain))){status.textContent='Enter an exact supported token address or choose a supported network.';return;}
   if(chain&&!M.valid(chain,address)){status.textContent='Address format does not match the selected network.';return;}
   if(preferredPool&&!M.CHAINS.some(c=>M.valid(c,preferredPool))){status.textContent='Requested pool address is malformed. No pool was substituted or requested.';return;}
@@ -95,7 +97,7 @@
   if(!state||state.savedOnly||state.seq!==detail.seq)return;
   state.pairs=detail.pairs||[];state.marketStatus=detail.market_status||'READY';state.marketPending=false;render();
  }
- button.addEventListener('click',manual);
+ if(!walletOnly)button.addEventListener('click',manual);
  root.addEventListener?.('radar:market-search',event=>market(event.detail));
  const query=new URLSearchParams(root.location?.search||'');
  if(query.get('source')==='saved'){

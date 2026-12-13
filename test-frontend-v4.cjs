@@ -68,7 +68,16 @@ test('V4 serves authenticated pages and assets with links to existing research v
     assert.ok(html.includes(`href="${destination}"`), page);
     const view = destination.split('#view-')[1];
     if (view) assert.ok(research.includes(`data-view="${view}"`), destination);
-    if (destination.startsWith('/research.html')) {
+    if (page === 'wallet') {
+      assert.match(html, /data-research-scope="wallet-dna"/);
+      assert.match(html, /action="wallet\.html" method="get"/);
+      assert.match(html, /name="source" value="saved"/);
+      assert.match(html, /id="network" name="chain"/);
+      assert.match(html, /id="address" name="address"/);
+      for (const asset of ['config.js', 'unified-search.js', 'wallet-network.js', 'cached-history.js', 'saved-history-search.js']) {
+        assert.ok(html.includes(`src="/${asset}"`), asset);
+      }
+    } else if (destination.startsWith('/research.html')) {
       assert.ok(html.includes(`id="lookup" action="${destination}" method="get"`), page);
       assert.match(html, /name="source" value="saved"/);
       assert.match(html, /id="chain" name="chain"/);
@@ -119,4 +128,57 @@ test('saved research form normalizes its token and blocks mismatched address typ
     assert.equal(focused, blocked);
     if (blocked) assert.match(elements.status.textContent, /invalid/);
   }
+});
+
+test('Wallet DNA renders only the authenticated saved transfer scope on explicit load', async t => {
+  const { readFileSync } = require('node:fs');
+  const { runInNewContext } = require('node:vm');
+  const fixture = require('./test-fixtures/wallet_relationships_gateway_v1.json');
+  const calls = [];
+  const server = testServer({
+    password: 'v4-test-password',
+    radarKey: 'v4-test-separate-key',
+    request(url) { calls.push(url.pathname); return Response.json(fixture); }
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  function element(tag) {
+    const attributes = new Map();
+    return {
+      tag, children: [],
+      get childElementCount() { return this.children.length; },
+      setAttribute(name, value) { attributes.set(name, value); },
+      getAttribute(name) { return attributes.get(name) ?? null; },
+      after() {},
+      append(...nodes) { this.children.push(...nodes); },
+      replaceChildren(...nodes) { this.children = nodes; },
+      addEventListener(_event, listener) { this.activate = listener; }
+    };
+  }
+  const graphCalls = [];
+  const window = {
+    RADAR_CACHED_HISTORY_ENABLED: true,
+    RadarWalletNetwork: { mount(_container, records) { graphCalls.push(records); } }
+  };
+  runInNewContext(readFileSync(require.resolve('./cached-history.js'), 'utf8'), {
+    window, document: { createElement: element }, URLSearchParams, AbortController, setTimeout, clearTimeout,
+    fetch: (url, options) => fetch(origin + url, {
+      ...options,
+      headers: { authorization: 'Basic ' + Buffer.from('reviewer:v4-test-password').toString('base64') }
+    })
+  });
+  const card = element('article');
+  card.dataset = { chain: fixture.chain, token: fixture.token_address, pool: fixture.pool_address };
+  window.RadarCachedHistory.mount(card, { auto: true, walletOnly: true });
+  assert.deepEqual(calls, []);
+  assert.equal(card.children[0].children.length, 1);
+  const [button, status, panel] = card.children[0].children[0].children;
+  await button.activate();
+  assert.deepEqual(calls, ['/api/research/onchain-history']);
+  assert.match(status.textContent, /loaded/);
+  assert.ok(panel.children.some(node => node.className === 'wallet-relationships'));
+  assert.ok(panel.children.every(node => node.getAttribute('data-research-views') === 'wallet-dna'));
+  assert.equal(graphCalls.length, 1);
+  assert.ok(graphCalls[0].length > 0);
 });

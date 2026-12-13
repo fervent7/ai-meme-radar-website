@@ -6,6 +6,11 @@
 <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
 <title>Wallet DNA — AI Meme Radar</title>
 <link href="../css/styles.css" rel="stylesheet"/>
+<script src="/config.js" defer></script>
+<script src="/unified-search.js" defer></script>
+<script src="/wallet-network.js" defer></script>
+<script src="/cached-history.js" defer></script>
+<script src="/saved-history-search.js" defer></script>
 </head>
 <body>
 <header class="site-header">
@@ -21,7 +26,18 @@
 </div>
 </header><div class="preview-notice">DESIGN PREVIEW • Research capabilities in development. No live data, checkout or trading.</div>
 <main class="container v4"><div class="section-kicker">INTELLIGENCE WORKSPACE / WALLET</div><h1>Wallet DNA</h1>
-<section class="v4-gateway" aria-label="Authenticated research"><p>The authenticated workspace shows the available evidence with its source and original observation time.</p><a href="/research.html#view-wallet-dna">Inspect saved Wallet DNA evidence</a></section><p class="lead">Funding origins, wallet relationships and concentration. Preview — no live engine connection.</p><div class="v4nav"><a href="wallet.html">Wallet DNA</a><a href="holders.html">Holder &amp; Buyer Intelligence</a><a href="liquidity.html">Liquidity Intelligence</a><a href="risk.html">Risk Intelligence</a><a href="passport.html">Living Token Passport</a><a href="pvi.html">Proof of Verified Intelligence</a><a href="monitor.html">Wallet Monitoring</a></div><form class="v4form" id="lookup" action="/research.html#view-wallet-dna" method="get"><input type="hidden" name="source" value="saved"/><label>Network<select id="chain" name="chain"><option value="solana">Solana</option><option value="bsc">BNB Chain</option><option value="ethereum">Ethereum</option><option value="base">Base</option></select></label><label>Token address<input autocomplete="off" id="token" name="address" maxlength="128" placeholder="Contract or mint address" required=""/></label><button class="btn btn-primary">Open saved research</button></form><p id="status" role="status">Engine not connected. No verified observations.</p><div class="v4grid"><article class="card"><small>Top 10 concentration</small><h3>Unavailable</h3></article><article class="card"><small>Funding sources</small><h3>Unavailable</h3></article><article class="card"><small>Linked clusters</small><h3>Unavailable</h3></article><article class="card"><small>Transfers</small><h3>Unavailable</h3></article></div><div class="v4split"><article class="card"><h2>Evidence explorer</h2><label><input id="example" type="checkbox"/> Show fictional example</label><div aria-live="polite" class="v4visual" id="visual">No evidence loaded.</div></article><article class="card"><h2>Evidence details</h2><div id="detail">Select an example observation to inspect it. No live evidence.</div></article></div><script data-module="wallet" defer="" src="../js/workspace.js"></script></main><footer class="site-footer">
+<section class="v4-gateway" aria-label="Authenticated research"><p>Inspect saved Solana wallet relationships below. Each link retains its original source and observation time.</p><a href="/research.html#view-wallet-dna">Inspect saved Wallet DNA evidence</a></section><p class="lead">Inspect historical, mint-scoped wallet transfers. The graph shows only validated saved links, with incomplete coverage.</p><div class="v4nav"><a href="wallet.html">Wallet DNA</a><a href="holders.html">Holder &amp; Buyer Intelligence</a><a href="liquidity.html">Liquidity Intelligence</a><a href="risk.html">Risk Intelligence</a><a href="passport.html">Living Token Passport</a><a href="pvi.html">Proof of Verified Intelligence</a><a href="monitor.html">Wallet Monitoring</a></div><section class="v4-saved-wallet" aria-labelledby="savedWalletTitle">
+<h2 id="savedWalletTitle">Saved Solana wallet evidence</h2>
+<form class="v4form" action="wallet.html" method="get">
+<input type="hidden" name="source" value="saved"/>
+<label>Network<select id="network" name="chain"><option value="solana">Solana</option></select></label>
+<label>Token address<input autocomplete="off" id="address" name="address" maxlength="44" placeholder="SPL mint address" pattern="[1-9A-HJ-NP-Za-km-z]{32,44}" required/></label>
+<button class="btn btn-primary" id="savedHistorySearch" type="submit">Find saved pools</button>
+</form>
+<p id="savedHistoryStatus" role="status">Enter an exact Solana mint. The gateway checks saved history.</p>
+<div id="savedHistoryResults" data-research-scope="wallet-dna"></div>
+</section>
+<div class="v4split"><article class="card"><h2>Fictional example</h2><label><input id="example" type="checkbox"/> Show fictional example</label><div aria-live="polite" class="v4visual" id="visual">No evidence loaded.</div></article><article class="card"><h2>Evidence details</h2><div id="detail">Select an example observation to inspect it. No live evidence.</div></article></div><script data-module="wallet" defer="" src="../js/workspace.js"></script></main><footer class="site-footer">
 <div class="footer-grid">
 <div class="footer-col">
 <img alt="AI Meme Radar" src="/brand-wordmark.webp" class="v4-inline-7"/>
