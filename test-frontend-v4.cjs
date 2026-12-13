@@ -68,13 +68,13 @@ test('V4 serves authenticated pages and assets with links to existing research v
     assert.ok(html.includes(`href="${destination}"`), page);
     const view = destination.split('#view-')[1];
     if (view) assert.ok(research.includes(`data-view="${view}"`), destination);
-    if (page === 'wallet') {
-      assert.match(html, /data-research-scope="wallet-dna"/);
-      assert.match(html, /action="wallet\.html" method="get"/);
+    if (page === 'wallet' || page === 'holders') {
+      assert.ok(html.includes('data-research-scope="' + (page === 'wallet' ? 'wallet-dna' : 'holders') + '"'));
+      assert.ok(html.includes('action="' + page + '.html" method="get"'));
       assert.match(html, /name="source" value="saved"/);
       assert.match(html, /id="network" name="chain"/);
       assert.match(html, /id="address" name="address"/);
-      for (const asset of ['config.js', 'unified-search.js', 'wallet-network.js', 'cached-history.js', 'saved-history-search.js']) {
+      for (const asset of ['config.js', 'unified-search.js', page === 'wallet' ? 'wallet-network.js' : 'saved-holder-workspace.js', 'cached-history.js', 'saved-history-search.js']) {
         assert.ok(html.includes(`src="/${asset}"`), asset);
       }
     } else if (destination.startsWith('/research.html')) {
@@ -181,4 +181,94 @@ test('Wallet DNA renders only the authenticated saved transfer scope on explicit
   assert.ok(panel.children.every(node => node.getAttribute('data-research-views') === 'wallet-dna'));
   assert.equal(graphCalls.length, 1);
   assert.ok(graphCalls[0].length > 0);
+});
+
+test('V4 holders loads only exact saved pool observations and lets the reader inspect a point', async t => {
+  const { readFileSync } = require('node:fs');
+  const { runInNewContext } = require('node:vm');
+  const chain = 'solana';
+  const address = '22oDtUuTerJC5sbiYD8UQngsJaGe9pgiMxX3RA3mjJCh';
+  const pool = 'DH2nkUP6GA85ydDjo8Rz7smVcUkq841frwmNwfVCRBhC';
+  const times = ['2026-11-12T18:10:46Z', '2026-11-12T18:14:06Z', '2026-11-12T18:37:48Z'];
+  const observations = times.map((time, index) => ({
+    chain, contract_address: address, pool_address: pool, observed_at_utc: time,
+    holder_count: index === 2 ? 80 : 75, holder_status: 'VERIFIED',
+    holder_source: 'Helius getTokenAccounts', holder_observed_at_utc: index < 2 ? times[0] : time,
+    address_identity_version: 2, source: 'DexScreener token-pairs API', liquidity_usd: 1000
+  }));
+  const upstream = [];
+  const server = testServer({
+    password: 'v4-holder-password', radarKey: 'separate-holder-key', historyCacheMs: 0,
+    request(url) {
+      upstream.push(url.pathname);
+      return Response.json({ chain, contract_address: address, pools: [{ pool_address: pool, observations }] });
+    }
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const origin = 'http://127.0.0.1:' + server.address().port;
+  const requests = [];
+  const nodes = {};
+  const document = { getElementById: id => nodes[id], createElement: element, createElementNS: (_, tag) => element(tag) };
+  function element(tag) {
+    const attributes = new Map(), listeners = new Map();
+    let value;
+    return {
+      tag, ownerDocument: document, dataset: {}, children: [], textContent: '',
+      get value() { return value ?? this.children[0]?.value ?? ''; },
+      set value(next) { value = next; },
+      get childElementCount() { return this.children.length; },
+      setAttribute(name, value) { attributes.set(name, value); },
+      getAttribute(name) { return attributes.get(name) ?? null; },
+      append(...children) { this.children.push(...children); },
+      prepend(child) { this.children.unshift(child); },
+      replaceChildren(...children) { this.children = children; },
+      addEventListener(event, listener) { listeners.set(event, listener); },
+      click() { return listeners.get('click')?.(); },
+      querySelector() { return null; }
+    };
+  }
+  function find(node, predicate) {
+    if (predicate(node)) return node;
+    for (const child of node.children) {
+      const match = find(child, predicate);
+      if (match) return match;
+    }
+  }
+  for (const id of ['savedHistorySearch', 'savedHistoryStatus', 'savedHistoryResults', 'address', 'network']) {
+    nodes[id] = element('div');
+  }
+  nodes.savedHistoryResults.dataset.researchScope = 'holders';
+  const query = '?' + new URLSearchParams({ source: 'saved', chain, address });
+  const window = { document, RADAR_CACHED_HISTORY_ENABLED: true, location: { search: query } };
+  const ctx = {
+    window, document, URLSearchParams, AbortController, setTimeout, clearTimeout,
+    fetch: (url, options) => {
+      requests.push(url);
+      return fetch(origin + url, {
+        ...options,
+        headers: { authorization: 'Basic ' + Buffer.from('reviewer:v4-holder-password').toString('base64') }
+      });
+    }
+  };
+  for (const file of ['unified-search.js', 'saved-holder-workspace.js', 'cached-history.js', 'saved-history-search.js']) {
+    runInNewContext(readFileSync(require.resolve('./' + file), 'utf8'), ctx);
+  }
+  const host = nodes.savedHistoryResults;
+  let chart;
+  for (let attempt = 0; attempt < 50 && !chart; attempt++) {
+    await new Promise(resolve => setTimeout(resolve, 10));
+    chart = find(host, node => node.tag === 'svg');
+  }
+  assert.ok(chart, nodes.savedHistoryStatus.textContent);
+  assert.equal(chart.children.filter(node => node.tag === 'circle').length, 2);
+  assert.deepEqual(requests.map(url => new URL(url, origin).pathname), ['/api/radar/history-pools', '/api/radar/history']);
+  assert.equal(new URL(requests[1], origin).searchParams.get('pool'), pool);
+  assert.equal(upstream.length, 2);
+  assert.equal(find(host, node => node.textContent === 'Load finalized on-chain evidence'), undefined);
+  const latest = find(host, node => node.tag === 'button' && node.textContent === times[2]);
+  assert.ok(latest);
+  latest.click();
+  const detail = find(host, node => node.className === 'holder-point-detail');
+  assert.match(detail.textContent, /80 owner addresses · Helius getTokenAccounts/);
 });

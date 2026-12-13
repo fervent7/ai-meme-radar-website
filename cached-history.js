@@ -434,7 +434,7 @@
     panel.append(swapAttribution(history.swap_attribution));
   }
 
-  function mount(card, {auto=false, walletOnly=false} = {}) {
+  function mount(card, {auto=false, walletOnly=false, holdersOnly=false} = {}) {
     const { chain, pool, token } = card.dataset;
     if (!window.RADAR_CACHED_HISTORY_ENABLED || !supportedChains.has(chain) || !pool || !token) return;
     const wrapper = create('section');
@@ -452,7 +452,7 @@
       wrapper.append(create('p', 'Saved Wallet DNA evidence is available for supported Solana records only.'));
       return;
     }
-    if (chain === 'solana') {
+    if (chain === 'solana' && !holdersOnly) {
       const evidence = create('section');
       const onchainButton = create('button', 'Load finalized on-chain evidence');
       onchainButton.type = 'button';
@@ -649,7 +649,14 @@
           return;
         }
         if (history.status !== 'READY') throw Error('History unavailable');
-        render(panel, history, { chain, token, pool });
+        const identity = { chain, token, pool };
+        if (holdersOnly) {
+          if (!window.RadarSavedHolderWorkspace) throw Error('Holder workspace unavailable');
+          panel.replaceChildren();
+          window.RadarSavedHolderWorkspace.mount(panel, history, identity);
+        } else {
+          render(panel, history, identity);
+        }
         status.textContent = 'Saved observations loaded.';
       } catch {
         status.textContent = signal.aborted ? 'History request timed out. Try again.'

@@ -1,0 +1,94 @@
+"""Exercise the V4 saved holder workspace with synthetic authenticated history."""
+import subprocess
+from pathlib import Path
+from urllib.parse import urlparse
+
+from playwright.sync_api import expect, sync_playwright
+
+TOKEN = "22oDtUuTerJC5sbiYD8UQngsJaGe9pgiMxX3RA3mjJCh"
+POOL = "DH2nkUP6GA85ydDjo8Rz7smVcUkq841frwmNwfVCRBhC"
+ROUTE = "/frontend-v4-review/pages/holders.html"
+
+server = subprocess.Popen(
+    ["node", "-e", r"""
+const {testServer}=require('./website-test-server.cjs');
+const [address,pool]=process.argv.slice(1);
+const chain='solana';
+const times=['2026-11-12T18:10:46Z','2026-11-12T18:14:06Z','2026-11-12T18:37:48Z'];
+const observations=times.map((time,i)=>({
+  chain,contract_address:address,pool_address:pool,observed_at_utc:time,
+  holder_count:i===2?80:75,holder_status:'VERIFIED',holder_source:'Helius getTokenAccounts',
+  holder_observed_at_utc:i<2?times[0]:time,address_identity_version:2,
+  source:'DexScreener token-pairs API',liquidity_usd:1000
+}));
+const data={chain,contract_address:address,pools:[{pool_address:pool,observations}]};
+const server=testServer({
+  password:'fixture-v4-holders',radarKey:'fixture-backend',
+  request:url=>{
+    if(url.pathname!=='/api/research/risk-history') throw Error('Unexpected upstream route');
+    return Response.json(data);
+  }
+});
+server.listen(0,'127.0.0.1',()=>console.log(server.address().port));
+""", TOKEN, POOL], stdout=subprocess.PIPE, text=True
+)
+
+try:
+    port = server.stdout.readline().strip()
+    assert port.isdecimal()
+    origin = f"http://127.0.0.1:{port}"
+    output = Path("browser-evidence")
+    output.mkdir(exist_ok=True)
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        for width in (360, 390, 1440, 1920):
+            options = {"viewport": {"width": width, "height": 900}, "reduced_motion": "reduce"}
+            if width <= 390:
+                options.update(has_touch=True, is_mobile=True)
+            context = browser.new_context(
+                http_credentials={"username": "reviewer", "password": "fixture-v4-holders"}, **options
+            )
+            external = []
+
+            def intercept(route):
+                if route.request.url.startswith(origin + "/"):
+                    route.continue_()
+                else:
+                    external.append(route.request.url)
+                    route.abort()
+
+            context.route("**/*", intercept)
+            page = context.new_page()
+            requests = []
+            page.on("request", lambda request: requests.append(urlparse(request.url).path))
+            page.goto(origin + ROUTE)
+            page.get_by_label("Token address").fill(TOKEN)
+            page.get_by_role("button", name="Find saved pools").click()
+            expect(page.locator("#savedPoolSelect")).to_have_value(POOL)
+            chart = page.locator(".saved-holder-workspace")
+            expect(chart.locator("svg circle")).to_have_count(2)
+            expect(chart).to_contain_text("INCREASING")
+            latest = chart.get_by_role("button", name="2026-11-12T18:37:48Z")
+            if width <= 390:
+                latest.tap()
+            else:
+                latest.focus()
+                latest.press("Enter")
+            expect(chart.locator(".holder-point-detail")).to_contain_text("80 owner addresses")
+            expect(page.get_by_role("region", name="Unique buyer growth")).to_contain_text("Unavailable")
+            assert urlparse(page.url).path == ROUTE
+            assert page.evaluate("document.documentElement.scrollWidth === innerWidth")
+            api_calls = [path for path in requests if path.startswith("/api/")]
+            assert set(api_calls) == {"/api/radar/history-pools", "/api/radar/history"}, api_calls
+            assert not external, external
+            page.evaluate("""() => {
+              const banner = document.createElement('p');
+              banner.className = 'preview-notice';
+              banner.textContent = 'SYNTHETIC BROWSER FIXTURE · SAVED HOLDER WORKSPACE';
+              document.body.prepend(banner);
+            }""")
+            page.screenshot(path=output / f"v4-saved-holders-{width}.png", full_page=True)
+            context.close()
+finally:
+    server.terminate()
+    server.wait(timeout=5)
