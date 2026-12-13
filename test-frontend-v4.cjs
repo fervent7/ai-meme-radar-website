@@ -272,3 +272,35 @@ test('V4 holders loads only exact saved pool observations and lets the reader in
   const detail = find(host, node => node.className === 'holder-point-detail');
   assert.match(detail.textContent, /80 owner addresses · Helius getTokenAccounts/);
 });
+
+test('Wallet DNA exact address entry uses saved evidence without pool discovery', () => {
+  const { readFileSync } = require('node:fs');
+  const vm = require('node:vm');
+  const chain = 'solana';
+  const address = '22oDtUuTerJC5sbiYD8UQngsJaGe9pgiMxX3RA3mjJCh';
+  const pool = 'DH2nkUP6GA85ydDjo8Rz7smVcUkq841frwmNwfVCRBhC';
+  for (const [requestedPool, valid] of [[pool, true], ['invalid', false]]) {
+    const element = () => ({
+      dataset: {}, children: [], textContent: '',
+      append(...nodes) { this.children.push(...nodes); },
+      replaceChildren(...nodes) { this.children = nodes; }
+    });
+    const nodes = Object.fromEntries(['savedHistorySearch', 'savedHistoryStatus', 'savedHistoryResults',
+      'address', 'network', 'walletPool'].map(id => [id, element()]));
+    nodes.savedHistoryResults.dataset.researchScope = 'wallet-dna';
+    const calls = [];
+    const window = {
+      document: { getElementById: id => nodes[id], createElement: element },
+      RADAR_CACHED_HISTORY_ENABLED: true,
+      RadarCachedHistory: { mount(card, options) { calls.push([card.dataset, options.walletOnly]); } },
+      location: { search: '?' + new URLSearchParams({ source: 'saved', chain, address, pool: requestedPool }) }
+    };
+    const ctx = { window, URLSearchParams, fetch() { assert.fail('Exact saved wallet lookup must not discover pools'); } };
+    for (const file of ['unified-search.js', 'saved-history-search.js']) {
+      vm.runInNewContext(readFileSync(require.resolve('./' + file), 'utf8'), ctx);
+    }
+    assert.equal(nodes.walletPool.value, requestedPool);
+    if (valid) assert.deepEqual(calls, [[{ chain, token: address, pool }, true]]);
+    else assert.deepEqual(calls, []);
+  }
+});

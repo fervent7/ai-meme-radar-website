@@ -32,7 +32,8 @@
 <input type="hidden" name="source" value="saved"/>
 <label>Network<select id="network" name="chain"><option value="solana">Solana</option></select></label>
 <label>Token address<input autocomplete="off" id="address" name="address" maxlength="44" placeholder="SPL mint address" pattern="[1-9A-HJ-NP-Za-km-z]{32,44}" required/></label>
-<button class="btn btn-primary" id="savedHistorySearch" type="submit">Find saved pools</button>
+<label>Pool address (optional)<input autocomplete="off" id="walletPool" name="pool" maxlength="44" placeholder="Exact Solana pool address" pattern="[1-9A-HJ-NP-Za-km-z]{32,44}"/></label>
+<button class="btn btn-primary" id="savedHistorySearch" type="submit">Find saved evidence</button>
 </form>
 <p id="savedHistoryStatus" role="status">Enter an exact Solana mint. The gateway checks saved history.</p>
 <div id="savedHistoryResults" data-research-scope="wallet-dna"></div>

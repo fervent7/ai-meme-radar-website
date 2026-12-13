@@ -105,7 +105,25 @@
  }
  const query=new URLSearchParams(root.location?.search||'');
  if(query.get('source')==='saved'){
-  doc.getElementById('address').value=query.get('address')||'';doc.getElementById('network').value=query.get('chain')||'';
-  begin({address:query.get('address')||'',chain:query.get('chain')||'',preferredPool:query.get('pool'),savedOnly:true});
+  const address=query.get('address')||'',chain=query.get('chain')||'',preferredPool=query.get('pool');
+  doc.getElementById('address').value=address;doc.getElementById('network').value=chain;
+  const walletPool=doc.getElementById('walletPool');
+  if(walletOnly&&walletPool&&preferredPool){
+   walletPool.value=preferredPool;
+   if(!root.RADAR_CACHED_HISTORY_ENABLED){status.textContent='Saved research requires the authenticated test gateway.';return;}
+   if(chain!=='solana'||!M.valid('solana',address)||!M.valid('solana',preferredPool)){
+    status.textContent='Enter an exact Solana mint and pool address.';return;
+   }
+   const card=element('article');
+   card.className='research-pool selected-evidence-context';
+   card.dataset.chain=chain;card.dataset.token=address;card.dataset.pool=preferredPool;
+   card.append(element('h3','Exact saved evidence request'),element('p','Mint '+address+' · Requested pool '+preferredPool),
+    element('p','The pool scopes the query. Saved wallet relationships describe mint-level transfers and do not establish pool activity.'));
+   host.replaceChildren(card);
+   root.RadarCachedHistory?.mount(card,{walletOnly:true});
+   status.textContent='Exact addresses selected. Load saved evidence to check this mint and pool.';
+   return;
+  }
+  begin({address,chain,preferredPool,savedOnly:true});
  }else if(!solanaOnly&&root.RadarUnifiedMarketState){const detail=root.RadarUnifiedMarketState;begin({address:detail.address,chain:detail.chain,seq:detail.seq,pairs:detail.pairs||[],marketPending:detail.phase==='loading',savedOnly:false,preferredPool:query.get('pool'),marketStatus:detail.market_status||'READY'});}
 })(window);

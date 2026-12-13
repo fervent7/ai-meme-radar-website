@@ -1,4 +1,4 @@
-"""Exercise the V4 saved holder workspace with synthetic authenticated history."""
+"""Exercise the V4 holder and wallet workspaces with synthetic authenticated history."""
 import subprocess
 from pathlib import Path
 from urllib.parse import urlparse
@@ -8,6 +8,8 @@ from playwright.sync_api import expect, sync_playwright
 TOKEN = "22oDtUuTerJC5sbiYD8UQngsJaGe9pgiMxX3RA3mjJCh"
 POOL = "DH2nkUP6GA85ydDjo8Rz7smVcUkq841frwmNwfVCRBhC"
 ROUTE = "/frontend-v4-review/pages/holders.html"
+WALLET_ROUTE = "/frontend-v4-review/pages/wallet.html"
+WALLET_TOKEN = "A" * 32
 
 server = subprocess.Popen(
     ["node", "-e", r"""
@@ -25,6 +27,9 @@ const data={chain,contract_address:address,pools:[{pool_address:pool,observation
 const server=testServer({
   password:'fixture-v4-holders',radarKey:'fixture-backend',
   request:url=>{
+    if(url.pathname==='/api/research/onchain-history') {
+      return Response.json(require('./test-fixtures/wallet_relationships_gateway_v1.json'));
+    }
     if(url.pathname!=='/api/research/risk-history') throw Error('Unexpected upstream route');
     return Response.json(data);
   }
@@ -88,6 +93,33 @@ try:
               document.body.prepend(banner);
             }""")
             page.screenshot(path=output / f"v4-saved-holders-{width}.png", full_page=True)
+            requests.clear()
+            page.goto(origin + WALLET_ROUTE)
+            page.get_by_label("Token address").fill(WALLET_TOKEN)
+            page.get_by_label("Pool address (optional)").fill(POOL)
+            page.get_by_role("button", name="Find saved evidence").click()
+            expect(page.locator("#savedHistoryStatus")).to_contain_text("Exact addresses selected")
+            assert not [path for path in requests if path.startswith("/api/")]
+            page.get_by_role("button", name="Load finalized on-chain evidence").click()
+            graph = page.locator(".wallet-network")
+            expect(graph.locator("svg")).to_be_visible()
+            link = graph.get_by_role("button", name="Inspect link 1")
+            if width <= 390:
+                link.tap()
+            else:
+                link.focus()
+                link.press("Enter")
+            expect(link).to_have_attribute("aria-pressed", "true")
+            assert set(path for path in requests if path.startswith("/api/")) == {"/api/radar/onchain-history"}
+            assert page.evaluate("document.documentElement.scrollWidth === innerWidth")
+            assert not external, external
+            page.evaluate("""() => {
+              const banner = document.createElement('p');
+              banner.className = 'preview-notice';
+              banner.textContent = 'SYNTHETIC BROWSER FIXTURE · SAVED WALLET DNA';
+              document.body.prepend(banner);
+            }""")
+            page.screenshot(path=output / f"v4-wallet-exact-{width}.png", full_page=True)
             context.close()
 finally:
     server.terminate()
