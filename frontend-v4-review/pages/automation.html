@@ -20,14 +20,36 @@
 </div>
 </div>
 </header><div class="preview-notice">DESIGN PREVIEW • Research capabilities in development. No live data, checkout or trading.</div>
-<section class="container">
-<div class="section-kicker">PHASE 03 // AUTOMATION STUDIO</div>
+<main class="container v4 automation-studio">
+<div class="section-kicker">AUTOMATION STUDIO · SAVED EVIDENCE</div>
 <h1>Research monitoring workflows</h1>
-<section class="v4-gateway" aria-label="Authenticated research"><p>The existing rule preview evaluates saved evidence without delivering notifications.</p><a href="/automation.html">Open authenticated research rule preview</a></section>
-<p class="lead">Design research-only monitoring conditions. No orders, signing or live alerts are enabled in this preview.</p>
-<img alt="Conceptual monitoring workflow" class="wide-art" src="../assets/workflow.svg"/><div class="grid-3"><article class="card"><h3>Discovery</h3><p>Choose network and pool evidence.</p></article><article class="card"><h3>Verification</h3><p>Require fresh holder and liquidity observations.</p></article><article class="card"><h3>Notification</h3><p>Delivery integration pending.</p></article></div>
+<p class="lead">Build a rule for an exact token and pool. Evaluate saved evidence from Solana, BNB Smart Chain, Base or Ethereum.</p>
+<form id="ruleForm">
+<section class="card studio-step">
+<h2>Choose the research target</h2>
+<div class="v4form">
+<label>Network<select id="ruleChain"><option value="solana">Solana</option><option value="bsc">BNB Smart Chain</option><option value="base">Base</option><option value="ethereum">Ethereum</option></select></label>
+<label>Token address<input id="ruleToken" required maxlength="44" autocomplete="off" spellcheck="false"></label>
+<label>Exact pool address<input id="rulePool" required maxlength="44" autocomplete="off" spellcheck="false"></label>
+</div>
 </section>
-<section class="container v4"><a class="btn btn-primary" href="alerts.html">Configure research alert draft</a></section><footer class="site-footer">
+<section class="card studio-step">
+<h2>Set evidence conditions</h2>
+<p>All conditions must match. Missing or stale evidence leaves the result incomplete.</p>
+<div id="ruleConditions" class="studio-conditions"></div>
+<button id="addCondition" class="btn" type="button">Add AND condition</button>
+</section>
+<section class="card studio-step">
+<h2>Evaluate and inspect the evidence</h2>
+<button id="evaluateRule" class="btn btn-primary" type="submit" disabled>Evaluate saved evidence</button>
+<p id="ruleStatus" role="status">Saved-evidence evaluation requires the authenticated TEST gateway.</p>
+<div id="ruleResult" class="studio-results"></div>
+<p>This preview evaluates the draft once. Alert scheduling and delivery are unavailable.</p>
+</section>
+</form>
+<p><a href="alerts.html">Open the local alert draft</a></p>
+</main>
+<footer class="site-footer">
 <div class="footer-grid">
 <div class="footer-col">
 <img alt="AI Meme Radar" src="/brand-wordmark.webp" class="v4-inline-7"/>
@@ -69,5 +91,7 @@
 </div>
 </footer>
 <script src="../js/app.js"></script>
+<script src="/config.js" defer></script>
+<script src="/automation.js" defer></script>
 </body>
 </html>

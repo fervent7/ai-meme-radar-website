@@ -1,4 +1,4 @@
-"""Exercise the V4 holder and wallet workspaces with synthetic authenticated history."""
+"""Exercise the V4 research workspaces with synthetic authenticated history."""
 from secrets import token_urlsafe
 import subprocess
 from pathlib import Path
@@ -10,6 +10,7 @@ MINT_ADDRESS = "22oDtUuTerJC5sbiYD8UQngsJaGe9pgiMxX3RA3mjJCh"
 POOL = "DH2nkUP6GA85ydDjo8Rz7smVcUkq841frwmNwfVCRBhC"
 ROUTE = "/frontend-v4-review/pages/holders.html"
 WALLET_ROUTE = "/frontend-v4-review/pages/wallet.html"
+AUTOMATION_ROUTE = "/frontend-v4-review/pages/automation.html"
 WALLET_MINT = "A" * 32
 REVIEWER_PASSWORD = token_urlsafe(24)
 
@@ -29,7 +30,22 @@ const observations=times.map((time,i)=>({
 const data={chain,contract_address:address,pools:[{pool_address:pool,observations}]};
 const server=testServer({
   password:reviewerPassword,radarKey:randomBytes(24).toString('hex'),
-  request:url=>{
+  request:(url, options)=>{
+    if (url.pathname === '/api/research/rules/evaluate') {
+      if (options.method !== 'POST') throw Error('Expected the saved rules evaluator');
+      const rule = JSON.parse(options.body);
+      const evaluated = new Date();
+      return Response.json({
+        schema_version: 1, rule_id: rule.rule_id, scope: 'RESEARCH_ONLY', input_basis: 'SAVED_HISTORY',
+        transaction_authorized: false, security_clearance: false, notification_enabled: false,
+        identity: rule.target, evaluated_at_utc: evaluated.toISOString(),
+        decision: 'INSUFFICIENT_EVIDENCE', reason: 'EVIDENCE_INCOMPLETE',
+        conditions: rule.conditions.map(condition => condition.metric === 'liquidity_usd'
+          ? {...condition, value: 15000, decision: 'MATCHED', reason: 'THRESHOLD_MET',
+             source: 'DexScreener token-pairs API', observed_at_utc: new Date(+evaluated - 1000).toISOString()}
+          : {...condition, value: null, decision: 'INSUFFICIENT_EVIDENCE', reason: 'METRIC_MISSING'})
+      });
+    }
     if(url.pathname==='/api/research/onchain-history') {
       if (url.searchParams.get('address') === address) {
         const sample = require('./test-fixtures/reserve-gateway-v1.json');
@@ -184,6 +200,28 @@ try:
               document.body.prepend(banner);
             }""")
             page.screenshot(path=output / f"v4-wallet-exact-{width}.png", full_page=True)
+            requests.clear()
+            page.goto(origin + AUTOMATION_ROUTE)
+            page.get_by_label("Token address").fill(MINT_ADDRESS)
+            page.get_by_label("Exact pool address").fill(POOL)
+            conditions = page.locator("#ruleConditions")
+            expect(conditions.locator("fieldset")).to_have_count(2)
+            page.get_by_role("button", name="Add AND condition").click()
+            expect(conditions.locator("fieldset")).to_have_count(3)
+            conditions.get_by_role("button", name="Remove condition").last.click()
+            expect(conditions.locator("fieldset")).to_have_count(2)
+            assert not [path for path in requests if path.startswith("/api/")]
+            page.get_by_role("button", name="Evaluate saved evidence").click()
+            expect(page.locator("#ruleStatus")).to_contain_text("INSUFFICIENT_EVIDENCE")
+            expect(page.locator("#ruleResult")).to_contain_text("Original observation:")
+            expect(page.locator("#ruleResult")).to_contain_text("METRIC_MISSING")
+            assert [path for path in requests if path.startswith("/api/")] == ["/api/radar/rules/evaluate"]
+            assert urlparse(page.url).path == AUTOMATION_ROUTE
+            assert page.evaluate("document.documentElement.scrollWidth === innerWidth")
+            assert not external, external
+            page.get_by_role("spinbutton", name="Threshold").first.fill("11000")
+            expect(page.locator("#ruleResult")).to_be_empty()
+            page.screenshot(path=output / f"v4-automation-{width}.png", full_page=True)
             context.close()
 finally:
     server.terminate()

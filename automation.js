@@ -50,5 +50,5 @@ form.addEventListener('submit',async event=>{
  finally{clearTimeout(timer);busy=false;submit.disabled=root.RADAR_CACHED_HISTORY_ENABLED!==true;}
 });
 if(root.RADAR_CACHED_HISTORY_ENABLED!==true){submit.disabled=true;status.textContent='Authenticated evaluation unavailable in this build. You can edit a draft; no alert or provider request is made.';}
-else status.textContent='Ready for a read-only saved-evidence dry-run. No alert delivery or trading.';
+else {submit.disabled=false;status.textContent='Ready for a read-only saved-evidence dry-run. No alert delivery or trading.';}
 })(typeof window==='object'?window:globalThis);

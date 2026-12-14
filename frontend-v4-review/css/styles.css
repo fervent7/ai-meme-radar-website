@@ -418,3 +418,68 @@ body{background:#050a14}.nav-inner{max-width:1600px;gap:22px;padding:16px 3vw}.b
 .v4-saved-evidence .evidence-table-scroll { max-width: 100%; overflow: auto; }
 .v4-fictional-demo { margin-block: 1rem; }
 .v4-fictional-demo summary { cursor: pointer; }
+
+.automation-studio #ruleForm {
+  display: grid;
+  gap: 1rem;
+}
+.automation-studio .studio-step {
+  border-inline-start: 3px solid #33778e;
+}
+.automation-studio .studio-step:focus-within {
+  border-inline-start-color: #76eaff;
+}
+.automation-studio .studio-conditions {
+  display: grid;
+  gap: .75rem;
+  margin-block: 1rem;
+}
+.automation-studio .rule-condition {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  align-items: end;
+  gap: .75rem;
+  min-inline-size: 0;
+  padding: .8rem;
+  border: 1px solid #34546b;
+  border-radius: .6rem;
+}
+.automation-studio .rule-condition label {
+  display: grid;
+  gap: .4rem;
+  min-inline-size: 0;
+}
+.automation-studio .rule-condition :is(input, select) {
+  color-scheme: dark;
+  width: 100%;
+  min-height: 44px;
+  padding: .55rem;
+  border: 1px solid #34546b;
+  border-radius: .5rem;
+  background: #10243b;
+  color: #e2f9ff;
+  font: inherit;
+}
+.automation-studio button {
+  min-height: 44px;
+}
+.automation-studio button.outline {
+  border: 1px solid #33778e;
+  border-radius: .5rem;
+  background: #10243b;
+  color: #b8f5ff;
+}
+.automation-studio :is(input, select, button):focus-visible {
+  outline: 2px solid #76eaff;
+  outline-offset: 3px;
+}
+.automation-studio .studio-results {
+  overflow-wrap: anywhere;
+}
+.automation-studio .studio-results article {
+  margin-block: .75rem;
+  padding: .8rem;
+  border: 1px solid #34546b;
+  border-radius: .5rem;
+  background: #10243b;
+}
