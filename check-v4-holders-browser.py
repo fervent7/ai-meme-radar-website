@@ -31,6 +31,11 @@ const server=testServer({
   password:reviewerPassword,radarKey:randomBytes(24).toString('hex'),
   request:url=>{
     if(url.pathname==='/api/research/onchain-history') {
+      if (url.searchParams.get('address') === address) {
+        const sample = require('./test-fixtures/reserve-gateway-v1.json');
+        return Response.json(JSON.parse(JSON.stringify(sample)
+          .replaceAll(sample.token_address, address).replaceAll(sample.pool_address, pool)));
+      }
       return Response.json(require('./test-fixtures/wallet_relationships_gateway_v1.json'));
     }
     if(url.pathname!=='/api/research/risk-history') throw Error('Unexpected upstream route');
@@ -119,7 +124,7 @@ try:
                 else:
                     expect(page.get_by_role("region", name="Selected token passport evidence")).to_be_visible()
                     page.get_by_label("Passport saved observation").select_option(index=0)
-                    expect(page.get_by_text("2026-11-12T18:10:46Z", exact=True).last).to_be_visible()
+                    expect(page.locator(".selected-passport dd").first).to_have_text("2026-11-12T18:10:46Z")
                     expect(page.get_by_text("INCOMPLETE · PVI NOT ISSUED", exact=True)).to_be_visible()
                 api_calls = [path for path in requests if path.startswith("/api/")]
                 expected = {"/api/radar/history-pools", "/api/radar/history"}
