@@ -338,9 +338,11 @@ test('the history panel renders authenticated gateway evidence and supports retr
   assert.equal(transferDetail.tag,'details');
   assert.equal(transferDetail.children[0].textContent,'Saved transaction · 1 decoded transfer');
   assert.match(transferDetail.children[1].textContent,/Slot 17.*Block.*Recorded/);
-  assert.equal(transferDetail.children[3].textContent,'B'.repeat(88));
-  const copy = transferDetail.children.find(node=>node.tag==='button');
-  const copyStatus = transferDetail.children[5];
+  const reference = transferDetail.children.find(node=>node.className==='solana-reference');
+  assert.equal(reference.children[0].textContent,'B'.repeat(88));
+  assert.equal(reference.children.find(node=>node.tag==='a').href,'https://explorer.solana.com/tx/'+'B'.repeat(88));
+  const copy = reference.children.find(node=>node.tag==='button');
+  const copyStatus = reference.children.find(node=>node.tag==='span');
   await copy.activate();
   assert.match(copyStatus.textContent,/Copy unavailable/);
   let copied;
@@ -352,7 +354,10 @@ test('the history panel renders authenticated gateway evidence and supports retr
   await copy.activate();
   assert.match(copyStatus.textContent,/Copy unavailable/);
   assert.equal(copy.disabled,false);
-  const movementFields = transferDetail.children.find(node=>node.tag==='article').children[1].children.map(node=>node.textContent);
+  const movementFields = transferDetail.children.find(node=>node.tag==='article').children[1].children.map(node=>{
+    const ref = node.children.find(child=>child.className==='solana-reference');
+    return ref ? ref.children[0].textContent : node.textContent;
+  });
   assert.deepEqual(movementFields,[
     'Raw amount (base units; decimals unavailable)','492719579834',
     'Source owner','C'.repeat(32),'Destination owner','D'.repeat(32),
