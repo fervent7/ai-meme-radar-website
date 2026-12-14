@@ -366,7 +366,8 @@ async function loadHistory(target, key, request = fetch, onchain = false, index 
   const upstream = new URL(onchain ? ONCHAIN_URL : HISTORY_URL);
   upstream.search = new URLSearchParams(onchain ? { address: target.address, pool: target.pool }
     : { chain: target.chain, address: target.address });
-  const signal = AbortSignal.timeout(6500);
+  // Allow the isolated saved journal time to answer during Radar startup.
+  const signal = AbortSignal.timeout(onchain ? 12000 : 6500);
   try {
     const response = await request(upstream, {
       headers: { Accept: 'application/json', 'X-Radar-Test-Key': key },

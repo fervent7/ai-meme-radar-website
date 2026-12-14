@@ -641,6 +641,8 @@ test('Wallet DNA retries only the saved endpoint once after a timeout and honour
   const window = { RADAR_CACHED_HISTORY_ENABLED: true };
   const calls = [];
   let now = 0;
+  let showSlowStatus;
+  let resolveFirst;
   let responses = [
     new Response('', { status: 504 }),
     new Response('', { status: 429, headers: { 'Retry-After': '45' } })
@@ -648,15 +650,29 @@ test('Wallet DNA retries only the saved endpoint once after a timeout and honour
   const context = {
     Date: class extends Date { static now() { return now; } },
     document: { createElement: element }, window, AbortController, URLSearchParams, clearTimeout,
-    setTimeout: (callback, delay) => setTimeout(callback, delay === 1500 ? 0 : delay),
-    fetch: async url => { calls.push(url); return responses.shift(); }
+    setTimeout: (callback, delay) => {
+      if (delay === 4000) showSlowStatus = callback;
+      return setTimeout(callback, delay === 1500 ? 0 : delay);
+    },
+    fetch: async url => {
+      calls.push(url);
+      if (calls.length === 1) await new Promise(resolve => { resolveFirst = resolve; });
+      return responses.shift();
+    }
   };
   vm.runInNewContext(readFileSync(require.resolve('./cached-history.js'), 'utf8'), context);
   const card = element();
   card.dataset = { chain, pool, token: address };
   window.RadarCachedHistory.mount(card, { walletOnly: true });
   const [button, status] = card.children[0].children[0].children;
+  const load = button.activate();
+  assert.match(status.textContent, /Loading saved on-chain evidence/);
+  showSlowStatus();
+  assert.match(status.textContent, /Still waiting.*saved evidence only/);
   await button.activate();
+  assert.equal(calls.length, 1);
+  resolveFirst();
+  await load;
   const savedPath = '/api/radar/onchain-history?' + new URLSearchParams({ chain, address, pool });
   assert.deepEqual(calls, [savedPath, savedPath]);
   assert.match(status.textContent, /45 seconds/);

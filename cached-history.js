@@ -518,15 +518,19 @@
         onchainStatus.className = '';
         onchainStatus.setAttribute('role','status');
         onchainPanel.setAttribute('aria-busy', 'true');
-        onchainMessage('Loading saved on-chain evidence. Radar TEST may need time to start.');
+        onchainMessage('Loading saved on-chain evidence…');
+        const slowTimer = setTimeout(() => {
+          onchainMessage('Still waiting for Radar TEST to respond. This reads saved evidence only.');
+        }, 4000);
         const controller = new AbortController();
         const signal = controller.signal;
-        const timer = setTimeout(() => controller.abort(), walletOnly ? 18500 : 8500);
+        const timer = setTimeout(() => controller.abort(), walletOnly ? 28500 : 14500);
         const loadSavedEvidence = () => fetch('/api/radar/onchain-history?' + query, {
           credentials: 'same-origin', cache: 'no-store', signal
         });
         try {
           let response = await loadSavedEvidence();
+          clearTimeout(slowTimer);
           if (walletOnly && response.status === 504 && !response.headers.has('Retry-After')) {
             await response.body?.cancel();
             onchainMessage('Radar took too long to respond. Retrying saved history once…');
@@ -608,6 +612,7 @@
           onchainMessage(signal.aborted ? 'On-chain history request timed out. Try again.'
             : 'Saved on-chain evidence is unavailable. Try again later.');
         } finally {
+          clearTimeout(slowTimer);
           clearTimeout(timer);
           onchainPanel.setAttribute('aria-busy', 'false');
           onchainButton.disabled = false;
