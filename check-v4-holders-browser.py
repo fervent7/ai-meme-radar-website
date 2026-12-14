@@ -30,7 +30,8 @@ const observations=times.map((time,i)=>({
 const data={chain,contract_address:address,pools:[{pool_address:pool,observations}]};
 const server=testServer({
   password:reviewerPassword,radarKey:randomBytes(24).toString('hex'),
-  request:(url, options)=>{
+  request:(target, options)=>{
+    const url = new URL(target);
     if (url.pathname === '/api/research/rules/evaluate') {
       if (options.method !== 'POST') throw Error('Expected the saved rules evaluator');
       const rule = JSON.parse(options.body);
