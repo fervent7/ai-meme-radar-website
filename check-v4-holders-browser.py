@@ -114,6 +114,10 @@ try:
                 link.focus()
                 link.press("Enter")
             expect(link).to_have_attribute("aria-pressed", "true")
+            for label in ("Filter owner address in this saved window", "Owner address appears as"):
+                control = page.get_by_label(label, exact=True)
+                assert control.bounding_box()["height"] >= 48
+                assert control.evaluate("(element) => getComputedStyle(element).backgroundColor") == "rgb(16, 36, 59)"
             edge = page.locator(".wallet-relationship-edge").first
             explorer = edge.get_by_role("link", name="View transaction on Solana Explorer")
             expect(explorer).to_be_visible()
