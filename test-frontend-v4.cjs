@@ -15,10 +15,9 @@ const expectedWorkspaces = {
   passport: '/research.html#view-passport',
   pvi: '/research.html#view-passport',
   monitor: '/research.html#view-wallet-dna',
-  alerts: '/automation.html',
-  automation: '/automation.html'
+  alerts: '/automation.html'
 };
-const otherPages = ['account', 'api-access', 'company', 'developers', 'intelligence', 'pricing', 'roadmap'];
+const otherPages = ['account', 'automation', 'api-access', 'company', 'developers', 'intelligence', 'pricing', 'roadmap'];
 
 test('V4 serves authenticated pages and assets with links to existing research views', async t => {
   let upstreamRequests = 0;
@@ -49,7 +48,8 @@ test('V4 serves authenticated pages and assets with links to existing research v
   assert.equal(release.source_revision, 'a'.repeat(40));
   const filePaths = Object.keys(release.files).sort();
   assert.deepEqual(filePaths, [
-    '/cached-history.js', prefix + '/css/styles.css', prefix + '/pages/holders.html',
+    '/automation.js', '/cached-history.js', prefix + '/css/styles.css',
+    prefix + '/pages/automation.html', prefix + '/pages/holders.html',
     prefix + '/pages/wallet.html', '/saved-history-search.js', '/wallet-network.js'
   ]);
   for (const asset of filePaths) {
@@ -117,6 +117,13 @@ test('V4 serves authenticated pages and assets with links to existing research v
       assert.match(html, /id="token" name="address"/);
     }
   }
+
+  const automation = documents.get(prefix + '/pages/automation.html');
+  assert.match(automation, /<form id="ruleForm">/);
+  assert.match(automation, /id="evaluateRule"[^>]+disabled/);
+  assert.match(automation, /src="\/config\.js"/);
+  assert.match(automation, /src="\/automation\.js"/);
+  assert.doesNotMatch(automation, /href="\/automation\.html"/);
 
   const resources = new Set();
   for (const [path, html] of documents) {
