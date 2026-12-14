@@ -1,6 +1,7 @@
 'use strict';
 
 const assert = require('node:assert/strict');
+const { createHash } = require('node:crypto');
 const { test } = require('node:test');
 const { testServer } = require('./website-test-server.cjs');
 
@@ -37,6 +38,31 @@ test('V4 serves authenticated pages and assets with links to existing research v
   const get = path => fetch(origin + path, { headers: auth });
   const unauthenticated = await fetch(origin + prefix + '/pages/wallet.html');
   assert.equal(unauthenticated.status, 401);
+  const manifestPath = '/release-manifest.json';
+  assert.equal((await fetch(origin + manifestPath)).status, 401);
+  const manifest = await get(manifestPath);
+  assert.equal(manifest.status, 200);
+  assert.equal(manifest.headers.get('cache-control'), 'no-store');
+  assert.match(manifest.headers.get('x-robots-tag'), /noindex/);
+  const release = await manifest.json();
+  assert.equal(release.profile, 'AUTHENTICATED_GATEWAY_TEST');
+  assert.equal(release.source_revision, 'a'.repeat(40));
+  const filePaths = Object.keys(release.files).sort();
+  assert.deepEqual(filePaths, [
+    '/cached-history.js', prefix + '/css/styles.css', prefix + '/pages/holders.html',
+    prefix + '/pages/wallet.html', '/saved-history-search.js', '/wallet-network.js'
+  ]);
+  for (const asset of filePaths) {
+    const response = await get(asset);
+    assert.equal(response.status, 200);
+    const hash = createHash('sha256').update(Buffer.from(await response.arrayBuffer())).digest('hex');
+    assert.equal(release.files[asset], hash);
+  }
+  const head = await fetch(origin + manifestPath, { method: 'HEAD', headers: auth });
+  assert.equal(head.status, 200);
+  assert.equal(await head.text(), '');
+  assert.equal((await get(manifestPath + '?path=wallet.html')).status, 400);
+  assert.equal((await fetch(origin + manifestPath, { method: 'POST', headers: auth })).status, 405);
   const redirect = await fetch(origin + prefix, { redirect: 'manual', headers: auth });
   assert.equal(redirect.status, 308);
   assert.equal(redirect.headers.get('location'), prefix + '/');

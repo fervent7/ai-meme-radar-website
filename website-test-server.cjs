@@ -44,6 +44,13 @@ const reviewFiles = [
 for (const file of reviewFiles) ASSETS.set(`/${FRONTEND_REVIEW}/${file}`, `${FRONTEND_REVIEW}/${file}`);
 ASSETS.set(`/${FRONTEND_REVIEW}/`, `${FRONTEND_REVIEW}/index.html`);
 
+const RELEASE_FILES = [
+  `/${FRONTEND_REVIEW}/pages/wallet.html`,
+  `/${FRONTEND_REVIEW}/pages/holders.html`,
+  `/${FRONTEND_REVIEW}/css/styles.css`,
+  '/cached-history.js', '/saved-history-search.js', '/wallet-network.js'
+];
+
 const TYPES = {
   html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8',
   json: 'application/json; charset=utf-8', js: 'application/javascript; charset=utf-8', webmanifest: 'application/manifest+json',
@@ -72,6 +79,17 @@ function testServer({ password, radarKey, request, revision, billing=null, histo
   const historyRequest=createHistoryTransport({request,cacheMs:historyCacheMs,log:entry=>console.info(JSON.stringify(entry))});
   const commit = typeof revision === 'string' && /^[a-f0-9]{40}$/.test(revision) ? revision : null;
   const expected = digest('Basic ' + Buffer.from('reviewer:' + password).toString('base64'));
+  let releaseFiles;
+  async function releaseManifest() {
+    releaseFiles ??= Promise.all(RELEASE_FILES.map(async route => {
+      const body = await readFile(join(__dirname, ASSETS.get(route)));
+      return [route, digest(body).toString('hex')];
+    })).then(Object.fromEntries).catch(error => {
+      releaseFiles = undefined;
+      throw error;
+    });
+    return { profile: 'AUTHENTICATED_GATEWAY_TEST', source_revision: commit, files: await releaseFiles };
+  }
 
   return createServer(async (req, res) => {
     const send = (code, type, body, headers = {}) => {
@@ -91,6 +109,11 @@ function testServer({ password, radarKey, request, revision, billing=null, histo
     }
 
     try {
+      if (url.pathname === '/release-manifest.json') {
+        if (!['GET', 'HEAD'].includes(req.method)) return json(405, { status: 'METHOD_NOT_ALLOWED' });
+        if (url.search) return json(400, { status: 'INVALID_TARGET' });
+        return json(200, await releaseManifest());
+      }
       if(url.pathname==='/api/radar/rules/evaluate')return rulePreview(req,res,url,json);
       if(url.pathname.startsWith('/api/billing/'))return billing?billing.handle(req,res,url,json):json(503,{status:'SANDBOX_ACCOUNT_ADAPTER_UNAVAILABLE',access_granted:false});
       if (url.pathname === '/api/radar/snapshot') {
