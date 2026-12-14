@@ -630,3 +630,50 @@ test('on-chain journal states require correlated application response and remain
   }
  }
 });
+
+test('Wallet DNA retries only the saved endpoint once after a timeout and honours cooldown', async () => {
+  function element() {
+    return { children: [], get childElementCount() { return this.children.length; },
+      setAttribute() {}, append(...items) { this.children.push(...items); },
+      replaceChildren(...items) { this.children = items; },
+      addEventListener(_event, callback) { this.activate = callback; } };
+  }
+  const window = { RADAR_CACHED_HISTORY_ENABLED: true };
+  const calls = [];
+  let now = 0;
+  let responses = [
+    new Response('', { status: 504 }),
+    new Response('', { status: 429, headers: { 'Retry-After': '45' } })
+  ];
+  const context = {
+    Date: class extends Date { static now() { return now; } },
+    document: { createElement: element }, window, AbortController, URLSearchParams, clearTimeout,
+    setTimeout: (callback, delay) => setTimeout(callback, delay === 1500 ? 0 : delay),
+    fetch: async url => { calls.push(url); return responses.shift(); }
+  };
+  vm.runInNewContext(readFileSync(require.resolve('./cached-history.js'), 'utf8'), context);
+  const card = element();
+  card.dataset = { chain, pool, token: address };
+  window.RadarCachedHistory.mount(card, { walletOnly: true });
+  const [button, status] = card.children[0].children[0].children;
+  await button.activate();
+  const savedPath = '/api/radar/onchain-history?' + new URLSearchParams({ chain, address, pool });
+  assert.deepEqual(calls, [savedPath, savedPath]);
+  assert.match(status.textContent, /45 seconds/);
+  await button.activate();
+  assert.equal(calls.length, 2);
+  now = 45000;
+  responses = [new Response('', { status: 504 }), new Response('', { status: 504 })];
+  await button.activate();
+  assert.equal(calls.length, 4);
+  assert.match(status.textContent, /timed out/);
+  responses = [new Response('', { status: 504, headers: { 'Retry-After': '10' } })];
+  await button.activate();
+  assert.equal(calls.length, 5);
+  assert.match(status.textContent, /10 seconds/);
+  now = 55000;
+  responses = [Response.json({status: 'EMPTY'})];
+  await button.activate();
+  assert.equal(calls.length, 6);
+  assert.match(status.textContent, /No saved on-chain evidence/);
+});

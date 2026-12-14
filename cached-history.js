@@ -329,7 +329,9 @@
         else description.textContent = value;
         owners.append(create('dt', label), description);
       }
-      const evidence=create('details');evidence.append(create('summary','Inspect original transaction evidence'));
+      const evidence=create('details');
+      evidence.className='wallet-original-evidence';
+      evidence.append(create('summary','Inspect original transaction evidence'));
       for (const proof of edge.evidence) {
         evidence.append(create('p','Slot '+proof.slot+' · Block '+proof.block_time_utc+' · Recorded '+proof.observed_at_utc+' · '+proof.source),
           solanaReference('transaction', proof.signature));
@@ -509,22 +511,30 @@
         onchainStatus.className = '';
         onchainStatus.setAttribute('role','status');
         onchainPanel.setAttribute('aria-busy', 'true');
-        onchainMessage('Loading saved on-chain evidence…');
+        onchainMessage('Loading saved on-chain evidence. Radar TEST may need time to start.');
         const controller = new AbortController();
         const signal = controller.signal;
-        const timer = setTimeout(() => controller.abort(), 8500);
+        const timer = setTimeout(() => controller.abort(), walletOnly ? 18500 : 8500);
+        const loadSavedEvidence = () => fetch('/api/radar/onchain-history?' + query, {
+          credentials: 'same-origin', cache: 'no-store', signal
+        });
         try {
-          const response = await fetch('/api/radar/onchain-history?' + query, {
-            credentials: 'same-origin', cache: 'no-store', signal
-          });
+          let response = await loadSavedEvidence();
+          if (walletOnly && response.status === 504 && !response.headers.has('Retry-After')) {
+            await response.body?.cancel();
+            onchainMessage('Radar took too long to respond. Retrying saved history once…');
+            await new Promise(resolve => setTimeout(resolve, 1500));
+            if (signal.aborted) throw signal.reason;
+            response = await loadSavedEvidence();
+          }
           if (response.status === 401 || response.status === 403) {
             onchainPanel.replaceChildren();
             onchainStatus.textContent = 'Reload the page to sign in to the test environment.';
             return;
           }
-          if (response.status === 429) {
-            const rawRetry=response.headers.get('Retry-After')||'';
-          const delay = /^\d+$/.test(rawRetry)?Number(rawRetry):Math.ceil((Date.parse(rawRetry)-Date.now())/1000);
+          if (response.status === 429 || (response.status === 504 && response.headers.has('Retry-After'))) {
+            const rawRetry = response.headers.get('Retry-After') || '';
+            const delay = /^\d+$/.test(rawRetry) ? Number(rawRetry) : Math.ceil((Date.parse(rawRetry) - Date.now()) / 1000);
             onchainRetryAt = Date.now() + (Number.isSafeInteger(delay) && delay > 0 ? delay : 30) * 1000;
             showOnchainCooldown();
             return;

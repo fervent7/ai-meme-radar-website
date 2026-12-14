@@ -16,8 +16,9 @@ function createHistoryTransport({request=fetch,clock=Date.now,cacheMs=3000,log=(
   if(pending.has(key))return reply(await pending.get(key));
   const saved=cache.get(key);if(saved&&clock()<saved.until)return reply({...saved.value,headers:{...saved.value.headers,'X-Radar-History-Cache':'HIT'}});
   if(pending.size>=2)return new Response('',{status:503,headers:{'X-Radar-History-Hop':'GATEWAY_BUDGET','Retry-After':'1'}});
+  const id=randomUUID(),started=clock();
   const task=(async()=>{
-   const id=randomUUID();const response=await request(url,{...options,headers:{...options.headers,'X-Radar-Request-Id':id}});
+   const response=await request(url,{...options,headers:{...options.headers,'X-Radar-Request-Id':id}});
    const echoed=response.headers.get('X-Radar-Request-Id');
    const application=response.headers.get('X-Radar-History-Origin')==='APPLICATION_SAVED_HISTORY'&&echoed===id;
    const revision=response.headers.get('X-Radar-Backend-Revision');
@@ -47,9 +48,15 @@ function createHistoryTransport({request=fetch,clock=Date.now,cacheMs=3000,log=(
     if(cache.size>=32)cache.delete(cache.keys().next().value);
     cache.set(key,{value,until:clock()+cacheMs});
    }
-   log({component:'saved_history_transport',request_id:ID.test(id)?id:null,status:response.status,origin:headers['X-Radar-History-Hop'],backend_revision:headers['X-Radar-Backend-Revision']});
+   log({component:'saved_history_transport',request_id:ID.test(id)?id:null,status:response.status,origin:headers['X-Radar-History-Hop'],backend_revision:headers['X-Radar-Backend-Revision'],elapsed_ms:clock()-started});
    return value;
-  })();
+  })().catch(error=>{
+   const timedOut=options.signal?.reason?.name === 'TimeoutError' || error?.name === 'TimeoutError';
+   log({component:'saved_history_transport',request_id:id,status:timedOut?504:503,
+    origin:timedOut?'GATEWAY_UPSTREAM_TIMEOUT':'GATEWAY_UPSTREAM_FAILURE',
+    backend_revision:'UNREPORTED',elapsed_ms:clock()-started});
+   throw error;
+  });
   pending.set(key,task);try{return reply(await task);}finally{pending.delete(key);}
  };
 }

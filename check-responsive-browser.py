@@ -345,7 +345,9 @@ try:
             search.fill('E'*32)
             expect(wallet.locator('.wallet-relationship-edge:visible')).to_have_count(1)
             direction=wallet.get_by_label('Owner address appears as',exact=True)
-            assert direction.bounding_box()['height'] >= 48
+            for control in (search, direction):
+                assert control.bounding_box()['height'] >= 48
+                assert control.evaluate("(element) => getComputedStyle(element).backgroundColor") == 'rgb(16, 36, 59)'
             direction.select_option('recipient')
             expect(wallet.locator('.wallet-relationship-edge:visible')).to_have_count(0)
             direction.select_option('sender')
