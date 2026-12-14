@@ -115,8 +115,7 @@ try:
                     expect(page.get_by_role("heading", name="Saved liquidity movement")).to_be_visible()
                     expect(page.locator(".saved-market-rows meter")).to_have_count(3)
                     page.get_by_role("button", name="Load saved on-chain reserves").click()
-                    expect(page.get_by_text("Saved on-chain evidence", exact=False).filter(
-                        has_text="observations are unavailable")).to_be_visible()
+                    expect(page.get_by_text("Saved on-chain evidence loaded.", exact=True)).to_be_visible()
                     reserves = page.get_by_role("region", name="Saved pool reserve workspace")
                     expect(reserves).to_be_visible()
                     expect(reserves.get_by_label("Reserve comparison", exact=True)).to_be_visible()
