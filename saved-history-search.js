@@ -5,6 +5,7 @@
  const walletOnly=host.dataset?.researchScope==='wallet-dna';
  const holdersOnly=host.dataset?.researchScope==='holders';
  const solanaOnly=walletOnly||holdersOnly;
+ const savedView=['liquidity','risk','passport'].find(view=>view===host.dataset?.researchScope);
  let generation=0,controller=null,retryAt=0,state=null;
  const element=(tag,text)=>{const e=doc.createElement(tag);if(text)e.textContent=text;return e;};
  const fallbackMessage='No indexed or returned saved pools matched this exact address. Missing evidence does not mean zero liquidity or a safe contract.';
@@ -54,7 +55,7 @@
    if(selected.saved_held){
     const held=element('p','Saved evidence HELD: conflicting or unvalidated records cannot be loaded automatically. Any indexed liquidity shown is a separate provider-reported observation, not clearance.');
     held.className='history-held';held.setAttribute('role','alert');card.append(held);
-   }else root.RadarCachedHistory?.mount(card,{auto:!walletOnly&&current.savedOK&&selected.saved,walletOnly,holdersOnly});
+   }else root.RadarCachedHistory?.mount(card,{auto:!walletOnly&&current.savedOK&&selected.saved,walletOnly,holdersOnly,savedView});
    status.textContent=(selected.saved_held?'Discovery completed; saved evidence HELD for this exact chain and pool.':current.savedOnly?'Saved pools loaded independently of market refresh.':current.marketStatus==='READY'?'Indexed and saved discovery completed for the selected evidence context.':'Saved target discovery completed; indexed discovery remains unavailable.')+(current.savedOK?' Original times remain authoritative.':' Saved evidence remains unavailable.')+savedNote;
   }
   select.addEventListener('change',()=>{const query=new URLSearchParams({source:current.savedOnly?'saved':'unified',chain:choice.chain,address:current.address,pool:select.value});root.history.replaceState(null,'',root.location.pathname+'?'+query+(root.location.hash||''));current.preferredPool=select.value;show();});
@@ -99,7 +100,7 @@
   if(!state||state.savedOnly||state.seq!==detail.seq)return;
   state.pairs=detail.pairs||[];state.marketStatus=detail.market_status||'READY';state.marketPending=false;render();
  }
- if(!solanaOnly){
+ if(!solanaOnly&&!savedView){
   button.addEventListener('click',manual);
   root.addEventListener?.('radar:market-search',event=>market(event.detail));
  }
@@ -125,5 +126,5 @@
    return;
   }
   begin({address,chain,preferredPool,savedOnly:true});
- }else if(!solanaOnly&&root.RadarUnifiedMarketState){const detail=root.RadarUnifiedMarketState;begin({address:detail.address,chain:detail.chain,seq:detail.seq,pairs:detail.pairs||[],marketPending:detail.phase==='loading',savedOnly:false,preferredPool:query.get('pool'),marketStatus:detail.market_status||'READY'});}
+ }else if(!solanaOnly&&!savedView&&root.RadarUnifiedMarketState){const detail=root.RadarUnifiedMarketState;begin({address:detail.address,chain:detail.chain,seq:detail.seq,pairs:detail.pairs||[],marketPending:detail.phase==='loading',savedOnly:false,preferredPool:query.get('pool'),marketStatus:detail.market_status||'READY'});}
 })(window);

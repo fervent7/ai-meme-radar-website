@@ -6,6 +6,11 @@
 <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
 <title>Liquidity Intelligence — AI Meme Radar</title>
 <link href="../css/styles.css" rel="stylesheet"/>
+<script src="/config.js" defer></script>
+<script src="/unified-search.js" defer></script>
+<script src="/reserve-history-workspace.js" defer></script>
+<script src="/cached-history.js" defer></script>
+<script src="/saved-history-search.js" defer></script>
 </head>
 <body>
 <header class="site-header">
@@ -21,7 +26,21 @@
 </div>
 </header><div class="preview-notice">DESIGN PREVIEW • Research capabilities in development. No live data, checkout or trading.</div>
 <main class="container v4"><div class="section-kicker">INTELLIGENCE WORKSPACE / LIQUIDITY</div><h1>Liquidity Intelligence</h1>
-<section class="v4-gateway" aria-label="Authenticated research"><p>The authenticated workspace shows the available evidence with its source and original observation time.</p><a href="/research.html#view-liquidity">Inspect saved pool and reserve evidence</a></section><p class="lead">Reserves, depth and capital movements. Preview — no live engine connection.</p><div class="v4nav"><a href="wallet.html">Wallet DNA</a><a href="holders.html">Holder &amp; Buyer Intelligence</a><a href="liquidity.html">Liquidity Intelligence</a><a href="risk.html">Risk Intelligence</a><a href="passport.html">Living Token Passport</a><a href="pvi.html">Proof of Verified Interest</a><a href="monitor.html">Wallet Monitoring</a></div><form class="v4form" id="lookup" action="/research.html#view-liquidity" method="get"><input type="hidden" name="source" value="saved"/><label>Network<select id="chain" name="chain"><option value="solana">Solana</option><option value="bsc">BNB Chain</option><option value="ethereum">Ethereum</option><option value="base">Base</option></select></label><label>Token address<input autocomplete="off" id="token" name="address" maxlength="128" placeholder="Contract or mint address" required=""/></label><button class="btn btn-primary">Open saved research</button></form><p id="status" role="status">Engine not connected. No verified observations.</p><div class="v4grid"><article class="card"><small>Liquidity USD</small><h3>Unavailable</h3></article><article class="card"><small>Reserve A</small><h3>Unavailable</h3></article><article class="card"><small>Reserve B</small><h3>Unavailable</h3></article><article class="card"><small>Withdrawals</small><h3>Unavailable</h3></article><article class="card"><small>Additions</small><h3>Unavailable</h3></article></div><div class="v4split"><article class="card"><h2>Evidence explorer</h2><label><input id="example" type="checkbox"/> Show fictional example</label><div aria-live="polite" class="v4visual" id="visual">No evidence loaded.</div></article><article class="card"><h2>Evidence details</h2><div id="detail">Select an example observation to inspect it. No live evidence.</div></article></div><script data-module="liquidity" defer="" src="../js/workspace.js"></script></main><footer class="site-footer">
+<p class="lead">Compare historical liquidity and inspect finalized Solana reserves when Radar has saved them.</p><div class="v4nav"><a href="wallet.html">Wallet DNA</a><a href="holders.html">Holder &amp; Buyer Intelligence</a><a href="liquidity.html">Liquidity Intelligence</a><a href="risk.html">Risk Intelligence</a><a href="passport.html">Living Token Passport</a><a href="pvi.html">Proof of Verified Interest</a><a href="monitor.html">Wallet Monitoring</a></div>
+<section class="v4-saved-evidence" aria-labelledby="savedViewTitle">
+<h2 id="savedViewTitle">Saved liquidity and reserves</h2>
+<form class="v4form" action="liquidity.html" method="get">
+<input type="hidden" name="source" value="saved"/>
+<label>Network<select id="network" name="chain"><option value="solana">Solana</option><option value="bsc">BNB Chain</option><option value="ethereum">Ethereum</option><option value="base">Base</option></select></label>
+<label>Token address<input autocomplete="off" id="address" name="address" maxlength="128" placeholder="Contract or mint address" required/></label>
+<button class="btn btn-primary" id="savedHistorySearch" type="submit">Find saved pools</button>
+</form>
+<p id="savedHistoryStatus" role="status">Enter an exact token address to find saved evidence.</p>
+<div id="savedHistoryResults" data-research-scope="liquidity"></div>
+</section>
+<details class="v4-fictional-demo"><summary>Fictional example</summary><div class="v4split"><article class="card"><h2>Evidence explorer</h2><label><input id="example" type="checkbox"/> Show fictional example</label><div aria-live="polite" class="v4visual" id="visual">No evidence loaded.</div></article><article class="card"><h2>Evidence details</h2><div id="detail">Select an example observation to inspect it. No live evidence.</div></article></div><script data-module="liquidity" defer="" src="../js/workspace.js"></script></details>
+<section class="v4-gateway" aria-label="More research tools"><a href="/research.html#view-liquidity">Open the full Research Terminal</a></section>
+</main><footer class="site-footer">
 <div class="footer-grid">
 <div class="footer-col">
 <img alt="AI Meme Radar" src="/brand-wordmark.webp" class="v4-inline-7"/>

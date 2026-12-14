@@ -84,10 +84,14 @@
       const link=create('a','Preview conditions for this exact saved target');link.className='outline';
       link.href='automation.html?'+new URLSearchParams({chain:identity.chain,address:identity.token,pool:identity.pool});audit.append(link);
     }
+    section.append(grid, audit, liquidityMovement(history.reported_liquidity_window), observationExplorer(observations), selectedPassport(history, identity));
+    return section;
+  }
+
+  function liquidityMovement(comparison) {
     const movement = create('aside');
     movement.className = 'saved-liquidity-movement';
     movement.append(create('h6','Saved liquidity movement'));
-    const comparison = history.reported_liquidity_window;
     if (comparison) {
       movement.setAttribute('data-direction', comparison.direction);
       const percent = comparison.change_pct === null ? 'Percentage unavailable' :
@@ -101,8 +105,7 @@
         create('p','At least two consecutive same-source liquidity observations are required. Missing values and source changes break the comparison.'));
     }
     movement.append(create('p','Historical reported values only. A change does not establish current reserves, a liquidity drain, coordinated selling or sellability.'));
-    section.append(grid, audit, movement, observationExplorer(observations), selectedPassport(history, identity));
-    return section;
+    return movement;
   }
 
   function selectedPassport(history, identity) {
@@ -150,22 +153,7 @@
     show();return section;
   }
 
-  function render(panel, history, identity) {
-    const holder = history.latest_holder_observation;
-    const trend = history.holder_trend;
-    const metrics = create('ul');
-    metrics.setAttribute('data-research-views','holders');
-    metrics.append(create('li', holder
-      ? 'Verified holder owner addresses: ' + holder.count + ' · ' + holder.observed_at_utc + ' · Helius getTokenAccounts'
-      : 'Verified holder count: Unavailable'));
-    const growth = trend && trend.growth_pct !== null ? ' (' + Number(trend.growth_pct.toFixed(2)) + '%)' : '';
-    const label = trend ? 'Verified holder trend: ' + trend.status + ' · ' + trend.first.count + ' → ' + trend.latest.count + growth
-      : 'Verified holder trend: Insufficient saved evidence';
-    metrics.append(create('li', label), create('li', 'Buyer growth: Unverified'));
-    if (trend) {
-      metrics.append(create('li', 'Holder observations: ' + trend.first.observed_at_utc +
-        ' → ' + trend.latest.observed_at_utc));
-    }
+  function savedMarketRows(history) {
     const rows = create('ul');
     rows.setAttribute('data-research-views','overview liquidity');
     rows.className = 'saved-market-rows';
@@ -188,7 +176,26 @@
     const marketHeading = maxLiquidity > 0
       ? 'Saved market observations · bars show relative liquidity'
       : 'Saved market observations';
-    panel.replaceChildren(metrics, create('h5', marketHeading), rows, coverage(history, identity));
+    return [create('h5', marketHeading), rows];
+  }
+
+  function render(panel, history, identity) {
+    const holder = history.latest_holder_observation;
+    const trend = history.holder_trend;
+    const metrics = create('ul');
+    metrics.setAttribute('data-research-views','holders');
+    metrics.append(create('li', holder
+      ? 'Verified holder owner addresses: ' + holder.count + ' · ' + holder.observed_at_utc + ' · Helius getTokenAccounts'
+      : 'Verified holder count: Unavailable'));
+    const growth = trend && trend.growth_pct !== null ? ' (' + Number(trend.growth_pct.toFixed(2)) + '%)' : '';
+    const label = trend ? 'Verified holder trend: ' + trend.status + ' · ' + trend.first.count + ' → ' + trend.latest.count + growth
+      : 'Verified holder trend: Insufficient saved evidence';
+    metrics.append(create('li', label), create('li', 'Buyer growth: Unverified'));
+    if (trend) {
+      metrics.append(create('li', 'Holder observations: ' + trend.first.observed_at_utc +
+        ' → ' + trend.latest.observed_at_utc));
+    }
+    panel.replaceChildren(metrics, ...savedMarketRows(history), coverage(history, identity));
     if(window.RadarSavedRiskInspector)window.RadarSavedRiskInspector.mount(panel,history,identity);
     if(window.RadarHolderHistory)window.RadarHolderHistory.mount(panel,trend);
     if(window.RadarSavedHolderWorkspace)window.RadarSavedHolderWorkspace.mount(panel,history,identity);
@@ -463,7 +470,7 @@
     panel.append(swapAttribution(history.swap_attribution));
   }
 
-  function mount(card, {auto=false, walletOnly=false, holdersOnly=false} = {}) {
+  function mount(card, {auto=false, walletOnly=false, holdersOnly=false, savedView} = {}) {
     const { chain, pool, token } = card.dataset;
     if (!window.RADAR_CACHED_HISTORY_ENABLED || !supportedChains.has(chain) || !pool || !token) return;
     const wrapper = create('section');
@@ -481,9 +488,9 @@
       wrapper.append(create('p', 'Saved Wallet DNA evidence is available for supported Solana records only.'));
       return;
     }
-    if (chain === 'solana' && !holdersOnly) {
+    if (chain === 'solana' && !holdersOnly && (!savedView || savedView === 'liquidity')) {
       const evidence = create('section');
-      const onchainButton = create('button', 'Load finalized on-chain evidence');
+      const onchainButton = create('button', savedView === 'liquidity' ? 'Load saved on-chain reserves' : 'Load finalized on-chain evidence');
       onchainButton.type = 'button';
       onchainButton.className = 'outline';
       const onchainStatus = create('p');
@@ -576,10 +583,12 @@
           const nextPanel = create('div');
           renderOnchain(nextPanel, data);
           const evidence = [...nextPanel.children].filter(element =>
-            !walletOnly || element.getAttribute('data-research-views') === 'wallet-dna');
+            walletOnly ? element.getAttribute('data-research-views') === 'wallet-dna' :
+              !savedView || element.getAttribute('data-research-views')?.split(' ').includes(savedView));
           onchainPanel.replaceChildren(...evidence);
           const observations = walletOnly
             ? data.transfers ?? []
+            : savedView === 'liquidity' ? [].concat(data.reserves, data.swaps)
             : [].concat(data.holders, data.swaps, data.reserves, data.transfers ?? []);
           const hasVerified = observations.some(row => row.verification === 'VERIFIED');
           const hasErrors = observations.some(row => row.verification === 'ERROR');
@@ -691,6 +700,14 @@
           if (!window.RadarSavedHolderWorkspace) throw Error('Holder workspace unavailable');
           panel.replaceChildren();
           window.RadarSavedHolderWorkspace.mount(panel, history, identity);
+        } else if (savedView === 'liquidity') {
+          panel.replaceChildren(liquidityMovement(history.reported_liquidity_window), ...savedMarketRows(history));
+        } else if (savedView === 'passport') {
+          panel.replaceChildren(selectedPassport(history, identity));
+        } else if (savedView === 'risk') {
+          if (!window.RadarSavedRiskInspector) throw Error('Risk workspace unavailable');
+          panel.replaceChildren();
+          window.RadarSavedRiskInspector.mount(panel, history, identity);
         } else {
           render(panel, history, identity);
         }
