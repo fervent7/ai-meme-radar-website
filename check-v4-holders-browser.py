@@ -1,20 +1,23 @@
 """Exercise the V4 holder and wallet workspaces with synthetic authenticated history."""
+from secrets import token_urlsafe
 import subprocess
 from pathlib import Path
 from urllib.parse import urlparse
 
 from playwright.sync_api import expect, sync_playwright
 
-TOKEN = "22oDtUuTerJC5sbiYD8UQngsJaGe9pgiMxX3RA3mjJCh"
+MINT_ADDRESS = "22oDtUuTerJC5sbiYD8UQngsJaGe9pgiMxX3RA3mjJCh"
 POOL = "DH2nkUP6GA85ydDjo8Rz7smVcUkq841frwmNwfVCRBhC"
 ROUTE = "/frontend-v4-review/pages/holders.html"
 WALLET_ROUTE = "/frontend-v4-review/pages/wallet.html"
-WALLET_TOKEN = "A" * 32
+WALLET_MINT = "A" * 32
+REVIEWER_PASSWORD = token_urlsafe(24)
 
 server = subprocess.Popen(
     ["node", "-e", r"""
 const {testServer}=require('./website-test-server.cjs');
-const [address,pool]=process.argv.slice(1);
+const {randomBytes}=require('node:crypto');
+const [address,pool,reviewerPassword]=process.argv.slice(1);
 const chain='solana';
 const times=['2026-11-12T18:10:46Z','2026-11-12T18:14:06Z','2026-11-12T18:37:48Z'];
 const observations=times.map((time,i)=>({
@@ -25,7 +28,7 @@ const observations=times.map((time,i)=>({
 }));
 const data={chain,contract_address:address,pools:[{pool_address:pool,observations}]};
 const server=testServer({
-  password:'fixture-v4-holders',radarKey:'fixture-backend',
+  password:reviewerPassword,radarKey:randomBytes(24).toString('hex'),
   request:url=>{
     if(url.pathname==='/api/research/onchain-history') {
       return Response.json(require('./test-fixtures/wallet_relationships_gateway_v1.json'));
@@ -35,7 +38,7 @@ const server=testServer({
   }
 });
 server.listen(0,'127.0.0.1',()=>console.log(server.address().port));
-""", TOKEN, POOL], stdout=subprocess.PIPE, text=True
+""", MINT_ADDRESS, POOL, REVIEWER_PASSWORD], stdout=subprocess.PIPE, text=True
 )
 
 try:
@@ -51,7 +54,7 @@ try:
             if width <= 390:
                 options.update(has_touch=True, is_mobile=True)
             context = browser.new_context(
-                http_credentials={"username": "reviewer", "password": "fixture-v4-holders"}, **options
+                http_credentials={"username": "reviewer", "password": REVIEWER_PASSWORD}, **options
             )
             external = []
 
@@ -67,7 +70,7 @@ try:
             requests = []
             page.on("request", lambda request: requests.append(urlparse(request.url).path))
             page.goto(origin + ROUTE)
-            page.get_by_label("Token address").fill(TOKEN)
+            page.get_by_label("Token address").fill(MINT_ADDRESS)
             page.get_by_role("button", name="Find saved pools").click()
             expect(page.locator("#savedPoolSelect")).to_have_value(POOL)
             chart = page.locator(".saved-holder-workspace")
@@ -95,7 +98,7 @@ try:
             page.screenshot(path=output / f"v4-saved-holders-{width}.png", full_page=True)
             requests.clear()
             page.goto(origin + WALLET_ROUTE)
-            page.get_by_label("Token address").fill(WALLET_TOKEN)
+            page.get_by_label("Token address").fill(WALLET_MINT)
             page.get_by_label("Pool address (optional)").fill(POOL)
             page.get_by_role("button", name="Find saved evidence").click()
             expect(page.locator("#savedHistoryStatus")).to_contain_text("Exact addresses selected")
