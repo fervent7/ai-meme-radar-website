@@ -219,7 +219,9 @@
         await window.navigator.clipboard.writeText(value);
         status.textContent = kind === 'transaction' ? 'Transaction signature copied.' : 'Address copied.';
       } catch {
-        status.textContent = 'Copy unavailable. Select and copy the full value above.';
+        status.textContent = kind === 'transaction'
+          ? 'Copy unavailable. Select and copy the full signature above.'
+          : 'Copy unavailable. Select and copy the full address above.';
       } finally {
         copy.disabled = false;
       }

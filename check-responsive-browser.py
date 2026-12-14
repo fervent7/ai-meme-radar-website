@@ -385,7 +385,7 @@ try:
             summary=wallet.locator('summary')
             summary.click()
             assert summary.bounding_box()['height'] >= 44
-            assert wallet.locator('code').inner_text() == 'B'*88
+            assert wallet.locator('details .solana-reference code').inner_text() == 'B'*88
             assert 'not people or proof of common ownership' in wallet.inner_text()
             no_overflow(page)
             if w in (390,1440):
@@ -419,7 +419,7 @@ try:
             copy=transfer_detail.get_by_role('button',name='Copy transaction signature',exact=True)
             copy.click()
             transfer_detail.get_by_text('Transaction signature copied.',exact=True).wait_for()
-            assert page.evaluate('window.__copiedSignature') == transfer_detail.locator('code').inner_text()
+            assert page.evaluate('window.__copiedSignature') == transfer_detail.locator(':scope > .solana-reference code').inner_text()
             page.evaluate("Object.defineProperty(navigator, 'clipboard', {configurable:true, value:{writeText:async () => {throw Error('denied')}}})")
             copy.click()
             transfer_detail.get_by_text('Copy unavailable. Select and copy the full signature above.',exact=True).wait_for()

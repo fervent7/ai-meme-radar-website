@@ -60,9 +60,9 @@ jobs:
           python check-future-browser.py
           python check-terminal-parity-browser.py
           python check-automation-browser.py
+          python check-v4-holders-browser.py
           python check-responsive-browser.py
           python check-saved-history-browser.py
-          python check-v4-holders-browser.py
           python check-unified-search-browser.py
       - uses: actions/upload-artifact@v4
         if: always()
