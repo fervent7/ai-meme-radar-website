@@ -195,6 +195,39 @@
     if(window.RadarSavedWorkbench)window.RadarSavedWorkbench.mount(panel,history.observations,identity);
   }
 
+  function solanaReference(kind, value) {
+    const formats = {
+      transaction: /^[1-9A-HJ-NP-Za-km-z]{64,88}$/,
+      address: /^[1-9A-HJ-NP-Za-km-z]{32,44}$/
+    };
+    if (typeof value !== 'string' || value.trim() !== value || !formats[kind]?.test(value)) {
+      return create('code', value);
+    }
+    const container = create('div');
+    container.className = 'solana-reference';
+    const link = create('a', 'View ' + kind + ' on Solana Explorer (external ↗)');
+    link.href = 'https://explorer.solana.com/' + (kind === 'transaction' ? 'tx/' : 'address/') + value;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    const copy = create('button', kind === 'transaction' ? 'Copy transaction signature' : 'Copy address');
+    copy.type = 'button';
+    const status = create('span');
+    status.setAttribute('role', 'status');
+    copy.addEventListener('click', async () => {
+      copy.disabled = true;
+      try {
+        await window.navigator.clipboard.writeText(value);
+        status.textContent = kind === 'transaction' ? 'Transaction signature copied.' : 'Address copied.';
+      } catch {
+        status.textContent = 'Copy unavailable. Select and copy the full value above.';
+      } finally {
+        copy.disabled = false;
+      }
+    });
+    container.append(create('code', value), link, copy, status);
+    return container;
+  }
+
   function storedTransfer(sample) {
     const details = create('details');
     details.className = 'stored-transfer';
@@ -202,23 +235,7 @@
     details.append(create('summary','Saved transaction · ' + count + ' decoded transfer' + (count === 1 ? '' : 's')),
       create('p','Slot ' + sample.slot + ' · Block ' + sample.block_time_utc +
         ' · Recorded ' + sample.observed_at_utc + ' · ' + sample.source),
-      create('p','Transaction signature'),create('code',sample.signature));
-    const copy = create('button','Copy transaction signature');
-    copy.type = 'button';
-    const copyStatus = create('p','');
-    copyStatus.setAttribute('role','status');
-    copyStatus.setAttribute('aria-live','polite');
-    copy.addEventListener('click', async () => {
-      copy.disabled = true;
-      try {
-        if (!window.navigator?.clipboard?.writeText) throw Error('Clipboard unavailable');
-        await window.navigator.clipboard.writeText(sample.signature);
-        copyStatus.textContent = 'Transaction signature copied.';
-      } catch {
-        copyStatus.textContent = 'Copy unavailable. Select and copy the full signature above.';
-      } finally { copy.disabled = false; }
-    });
-    details.append(copy,copyStatus);
+      solanaReference('transaction', sample.signature));
     if (!count) details.append(create('p','No target-token transfers decoded in this saved transaction. This does not establish mint-wide absence of activity.'));
     for (const [index,move] of sample.movements.entries()) {
       const item = create('article');
@@ -229,7 +246,12 @@
         ['Source owner',move.source_owner],['Destination owner',move.destination_owner],
         ['Source token account',move.source_account],['Destination token account',move.destination_account],
         ['Instruction index',String(move.outer_index) + (move.inner_index === null ? ' (outer)' : ' / ' + move.inner_index)]
-      ]) fields.append(create('dt',label),create('dd',value));
+      ]) {
+        const description = create('dd');
+        if (/owner$|account$/.test(label)) description.append(solanaReference('address', value));
+        else description.textContent = value;
+        fields.append(create('dt', label), description);
+      }
       item.append(fields);details.append(item);
     }
     return details;
@@ -300,12 +322,15 @@
       const item=create('article');item.className='wallet-relationship-edge';cards.push([edge,item]);const owners=create('dl');
       for (const [label,value] of [['From owner address',edge.source_owner],['To owner address',edge.destination_owner],
         ['Transferred base units (decimals unavailable)',edge.amount_raw],['Distinct saved instructions',String(edge.transfer_count)]]) {
-        owners.append(create('dt',label),create('dd',value));
+        const description = create('dd');
+        if (label.endsWith('owner address')) description.append(solanaReference('address', value));
+        else description.textContent = value;
+        owners.append(create('dt', label), description);
       }
       const evidence=create('details');evidence.append(create('summary','Inspect original transaction evidence'));
       for (const proof of edge.evidence) {
         evidence.append(create('p','Slot '+proof.slot+' · Block '+proof.block_time_utc+' · Recorded '+proof.observed_at_utc+' · '+proof.source),
-          create('code',proof.signature));
+          solanaReference('transaction', proof.signature));
       }
       item.append(owners);
       if(edge.observed_window){
@@ -328,7 +353,7 @@
       network=window.RadarWalletNetwork.mount(host,cards.map(([edge],index)=>({edge,index})),{
         synthetic:graph.synthetic_example===true,
         onOwner(address){query.value=address;direction.value='either';filterLinks();query.focus();},
-        onEvidence(index){const item=cards[index][1];item.querySelector('details').open=true;item.tabIndex=-1;item.focus();item.scrollIntoView({block:'nearest'});}
+        onEvidence(index){const item=cards[index][1];item.querySelector('details').open=true;item.tabIndex=-1;item.focus({preventScroll:true});item.scrollIntoView({block:'start'});}
       });
     }
     filterLinks();

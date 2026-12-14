@@ -65,6 +65,7 @@ try:
                     external.append(route.request.url)
                     route.abort()
 
+            context.grant_permissions(["clipboard-read", "clipboard-write"], origin=origin)
             context.route("**/*", intercept)
             page = context.new_page()
             requests = []
@@ -113,6 +114,21 @@ try:
                 link.focus()
                 link.press("Enter")
             expect(link).to_have_attribute("aria-pressed", "true")
+            edge = page.locator(".wallet-relationship-edge").first
+            explorer = edge.get_by_role("link", name="View transaction on Solana Explorer")
+            expect(explorer).to_be_visible()
+            assert explorer.get_attribute("href").startswith("https://explorer.solana.com/tx/")
+            expect(explorer).to_have_attribute("target", "_blank")
+            expect(explorer).to_have_attribute("rel", "noopener noreferrer")
+            assert edge.get_by_role("link", name="View address on Solana Explorer").count() == 2
+            copy = edge.get_by_role("button", name="Copy transaction signature")
+            copy.click()
+            expect(edge).to_contain_text("Transaction signature copied.")
+            assert page.evaluate("navigator.clipboard.readText()") == explorer.get_attribute("href").split("/")[-1]
+            if width <= 390:
+                assert page.locator(".site-header").evaluate("(header) => getComputedStyle(header).position") == "relative"
+                assert copy.bounding_box()["height"] >= 44
+
             assert set(path for path in requests if path.startswith("/api/")) == {"/api/radar/onchain-history"}
             assert page.evaluate("document.documentElement.scrollWidth === innerWidth")
             assert not external, external

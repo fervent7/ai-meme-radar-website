@@ -19,6 +19,20 @@ test('public package includes its working assets and excludes hosted clients', (
     assert.match(read('research.html'), /id="public-comparison"/);
     assert.match(read('developers.html'), /radar\.local-holder-comparison\.v1/);
     assert.match(read('community.html'), /Registration is currently closed/);
+    const sitemap = read('sitemap.xml');
+    const pages = FILES.filter(name => name.endsWith('.html'));
+    for (const page of pages) {
+      const url = 'https://aimemeradar.com/' + (page === 'index.html' ? '' : page);
+      assert.ok(sitemap.includes('<loc>' + url + '</loc>'));
+      assert.ok(read(page).includes('<link rel="canonical" href="' + url + '">'));
+      assert.match(read(page), /property="og:description"/);
+      assert.equal((read(page).match(/name="description"/g) || []).length, 1);
+    }
+    assert.equal((sitemap.match(/<loc>/g) || []).length, pages.length);
+    assert.doesNotMatch(sitemap, /\/api\/|frontend-v4-review|onrender|github/);
+    assert.match(read('robots.txt'), /Disallow: \/api\//);
+    assert.match(read('robots.txt'), /Disallow: \/frontend-v4-review\//);
+
     assert.doesNotMatch(read('products.html'), /Check sandbox account/);
     assert.doesNotMatch(read('automation.html'), /id="ruleForm"/);
     assert.ok(!FILES.some(name => /^(app|config|account-review|automation|developer-portal)\.js$|server|test-|\.py$|^evidence/.test(name)));

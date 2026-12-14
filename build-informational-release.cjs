@@ -2,7 +2,22 @@
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const PAGES=['index.html','research.html','developers.html','community.html','products.html','intelligence.html',
  'liquidity.html','roadmap.html','investors.html','automation.html','future.html'];
-const FILES=[...PAGES,'public-evidence-comparison.js','platform-network.js','styles.css','pvi.css','site.js','ecosystem.js','future-workspace.js',
+const ORIGIN='https://aimemeradar.com';
+const urlFor=name=>ORIGIN+(name==='index.html'?'/':'/'+name);
+const DESCRIPTIONS={
+ 'index.html':'AI Meme Radar is a multichain research platform in development. Try the local holder comparison worksheet.',
+ 'research.html':'Compare two complete holder observations for the same token and pool using your own inputs.',
+ 'developers.html':'Read the local holder comparison JSON schema and interpret its scope and evidence fields.',
+ 'community.html':'Find the official AI Meme Radar community channels for research questions and feedback.',
+ 'products.html':'Explore the planned AI Meme Radar research tiers and the available local worksheet.',
+ 'intelligence.html':'Explore the planned AI Meme Radar tools for wallet, holder, liquidity and token-risk research.',
+ 'liquidity.html':'Learn about AI Meme Radar’s planned research tools for source-attributed liquidity observations.',
+ 'roadmap.html':'Review the AI Meme Radar roadmap and the status of planned research capabilities.',
+ 'investors.html':'Read the AI Meme Radar product overview, development roadmap and official enquiry channels.',
+ 'automation.html':'Explore the planned AI Meme Radar Automation Studio for repeatable research conditions.',
+ 'future.html':'Review future AI Meme Radar research capabilities and their current development status.'
+};
+const FILES=[...PAGES,'robots.txt','sitemap.xml','public-evidence-comparison.js','platform-network.js','styles.css','pvi.css','site.js','ecosystem.js','future-workspace.js',
  'passport-preview.js','roadmap-inspector.js','passport-preview-fixture.json','site.webmanifest',
  'brand-wordmark.webp','brand-icon-64.png','brand-icon-192.png','brand-icon-512.png'];
 function replaceSection(html, boundary, replacement) {
@@ -89,17 +104,37 @@ function publicPage(name, html) {
  return html;
 }
 
+function publicMetadata(name, html) {
+ const title=/<title>([^<>]+)<\/title>/i.exec(html)?.[1];
+ if(!title)throw Error('PUBLIC_PAGE_TITLE_REQUIRED: '+name);
+ const url=urlFor(name);
+ const meta=[
+  `<link rel="canonical" href="${url}">`,
+  `<meta name="description" content="${DESCRIPTIONS[name]}">`,
+  `<meta property="og:title" content="${title.replaceAll('"','&quot;')}">`,
+  `<meta property="og:description" content="${DESCRIPTIONS[name]}">`,
+  `<meta property="og:url" content="${url}">`,
+  '<meta property="og:type" content="website">'
+ ].join('\n');
+ return html.replace(/<meta\s+name="description"[^>]*>\s*/i,'').replace('</head>',meta+'\n</head>');
+}
+
 function build(output,{source=__dirname,revision=process.env.GITHUB_SHA||null}={}){
  const sourceRevision=/^[a-f0-9]{40}$/.test(revision||'')?revision:null;
  const dir=path.resolve(output);fs.mkdirSync(dir,{recursive:false});
- for(const name of FILES){let bytes=fs.readFileSync(path.join(source,name));
-  if(name.endsWith('.html'))bytes=Buffer.from(publicPage(name,bytes.toString())
+ for(const name of FILES){
+  if(name==='robots.txt'||name==='sitemap.xml')continue;
+  let bytes=fs.readFileSync(path.join(source,name));
+  if(name.endsWith('.html'))bytes=Buffer.from(publicMetadata(name,publicPage(name,bytes.toString()))
     .replace('</head>', `<meta name="radar-source-revision" content="${sourceRevision||'unversioned'}"></head>`)
     .replace('</head>',  `<meta http-equiv="Content-Security-Policy" content="connect-src 'self'; form-action 'none'"></head>`)
      .replace('<p class="platform-status">Public preview · Hosted intelligence is in development.</p>', `<p class="platform-status">Public preview · Hosted intelligence is in development. <a id="preview-revision" href="release-manifest.json">Build ${sourceRevision?.slice(0,8)||'unversioned'}</a></p>`)
     .replace(/\s*<script src="(?:app|config|account-review)\.js" defer><\/script>/g,'').replace(/<a\b[^>]*href="https:\/\/github\.com\/fervent7\/(?:ai-meme-radar|personal-bsc-auto-trader)(?=\/|")[^"]*"[^>]*>[\s\S]*?<\/a>/g,'<span>Backend/private-project evidence requires owner access; public service acceptance remains pending.</span>'));
   fs.writeFileSync(path.join(dir,name),bytes,{flag:'wx'});
  }
+ fs.writeFileSync(path.join(dir,'robots.txt'), 'User-agent: *\nDisallow: /api/\nDisallow: /frontend-v4-review/\nSitemap: '+ORIGIN+'/sitemap.xml\n',{flag:'wx'});
+ const entries=PAGES.map(name=>'  <url><loc>'+urlFor(name)+'</loc></url>').join('\n');
+ fs.writeFileSync(path.join(dir,'sitemap.xml'),'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+entries+'\n</urlset>\n',{flag:'wx'});
  const manifest={profile:'INFORMATIONAL_CANDIDATE_NOT_RESEARCH_PRODUCT_LAUNCH',source_revision:sourceRevision,
   deployment_authorized:false,public_deployment_verified:false,live_radar_connection:false,authenticated_history:false,pvi_issuance:false,
   research:'LOCAL_USER_SUPPLIED_HOLDER_COMPARISON',

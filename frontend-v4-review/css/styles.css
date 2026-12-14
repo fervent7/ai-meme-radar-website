@@ -299,3 +299,45 @@ body{background:#050a14}.nav-inner{max-width:1600px;gap:22px;padding:16px 3vw}.b
 .v4-saved-holders .saved-evidence-table button { text-align: left; }
 .v4-saved-holders button[aria-pressed="true"] { border-color: #51dfc7; color: #b8fff3; }
 .v4-saved-holders .holder-point-detail { padding: .8rem; border-inline-start: 3px solid #51dfc7; }
+
+.v4-saved-wallet .solana-reference {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem .8rem;
+  align-items: center;
+  margin-block: .35rem .65rem;
+}
+.v4-saved-wallet .solana-reference code {
+  flex: 1 1 100%;
+  color: var(--text-primary);
+  user-select: text;
+}
+.v4-saved-wallet .solana-reference a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: #76eaff;
+  text-decoration: underline;
+  text-underline-offset: .22em;
+}
+.v4-saved-wallet button:not(.btn), .v4-saved-wallet summary {
+  min-height: 44px;
+  padding: .55rem .8rem;
+  border: 1px solid #33778e;
+  border-radius: .5rem;
+  background: #10243b;
+  color: #b6f3ff;
+  font: inherit;
+  cursor: pointer;
+}
+.v4-saved-wallet summary { line-height: 1.55; }
+.v4-saved-wallet button:disabled { opacity: .6; cursor: default; }
+.v4-saved-wallet :is(button, summary, a):focus-visible {
+  outline: 2px solid #76eaff;
+  outline-offset: 3px;
+}
+.v4-saved-wallet .wallet-relationship-edge { scroll-margin-top: 8rem; }
+@media (max-width: 768px) {
+  .v4-wallet-page .site-header { position: relative; }
+  .v4-saved-wallet .wallet-relationship-edge { scroll-margin-top: 1rem; }
+}

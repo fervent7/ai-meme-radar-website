@@ -156,6 +156,7 @@ test('Wallet DNA renders only the authenticated saved transfer scope on explicit
       addEventListener(_event, listener) { this.activate = listener; }
     };
   }
+  let corrupt = false;
   const graphCalls = [];
   const window = {
     RADAR_CACHED_HISTORY_ENABLED: true,
@@ -163,10 +164,18 @@ test('Wallet DNA renders only the authenticated saved transfer scope on explicit
   };
   runInNewContext(readFileSync(require.resolve('./cached-history.js'), 'utf8'), {
     window, document: { createElement: element }, URLSearchParams, AbortController, setTimeout, clearTimeout,
-    fetch: (url, options) => fetch(origin + url, {
-      ...options,
-      headers: { authorization: 'Basic ' + Buffer.from('reviewer:v4-test-password').toString('base64') }
-    })
+    fetch: async (url, options) => {
+      const result = await fetch(origin + url, {
+        ...options,
+        headers: { authorization: 'Basic ' + Buffer.from('reviewer:v4-test-password').toString('base64') }
+      });
+      if (!corrupt) return result;
+      const body = await result.json();
+      const edge = body.wallet_relationships.relationships[0];
+      edge.source_owner = 'javascript:alert(1)';
+      edge.evidence[0].signature = 'https://other.invalid';
+      return Response.json(body);
+    }
   });
   const card = element('article');
   card.dataset = { chain: fixture.chain, token: fixture.token_address, pool: fixture.pool_address };
@@ -181,6 +190,16 @@ test('Wallet DNA renders only the authenticated saved transfer scope on explicit
   assert.ok(panel.children.every(node => node.getAttribute('data-research-views') === 'wallet-dna'));
   assert.equal(graphCalls.length, 1);
   assert.ok(graphCalls[0].length > 0);
+  const links = node => [ ...(node.tag === 'a' ? [node.href] : []), ...node.children.flatMap(links) ];
+  const accepted = links(panel);
+  assert.ok(accepted.some(url => url.startsWith('https://explorer.solana.com/tx/')));
+  assert.ok(accepted.some(url => url.startsWith('https://explorer.solana.com/address/')));
+  assert.ok(accepted.every(url => /^https:\/\/explorer[.]solana[.]com\/(tx|address)\/[1-9A-HJ-NP-Za-km-z]+$/.test(url)));
+  corrupt = true;
+  await button.activate();
+  const after = links(panel);
+  assert.ok(after.length < accepted.length);
+  assert.ok(after.every(url => accepted.includes(url)));
 });
 
 test('V4 holders loads only exact saved pool observations and lets the reader inspect a point', async t => {
