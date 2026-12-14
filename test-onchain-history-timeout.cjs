@@ -28,10 +28,10 @@ function harness(reply) {
   context.window.RadarCachedHistory.mount(card);
   const [button, status, panel] = card.children[0].children[3].children;
   return { button, status, panel, requests, timers, context,
-    fireTimeout() {
-      assert.equal(timers.size, 1);
-      const [id, timer] = [...timers][0];
-      assert.equal(timer.delay, 8500);
+    fireTimer(delay) {
+      const match = [...timers].find(([, timer]) => timer.delay === delay);
+      assert.ok(match, 'Expected a timer at ' + delay + ' ms');
+      const [id, timer] = match;
       timers.delete(id);
       timer.callback();
     } };
@@ -75,7 +75,9 @@ test('a hung request aborts once, rejects duplicate clicks and permits manual re
   await h.button.activate();
   assert.equal(h.requests.length, 1);
   assert.equal(h.button.disabled, true);
-  h.fireTimeout();
+  h.fireTimer(4000);
+  assert.match(h.status.textContent, /Still waiting.*saved evidence only/);
+  h.fireTimer(14500);
   await pending;
   assert.equal(h.requests[0].options.signal.aborted, true);
   assert.match(h.status.textContent, /timed out.*Try again/);
@@ -95,7 +97,7 @@ test('timeout also covers reading the response body', async () => {
     json() { reading(); return rejectOnAbort(signal); } }));
   const pending = h.button.activate();
   await Promise.race([bodyStarted, pending.then(() => { throw new Error('Request ended before reading body'); })]);
-  h.fireTimeout();
+  h.fireTimer(14500);
   await pending;
   assert.match(h.status.textContent, /timed out/);
   assert.equal(h.timers.size, 0);
@@ -147,7 +149,7 @@ test('timeout retains prior evidence and busy state clears after abort', async (
   const pending=h.button.activate();
   assert.equal(h.panel.attributes['aria-busy'],'true');
   assert.match(h.status.textContent,/Loading.*previously loaded/);
-  h.fireTimeout();
+  h.fireTimer(14500);
   await pending;
   assert.equal(h.panel.children[0],original);
   assert.match(h.status.textContent,/timed out.*refresh not confirmed/);
