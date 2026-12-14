@@ -581,10 +581,15 @@
           // Build off-panel: malformed/partial rendering must not destroy the
           // previously loaded evidence or replace it with a partial new result.
           const nextPanel = create('div');
-          renderOnchain(nextPanel, data);
+          if (savedView === 'liquidity') {
+            if (!window.RadarReserveHistory) throw Error('Reserve workspace unavailable');
+            window.RadarReserveHistory.mount(nextPanel, data);
+            nextPanel.append(swapAttribution(data.swap_attribution));
+          } else {
+            renderOnchain(nextPanel, data);
+          }
           const evidence = [...nextPanel.children].filter(element =>
-            walletOnly ? element.getAttribute('data-research-views') === 'wallet-dna' :
-              !savedView || element.getAttribute('data-research-views')?.split(' ').includes(savedView));
+            !walletOnly || element.getAttribute('data-research-views') === 'wallet-dna');
           onchainPanel.replaceChildren(...evidence);
           const observations = walletOnly
             ? data.transfers ?? []
