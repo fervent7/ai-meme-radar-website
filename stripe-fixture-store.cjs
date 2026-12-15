@@ -52,7 +52,8 @@ class FixtureStore{
    if(binding){
     const row=this.intent(state.uid);
     const mapped=this.customer(state.uid),owner=this.user(binding.customer);
-    if(!row||row.intent!==binding.intent||row.session!==binding.session||row.plan!==state.plan||(mapped&&mapped!==binding.customer)||(owner&&owner!==state.uid))throw Error('CHECKOUT_BINDING_CONFLICT');
+    if(!row||row.intent!==binding.intent||(row.session!==null&&row.session!==binding.session)||row.plan!==state.plan||(mapped&&mapped!==binding.customer)||(owner&&owner!==state.uid))throw Error('CHECKOUT_BINDING_CONFLICT');
+    if(row.session===null)this.recordSession(state.uid,binding.intent,binding.session);
     if(!mapped)this.bindFixture(state.uid,binding.customer);
    }
    this.db.prepare('INSERT INTO events VALUES(?,?,?)').run(event.id,digest,event.created);

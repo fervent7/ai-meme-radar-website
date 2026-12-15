@@ -14,7 +14,10 @@ async function fixture(t){
   const u=new URL(url);assert.equal(u.hostname,'api.stripe.com');state.requests.push({path:u.pathname,body:init.body,headers:init.headers});
   let body;
   if(u.pathname.startsWith('/v1/prices/'))body=Object.assign(price(u.pathname.split('/').at(-1)),state.priceOverride||{});
-  else if(u.pathname==='/v1/checkout/sessions')body={id:['cs','test','fixture'].join('_'),livemode:false,url:'https://checkout.stripe.com/c/pay/fixture'};
+  else if(u.pathname==='/v1/checkout/sessions'){
+   if(state.loseCheckoutReply)throw Error('Fixture checkout response lost');
+   body={id:['cs','test','fixture'].join('_'),livemode:false,url:'https://checkout.stripe.com/c/pay/fixture'};
+  }
   else if(u.pathname==='/v1/checkout/sessions/cs_test_fixture')body=state.session;
   else if(u.pathname==='/v1/billing_portal/sessions')body={id:'bps_fixture',url:'https://billing.stripe.com/p/session/fixture'};
   else if(u.pathname.startsWith('/v1/subscriptions/')){
@@ -317,4 +320,39 @@ test('rejected price preflight does not leave a checkout intent across restart',
  assert.equal(retry.status, 200);
  assert.equal(f.store.intent('alice').plan, 'studio');
  assert.equal(f.store.access('alice',f.state.now), 'free');
+});
+
+test('signed checkout recovers a lost session response after restart without another checkout',async t=>{
+ const f=await fixture(t),uid='free-fixture',account='cus_fixtureNew';
+ f.state.loseCheckoutReply=true;
+ const response=await fetch(f.origin+'/api/billing/checkout',{method:'POST',
+  headers:{...f.headers,'x-fixture-user':uid},body:'{"plan":"pro"}'});
+ assert.equal(response.status,503);
+ f.restart();
+ const reserved=f.store.intent(uid);
+ assert.equal(reserved.session,null);
+ assert.equal(f.store.customer(uid),undefined);
+ assert.equal(f.store.access(uid,f.state.now),'free');
+
+ f.state.session={id:'cs_test_fixture',created:reserved.created+3601,livemode:false,mode:'subscription',
+  status:'complete',payment_status:'paid',subscription:'sub_fixture',customer:account,
+  client_reference_id:uid,metadata:{radar_checkout_intent:reserved.intent}};
+ f.state.sub.customer=account;
+ f.state.sub.metadata={radar_user_id:uid,radar_checkout_intent:reserved.intent};
+ const object={id:'cs_test_fixture',subscription:'sub_fixture',customer:account};
+ assert.equal((await f.event('evt_lostReply','checkout.session.completed',f.state.now,object)).status,503);
+ assert.equal(f.store.intent(uid).session,null);
+ f.state.session.created=reserved.created;
+ f.state.session.metadata.radar_checkout_intent='wrong';
+ assert.equal((await f.event('evt_lostReply','checkout.session.completed',f.state.now,object)).status,503);
+ assert.equal(f.store.access(uid,f.state.now),'free');
+ f.state.session.metadata.radar_checkout_intent=reserved.intent;
+ assert.equal((await f.event('evt_lostReply','checkout.session.completed',f.state.now,object)).status,200);
+
+ f.restart();
+ assert.equal(f.store.intent(uid).session,'cs_test_fixture');
+ assert.equal(f.store.customer(uid),account);
+ assert.equal(f.store.access(uid,f.state.now),'pro');
+ assert.equal((await f.event('evt_lostReply','checkout.session.completed',f.state.now,object)).status,200);
+ assert.equal(f.state.requests.filter(r=>r.path==='/v1/checkout/sessions').length,1);
 });

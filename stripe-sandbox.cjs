@@ -91,7 +91,12 @@ function createSandboxBilling({env,store,resolveUser,clock=()=>Math.floor(Date.n
    const owner=session.client_reference_id;
    if(!/^[a-zA-Z0-9_-]{1,80}$/.test(owner||'')||sub.metadata?.radar_user_id!==owner||(uid&&uid!==owner))throw Error('CHECKOUT_OWNER_CONFLICT');
    const intent=store.intent(owner);
-   if(!intent||intent.session!==session.id||intent.intent!==session.metadata?.radar_checkout_intent||sub.metadata?.radar_checkout_intent!==intent.intent)throw Error('CHECKOUT_INTENT_REQUIRED');
+   if(!intent||intent.intent!==session.metadata?.radar_checkout_intent||sub.metadata?.radar_checkout_intent!==intent.intent)throw Error('CHECKOUT_INTENT_REQUIRED');
+   if(intent.session!==null&&intent.session!==session.id)throw Error('CHECKOUT_SESSION_CONFLICT');
+   // A signed completion can arrive after Stripe accepted a request whose reply was lost.
+   // Require the server-recorded intent and the original Stripe session creation window.
+   if(intent.session===null&&(!Number.isSafeInteger(session.created)||
+      session.created<intent.created-60||session.created>intent.created+3600))throw Error('CHECKOUT_SESSION_OUTSIDE_INTENT_WINDOW');
    uid=owner;binding={customer:sub.customer,intent:intent.intent,session:session.id,plan:intent.plan};
   }
   if(!uid||(sub.metadata?.radar_user_id&&sub.metadata.radar_user_id!==uid))throw Error('CUSTOMER_MAPPING_REQUIRED');
