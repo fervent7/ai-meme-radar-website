@@ -38,7 +38,7 @@ function createHistoryTransport({request=fetch,clock=Date.now,cacheMs=3000,log=(
     }
    }else await response.body?.cancel();
    const value={status:response.status,headers,body};
-   if(response.status===429){
+   if(response.status===429||(response.status===504&&response.headers.has('Retry-After'))){
     const text=response.headers.get('Retry-After')||'',number=/^\d+$/.test(text)?Number(text):Math.ceil((Date.parse(text)-clock())/1000);
     const seconds=Number.isSafeInteger(number)&&number>0?number:30;
     headers['Retry-After']=String(seconds);cooldown={identity,until:clock()+seconds*1000,value};

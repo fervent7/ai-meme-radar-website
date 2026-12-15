@@ -146,6 +146,36 @@ test('the test gateway identifies its revision and recovers from an upstream tim
   assert.equal((await (await get()).json()).status, 'READY');
 });
 
+test('an upstream on-chain 504 preserves its cooldown and blocks a second upstream read', async t => {
+  const onchainPath = '/api/radar/onchain-history?' + new URLSearchParams({ chain, address, pool });
+  let calls = 0;
+  const origin = await start(t, async url => {
+    assert.equal(url.pathname, '/api/research/onchain-history');
+    calls++;
+    const headers = calls === 1 ? {} : { 'Retry-After': '45' };
+    return new Response('private upstream details', { status: 504, headers });
+  });
+  const get = () => fetch(origin + onchainPath, { headers: { authorization } });
+  const unhinted = await get();
+  assert.equal(unhinted.status, 504);
+  assert.equal(unhinted.headers.get('retry-after'), null);
+  assert.equal((await unhinted.json()).status, 'BACKEND_TIMEOUT');
+
+  const hinted = await get();
+  assert.equal(hinted.status, 504);
+  assert.equal(hinted.headers.get('retry-after'), '45');
+  const timeout = await hinted.json();
+  assert.equal(timeout.status, 'BACKEND_TIMEOUT');
+  assert.equal(timeout.diagnostic.upstream_http_status, 504);
+  assert.ok(!JSON.stringify(timeout).includes('private upstream details'));
+
+  const cooldown = await get();
+  assert.equal(cooldown.status, 504);
+  assert.ok(Number(cooldown.headers.get('retry-after')) > 0);
+  assert.equal((await cooldown.json()).diagnostic.origin, 'GATEWAY_COOLDOWN');
+  assert.equal(calls, 2);
+});
+
 test('the history panel renders authenticated gateway evidence and supports retry', async t => {
   const fixture = historyFixture();
   delete fixture.pools[0].observations[0].source;

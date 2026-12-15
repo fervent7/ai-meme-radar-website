@@ -146,7 +146,7 @@ function testServer({ password, radarKey, request, revision, billing=null, histo
         const code = {
           READY: 200, EMPTY: 200, RETRY_LATER: 429, BACKEND_TIMEOUT: 504
         }[history.status] ?? 503;
-        const headers = code === 429 ? { 'Retry-After': String(history.retry_after_seconds) } : undefined;
+        const headers = history.retry_after_seconds ? { 'Retry-After': String(history.retry_after_seconds) } : undefined;
         return json(code, history, {...headers,'X-Radar-Gateway-Revision':commit||'UNREPORTED',
          'X-Radar-History-Hop':history.diagnostic?.origin||'GATEWAY_VALIDATION',
          ...(history.diagnostic?.request_id?{'X-Radar-Request-Id':history.diagnostic.request_id}:{})});

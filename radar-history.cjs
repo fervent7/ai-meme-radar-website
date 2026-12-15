@@ -390,12 +390,16 @@ async function loadHistory(target, key, request = fetch, onchain = false, index 
       if (response.status === 401 || response.status === 403) {
         return { status: 'BACKEND_AUTH_REQUIRED', observations: [], diagnostic };
       }
-      if (response.status === 429) {
+      if (response.status === 504 && !response.headers.has('Retry-After')) {
+        return { status: 'BACKEND_TIMEOUT', observations: [], diagnostic };
+      }
+      if (response.status === 429 || response.status === 504) {
         const header = response.headers.get('Retry-After') ?? '';
         const seconds = /^\d+$/.test(header) ? Number(header)
           : Math.ceil((Date.parse(header) - Date.now()) / 1000);
         const retryAfter = Number.isSafeInteger(seconds) && seconds > 0 ? seconds : 30;
-        return { status: 'RETRY_LATER', observations: [], retry_after_seconds: retryAfter, diagnostic };
+        const status = response.status === 504 ? 'BACKEND_TIMEOUT' : 'RETRY_LATER';
+        return { status, observations: [], retry_after_seconds: retryAfter, diagnostic };
       }
       return { status: 'UNAVAILABLE', observations: [], diagnostic };
     }
