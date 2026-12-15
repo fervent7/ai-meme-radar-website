@@ -23,6 +23,9 @@
    const response=await fetch('/api/radar/token-scan',{method:'POST',credentials:'same-origin',cache:'no-store',signal:control.signal,
     headers:{'Content-Type':'application/json','X-Radar-Scan':'1'},body:JSON.stringify({chain,address})});
    const data=await response.json();
+   if(!M.same(chain,address,doc.getElementById('address').value.trim())||(chain!=='solana'&&select.value!==chain)){
+    status.textContent='The address or network changed while scanning. The earlier result is withheld; select Scan Token for the current address.';return;
+   }
    if(response.status===429){const n=Number(response.headers.get('Retry-After'));retryAt=Date.now()+(Number.isSafeInteger(n)&&n>0?n:60)*1000;status.textContent='The scan is rate limited. Cooldown is active; no automatic retry will run.';return;}
    if(!response.ok||data.status!=='OBSERVED'){
     const messages={BACKEND_ROUTE_UNAVAILABLE:'The bounded scan endpoint is not deployed on the TEST research engine yet. Saved History remains available.',

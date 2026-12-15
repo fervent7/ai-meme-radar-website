@@ -55,6 +55,16 @@ try:
     cells=fresh.locator('.fresh-metric');assert cells.nth(1).bounding_box()['x']>cells.first.bounding_box()['x']
    page.evaluate("document.querySelector('.preview-notice').textContent='SYNTHETIC SCAN ACCEPTANCE — NOT GENUINE HOSTED EVIDENCE';scrollTo(0,0)")
    Path('browser-evidence').mkdir(exist_ok=True);page.screenshot(path=f'browser-evidence/v4-fresh-scan-{width}.png',full_page=True)
+   # A late response for the previous input must not populate the new token.
+   held=[]
+   page.route('**/api/radar/token-scan',lambda r:held.append(r))
+   page.get_by_role('button',name='Scan Token',exact=True).click()
+   expect(page.locator('#freshScanStatus')).to_contain_text('Scanning through the research engine')
+   page.locator('#address').fill('C'*43)
+   assert len(held)==1
+   held[0].fulfill(json={'status':'OBSERVED'})
+   expect(page.locator('#freshScanStatus')).to_contain_text('address or network changed')
+   expect(fresh.locator('.fresh-metric')).to_have_count(0)
    results.append({'width':width,'height':height,'saved_history_preserved':'PASS','scan_to_dashboard_to_negative_alert_preview':'PASS','external_notifications':False,'external_requests':0})
    context.close()
   browser.close()
