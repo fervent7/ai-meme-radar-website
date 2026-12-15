@@ -109,10 +109,12 @@ test('V4 serves authenticated pages and assets with links to existing research v
       assert.match(html, /src="\/saved-history-search\.js"/);
       assert.match(html, /<details class="v4-fictional-demo">/);
     } else if (destination.startsWith('/research.html')) {
-      assert.ok(html.includes(`id="lookup" action="${destination}" method="get"`), page);
+      assert.ok(html.includes(`id="savedHistoryForm" action="${destination}" method="get"`), page);
       assert.match(html, /name="source" value="saved"/);
-      assert.match(html, /id="chain" name="chain"/);
-      assert.match(html, /id="token" name="address"/);
+      assert.match(html, /id="network" name="chain"/);
+      assert.match(html, /id="address" name="address"/);
+      assert.match(html, /id="savedHistoryResults"/);
+      assert.match(html, /src="\/saved-history-search\.js"/);
     }
   }
 
