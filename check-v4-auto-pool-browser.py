@@ -52,7 +52,7 @@ try:
    if width<500:
     assert scroll.evaluate('e=>e.scrollWidth>e.clientWidth')
     scroll.focus();scroll.press('ArrowRight')
-    page.wait_for_function("document.querySelector('.evidence-table-scroll').scrollLeft>0")
+    expect(scroll).not_to_have_js_property('scrollLeft',0)
    assert page.evaluate('document.documentElement.scrollWidth===innerWidth'), width
    page.evaluate("document.querySelector('.preview-notice').textContent='SYNTHETIC SAVED-HISTORY ACCEPTANCE — NOT GENUINE CHAIN DATA'")
    Path('browser-evidence').mkdir(exist_ok=True)
