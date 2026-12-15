@@ -55,6 +55,12 @@ try:
    expect(page.locator('.selected-evidence-context')).to_have_attribute('data-pool', LOW)
    expect(page.locator('#savedHistoryResults')).to_contain_text('Saved observations loaded.')
    expect(page.locator('#savedPoolSelect')).to_have_count(0)
+   # A fresh address submission must not inherit a bookmark's hidden chain/pool.
+   before_lookup=len(api)
+   page.locator('#savedHistorySearch').click()
+   expect(page.locator('.selected-evidence-context')).to_have_attribute('data-pool', BEST)
+   expect(page.locator('#savedHistoryResults')).to_contain_text('Saved observations loaded.')
+   assert '/history-targets?' in api[before_lookup], api[before_lookup:]
    # Held-only metadata cannot trigger a history request.
    def held(r): r.fulfill(json={'status':'READY','asset_address':ASSET,'targets':[{'chain':'bsc','asset_address':ASSET,'pool_address':HELD,'status':'EVIDENCE_HELD'}]})
    page.route('**/api/radar/history-targets?*', held)

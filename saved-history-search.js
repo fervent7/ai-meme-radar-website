@@ -111,7 +111,7 @@
  }
  function manual(){
   if(typeof root.dispatchEvent==='function'&&typeof Event==='function')root.dispatchEvent(new Event('radar:saved-only'));
-  return begin({address:doc.getElementById('address').value.trim(),chain:doc.getElementById('network').value,savedOnly:true});
+  return begin({address:doc.getElementById('address').value.trim(),chain:automaticPool?'':doc.getElementById('network').value,savedOnly:true});
  }
  function market(detail){
   if(detail.phase==='loading')return begin({address:detail.address,chain:detail.chain,seq:detail.seq,marketPending:true,savedOnly:false});
