@@ -118,6 +118,13 @@ test('V4 serves authenticated pages and assets with links to existing research v
     }
   }
 
+  const terminal = documents.get(prefix + '/pages/terminal.html');
+  const terminalForm = terminal.match(/<form\b[^>]*id="savedHistoryForm"[^>]*>[\s\S]*?<\/form>/)[0];
+  assert.match(terminalForm, /type="hidden" id="network" name="chain"/);
+  assert.doesNotMatch(terminalForm, /<select\b/);
+  assert.equal(terminalForm.match(/<input\b(?![^>]*type="hidden")[^>]*>/g).length, 1);
+  assert.match(terminal, /id="savedHistoryResults"[^>]*data-research-scope="terminal"/);
+
   const automation = documents.get(prefix + '/pages/automation.html');
   assert.match(automation, /<form id="ruleForm">/);
   assert.match(automation, /id="evaluateRule"[^>]+disabled/);

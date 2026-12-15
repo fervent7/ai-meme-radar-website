@@ -11,6 +11,7 @@ POOL = "DH2nkUP6GA85ydDjo8Rz7smVcUkq841frwmNwfVCRBhC"
 ROUTE = "/frontend-v4-review/pages/holders.html"
 WALLET_ROUTE = "/frontend-v4-review/pages/wallet.html"
 AUTOMATION_ROUTE = "/frontend-v4-review/pages/automation.html"
+ALTERNATE_POOL = "B" * 32
 WALLET_MINT = "A" * 32
 REVIEWER_PASSWORD = token_urlsafe(24)
 
@@ -18,7 +19,7 @@ server = subprocess.Popen(
     ["node", "-e", r"""
 const {testServer}=require('./website-test-server.cjs');
 const {randomBytes}=require('node:crypto');
-const [address,pool,reviewerPassword]=process.argv.slice(1);
+const [address,pool,alternatePool,reviewerPassword]=process.argv.slice(1);
 const chain='solana';
 const times=['2026-11-12T18:10:46Z','2026-11-12T18:14:06Z','2026-11-12T18:37:48Z'];
 const observations=times.map((time,i)=>({
@@ -28,6 +29,13 @@ const observations=times.map((time,i)=>({
   source:'DexScreener token-pairs API',liquidity_usd:1000
 }));
 const data={chain,contract_address:address,pools:[{pool_address:pool,observations}]};
+const savedTarget=(poolAddress, liquidity)=>({
+  chain, asset_address:address, pool_address:poolAddress, status:'SAVED',
+  returned_observations:observations.length, liquidity_usd:liquidity,
+  liquidity_source:'HISTORICAL_DEXSCREENER_REPORTED',
+  first_observed_at_utc:times[0], latest_observed_at_utc:times.at(-1),
+  window_basis:'RETURNED_CACHE_WINDOW_NOT_TOTAL_DATABASE_HISTORY'
+});
 const server=testServer({
   password:reviewerPassword,radarKey:randomBytes(24).toString('hex'),
   request:(target, options)=>{
@@ -55,12 +63,22 @@ const server=testServer({
       }
       return Response.json(require('./test-fixtures/wallet_relationships_gateway_v1.json'));
     }
+    if(url.pathname==='/api/research/saved-targets') {
+      if(url.searchParams.get('address')!==address) throw Error('Unexpected token');
+      return Response.json({
+        status:'READY', scope:'SAVED_CANDIDATE_METADATA_ONLY', asset_address:address,
+        security_clearance:false, transaction_authorized:false,
+        targets:[savedTarget(alternatePool, 100), savedTarget(pool, 1000)]
+      });
+    }
     if(url.pathname!=='/api/research/risk-history') throw Error('Unexpected upstream route');
+    const requestedPool=url.searchParams.get('pool');
+    if(requestedPool && requestedPool!==pool) throw Error('Unexpected pool history lookup');
     return Response.json(data);
   }
 });
 server.listen(0,'127.0.0.1',()=>console.log(server.address().port));
-""", MINT_ADDRESS, POOL, REVIEWER_PASSWORD], stdout=subprocess.PIPE, text=True
+""", MINT_ADDRESS, POOL, ALTERNATE_POOL, REVIEWER_PASSWORD], stdout=subprocess.PIPE, text=True
 )
 
 try:
@@ -96,16 +114,32 @@ try:
             page.goto(origin + terminal)
             expect(page.get_by_role("heading", name="Research Terminal", exact=True)).to_be_visible()
             assert not any(path.startswith("/api/") for path in requests), requests
-            page.get_by_label("Network").select_option("solana")
+            expect(page.locator("#savedHistoryForm input:visible")).to_have_count(1)
             page.get_by_label("Token address").fill(MINT_ADDRESS)
-            page.get_by_label("Token address").press("Enter")
-            expect(page.locator("#savedPoolSelect")).to_have_value(POOL)
-            expect(page.locator("#savedHistoryResults")).to_contain_text("Original saved metadata time:")
+            if width <= 390:
+                page.get_by_role("button", name="Find saved research").tap()
+            else:
+                page.get_by_label("Token address").press("Enter")
+            results = page.locator("#savedHistoryResults")
+            expect(results.locator(".selected-evidence-context")).to_have_attribute("data-pool", POOL)
+            expect(results).to_contain_text("Original saved metadata time:")
+            expect(results.get_by_text("Saved observations loaded.", exact=True)).to_be_visible()
+            expect(results.locator("#savedPoolSelect, #savedChainSelect")).to_have_count(0)
+            expect(results).not_to_contain_text(ALTERNATE_POOL)
             assert urlparse(page.url).path == terminal
-            assert set(path for path in requests if path.startswith("/api/")) == {
-                "/api/radar/history-pools", "/api/radar/history"
-            }, requests
+            assert [path for path in requests if path.startswith("/api/")] == [
+                "/api/radar/history-targets", "/api/radar/history"
+            ], requests
+            assert page.evaluate("document.documentElement.scrollWidth === innerWidth")
             assert not external, external
+            if width in (390, 1440):
+                page.evaluate("""() => {
+                  const banner = document.createElement('p');
+                  banner.className = 'preview-notice';
+                  banner.textContent = 'SYNTHETIC BROWSER FIXTURE · SAVED RESEARCH TERMINAL';
+                  document.body.prepend(banner);
+                }""")
+                page.screenshot(path=output / f"v4-saved-terminal-{width}.png", full_page=True)
             requests.clear()
             page.goto(origin + ROUTE)
             page.get_by_label("Token address").fill(MINT_ADDRESS)
