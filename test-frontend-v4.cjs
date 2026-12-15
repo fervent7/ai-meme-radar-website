@@ -48,7 +48,7 @@ test('V4 serves authenticated pages and assets with links to existing research v
   assert.deepEqual(filePaths, [
     '/automation.js', '/cached-history.js', prefix + '/css/styles.css',
     prefix + '/pages/automation.html', prefix + '/pages/holders.html',
-    prefix + '/pages/monitor.html', prefix + '/pages/pvi.html', prefix + '/pages/wallet.html', '/saved-history-search.js', '/wallet-network.js'
+    prefix + '/pages/monitor.html', prefix + '/pages/pvi.html', prefix + '/pages/terminal.html', prefix + '/pages/wallet.html', '/saved-history-search.js', '/wallet-network.js'
   ]);
   for (const asset of filePaths) {
     const response = await get(asset);

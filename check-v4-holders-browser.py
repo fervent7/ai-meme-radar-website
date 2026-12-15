@@ -92,6 +92,21 @@ try:
             page = context.new_page()
             requests = []
             page.on("request", lambda request: requests.append(urlparse(request.url).path))
+            terminal = "/frontend-v4-review/pages/terminal.html"
+            page.goto(origin + terminal)
+            expect(page.get_by_role("heading", name="Research Terminal", exact=True)).to_be_visible()
+            assert not any(path.startswith("/api/") for path in requests), requests
+            page.get_by_label("Network").select_option("solana")
+            page.get_by_label("Token address").fill(MINT_ADDRESS)
+            page.get_by_label("Token address").press("Enter")
+            expect(page.locator("#savedPoolSelect")).to_have_value(POOL)
+            expect(page.locator("#savedHistoryResults")).to_contain_text("Original saved metadata time:")
+            assert urlparse(page.url).path == terminal
+            assert set(path for path in requests if path.startswith("/api/")) == {
+                "/api/radar/history-pools", "/api/radar/history"
+            }, requests
+            assert not external, external
+            requests.clear()
             page.goto(origin + ROUTE)
             page.get_by_label("Token address").fill(MINT_ADDRESS)
             page.get_by_role("button", name="Find saved pools").click()

@@ -101,7 +101,9 @@
   state.pairs=detail.pairs||[];state.marketStatus=detail.market_status||'READY';state.marketPending=false;render();
  }
  if(!solanaOnly&&!savedView){
-  button.addEventListener('click',manual);
+  const form=doc.getElementById('savedHistoryForm');
+  if(form)form.addEventListener('submit',event=>{event.preventDefault();return manual();});
+  else button.addEventListener('click',manual);
   root.addEventListener?.('radar:market-search',event=>market(event.detail));
  }
  const query=new URLSearchParams(root.location?.search||'');
