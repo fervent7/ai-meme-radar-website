@@ -267,3 +267,32 @@ No external API or payment occurred. This does not resolve trusted authenticatio
 hosted isolated durability, Checkout-created customer mapping or prorated/scheduled
 plan operations. Existing desktop/mobile interactions are unchanged and reused;
 new CI must pass before claiming this source verified. No hosted acceptance.
+
+## Proposed USD catalogue in the sandbox
+
+The hosted TEST gateway still requires trusted individual login and a review-approved
+durable isolated billing adapter. A shared review password cannot identify a buyer.
+The existing EUR fixtures remain available when the catalogue selector is unset.
+
+Set `RADAR_STRIPE_TEST_CATALOGUE=proposed_usd` in the disposable fixture environment
+to exercise the proposed USD catalogue. Provide eight distinct Stripe test Price IDs.
+The route validates test mode, amount, USD currency and the exact recurring interval
+both before Checkout and before accepting a paid period. The default amounts below
+are in dollars. A test amount can be overridden in cents using the corresponding
+`STRIPE_TEST_AMOUNT_*` environment variable.
+
+| Proposed plan | Monthly | Annual | Price ID variables |
+| --- | ---: | ---: | --- |
+| Free Research | $0 | $0 | Account has Free Research without checkout |
+| Professional Research | $39 | $390 | `STRIPE_TEST_PRICE_PROFESSIONAL_MONTHLY`, `STRIPE_TEST_PRICE_PROFESSIONAL_ANNUAL` |
+| Developer Starter | $49 | $490 | `STRIPE_TEST_PRICE_DEVELOPER_STARTER_MONTHLY`, `STRIPE_TEST_PRICE_DEVELOPER_STARTER_ANNUAL` |
+| Developer Pro | $99 | $990 | `STRIPE_TEST_PRICE_DEVELOPER_PRO_MONTHLY`, `STRIPE_TEST_PRICE_DEVELOPER_PRO_ANNUAL` |
+| Developer Advanced | $299 | $2,990 | `STRIPE_TEST_PRICE_DEVELOPER_ADVANCED_MONTHLY`, `STRIPE_TEST_PRICE_DEVELOPER_ADVANCED_ANNUAL` |
+| Enterprise | From $1,000 | Custom | Quotation and agreement outside self-service checkout |
+
+The fixture exercises hosted Checkout session creation, Customer Portal,
+signed webhook reconciliation and monthly/annual terms using intercepted
+Stripe SDK traffic. Paid product access remains unverified. Hosted sandbox
+acceptance still requires test Prices, real test Checkout and its signed
+webhook delivered to the isolated adapter. Portal configuration and actual
+upgrade or downgrade behavior require separate hosted verification.

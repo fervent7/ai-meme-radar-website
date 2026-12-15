@@ -7,7 +7,7 @@ const {createSandboxBilling,configuration}=require('./stripe-sandbox.cjs');
 const {testServer}=require('./website-test-server.cjs');
 const env={RADAR_STRIPE_SANDBOX_ENABLED:'true',STRIPE_SECRET_KEY:['sk','test','fixtureOnly'].join('_'),STRIPE_WEBHOOK_SECRET:['whsec','fixtureOnly'].join('_'),STRIPE_TEST_PRICE_PRO:'price_fixturePro',STRIPE_TEST_PRICE_STUDIO:'price_fixtureStudio',STRIPE_TEST_RETURN_ORIGIN:'https://sandbox.example.test'};
 function price(id=env.STRIPE_TEST_PRICE_PRO){return{id,livemode:false,active:true,unit_amount:id===env.STRIPE_TEST_PRICE_STUDIO?4999:1999,currency:'eur',type:'recurring',recurring:{interval:'month',interval_count:1}};}
-async function fixture(t){
+async function fixture(t,billingEnv=env){
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'radar-stripe-fixture-')),file=path.join(dir,'state.sqlite');let store=new FixtureStore(file);store.bindFixture('alice','cus_fixtureAlice');store.bindFixture('bob','cus_fixtureBob');
  const state={now:Math.floor(Date.now()/1000),requests:[],sub:null};state.sub={id:'sub_fixture',customer:'cus_fixtureAlice',livemode:false,status:'active',latest_invoice:{status:'paid'},items:{data:[{price:price(),quantity:1,current_period_end:state.now+3600}]}};
  const httpClient=Stripe.createFetchHttpClient(async(url,init)=>{
@@ -30,7 +30,7 @@ async function fixture(t){
   else throw Error('Unexpected SDK request');
   return Response.json(body);
  });
- const make=()=>createSandboxBilling({env,store,resolveUser:async req=>['alice','bob','free-fixture'].includes(req.headers['x-fixture-user'])?{id:req.headers['x-fixture-user']}:null,clock:()=>state.now,httpClient});
+ const make=()=>createSandboxBilling({env:billingEnv,store,resolveUser:async req=>['alice','bob','free-fixture'].includes(req.headers['x-fixture-user'])?{id:req.headers['x-fixture-user']}:null,clock:()=>state.now,httpClient});
  let active=make();const billing={handle:(...args)=>active.handle(...args),recordUsage:(...args)=>active.recordUsage(...args)};
  const server=testServer({password:'fixture-login',radarKey:'fixture-backend',billing});
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const origin='http://127.0.0.1:'+server.address().port;
@@ -355,4 +355,91 @@ test('signed checkout recovers a lost session response after restart without ano
  assert.equal(f.store.access(uid,f.state.now),'pro');
  assert.equal((await f.event('evt_lostReply','checkout.session.completed',f.state.now,object)).status,200);
  assert.equal(f.state.requests.filter(r=>r.path==='/v1/checkout/sessions').length,1);
+});
+
+test('proposed USD catalogue validates eight distinct prices and excludes free and Enterprise checkout',()=>{
+ const next=proposedEnv();
+ const {prices,priceBook}=configuration(next);
+ assert.equal(Object.keys(prices).length,8);
+ assert.deepEqual(priceBook.professional_monthly,{tier:'professional',amount:3900,currency:'usd',interval:'month'});
+ assert.deepEqual(priceBook.developer_advanced_annual,{tier:'developer_advanced',amount:299000,currency:'usd',interval:'year'});
+ assert.equal(prices.free,undefined);assert.equal(prices.enterprise,undefined);
+ assert.throws(()=>configuration({...next,STRIPE_TEST_PRICE_DEVELOPER_PRO_ANNUAL:next.STRIPE_TEST_PRICE_PROFESSIONAL_ANNUAL}));
+ assert.throws(()=>configuration({...next,STRIPE_TEST_PRICE_DEVELOPER_PRO_ANNUAL:undefined}));
+ assert.throws(()=>configuration({...next,STRIPE_TEST_AMOUNT_DEVELOPER_PRO_MONTHLY:'99.99'}));
+ assert.equal(configuration({...next,STRIPE_TEST_AMOUNT_DEVELOPER_PRO_MONTHLY:'9901'}).priceBook.developer_pro_monthly.amount,9901);
+});
+function proposedEnv(){
+ const next={...env,RADAR_STRIPE_TEST_CATALOGUE:'proposed_usd'};
+ for(const tier of ['PROFESSIONAL','DEVELOPER_STARTER','DEVELOPER_PRO','DEVELOPER_ADVANCED']){
+  for(const period of ['MONTHLY','ANNUAL'])next['STRIPE_TEST_PRICE_'+tier+'_'+period]='price_fixture'+tier.replace('_','')+period;
+ }
+ return next;
+}
+test('annual checkout, signed annual entitlement and portal reuse the existing sandbox lifecycle',async t=>{
+ const next=proposedEnv(),f=await fixture(t,next);
+ const plan='developer_pro_annual',priceId=next.STRIPE_TEST_PRICE_DEVELOPER_PRO_ANNUAL;
+ const annualPrice={...price(priceId),unit_amount:99000,currency:'usd',recurring:{interval:'year',interval_count:1}};
+ f.state.priceOverride=annualPrice;
+ const checkout=async plan=>fetch(f.origin+'/api/billing/checkout',{method:'POST',headers:f.headers,body:JSON.stringify({plan})});
+ assert.equal((await checkout('enterprise')).status,400);
+ assert.equal((await checkout('free')).status,400);
+ assert.equal((await checkout(plan)).status,200);
+ assert.equal(f.store.access('alice',f.state.now),'free');
+ const params=new URLSearchParams(f.state.requests.find(x=>x.path==='/v1/checkout/sessions').body);
+ assert.equal(params.get('line_items[0][price]'),priceId);
+ f.state.sub.items.data[0].price=annualPrice;
+ const intent=f.store.intent('alice').intent;
+ f.state.sub.metadata={radar_user_id:'alice',radar_checkout_intent:intent};
+ f.state.session={id:'cs_test_fixture',livemode:false,mode:'subscription',status:'complete',
+  payment_status:'paid',subscription:'sub_fixture',customer:'cus_fixtureAlice',
+  client_reference_id:'alice',metadata:{radar_checkout_intent:intent}};
+ assert.equal((await f.event('evt_annualPaid','checkout.session.completed',f.state.now,
+  {id:'cs_test_fixture',subscription:'sub_fixture',customer:'cus_fixtureAlice'})).status,200);
+ const account=await(await fetch(f.origin+'/api/billing/account',{headers:f.headers})).json();
+ assert.equal(account.plan,plan);assert.ok(account.features.includes('developer_api'));
+ assert.equal(account.product_access_verified,false);
+ assert.equal(require('./account-review.js').project(account).name,'Developer Pro (annual)');
+ assert.equal((await fetch(f.origin+'/api/billing/portal',{method:'POST',headers:{...f.headers,'x-fixture-user':'bob'},body:'{}'})).status,200);
+});
+test('proposed monthly checkout rejects annual terms and accepts exact monthly terms',async t=>{
+ const next=proposedEnv(),f=await fixture(t,next);
+ const plan='professional_monthly',priceId=next.STRIPE_TEST_PRICE_PROFESSIONAL_MONTHLY;
+ const monthlyPrice={...price(priceId),unit_amount:3900,currency:'usd',recurring:{interval:'month',interval_count:1}};
+ f.state.priceOverride={...monthlyPrice,recurring:{interval:'year',interval_count:1}};
+ const checkout=async()=>fetch(f.origin+'/api/billing/checkout',{method:'POST',headers:f.headers,body:JSON.stringify({plan})});
+ assert.equal((await checkout()).status,503);
+ assert.equal(f.state.requests.some(x=>x.path==='/v1/checkout/sessions'),false);
+ f.state.now+=31;
+ f.state.priceOverride=monthlyPrice;
+ assert.equal((await checkout()).status,200);
+ const params=new URLSearchParams(f.state.requests.find(x=>x.path==='/v1/checkout/sessions').body);
+ assert.equal(params.get('line_items[0][price]'),priceId);
+});
+test('fixture developer keys enforce ownership, current paid entitlements and durable per-user quotas',async t=>{
+ const next={...proposedEnv(),RADAR_TEST_DEVELOPER_REQUESTS_PER_MINUTE:'1'},f=await fixture(t,next);
+ const plan='developer_starter_monthly',priceId=next.STRIPE_TEST_PRICE_DEVELOPER_STARTER_MONTHLY;
+ f.state.sub.items.data[0].price={...price(priceId),unit_amount:4900,currency:'usd'};
+ const keys=(body,headers=f.headers)=>fetch(f.origin+'/api/billing/developer-keys',{method:'POST',headers,body:JSON.stringify(body)});
+ const probe=secret=>fetch(f.origin+'/api/billing/developer-probe',{headers:{authorization:f.headers.authorization,'x-radar-developer-key':secret}});
+ assert.equal((await keys({action:'create'})).status,403);
+ assert.equal((await f.event('evt_devPaid','customer.subscription.updated')).status,200);
+ assert.equal((await keys({action:'create'},{...f.headers,origin:'https://untrusted.example'})).status,403);
+ const firstResponse=await keys({action:'create'});assert.equal(firstResponse.status,201);
+ const first=await firstResponse.json(),second=await(await keys({action:'create'})).json();
+ assert.match(first.key,/^rdr_test_/);
+ assert.equal((await keys({action:'create'})).status,409);
+ assert.ok(f.store.db.prepare('SELECT digest FROM developer_keys WHERE id=?').get(first.key_id).digest!==first.key);
+ assert.equal((await keys({action:'revoke',key_id:first.key_id},{...f.headers,'x-fixture-user':'bob'})).status,404);
+ assert.equal((await probe(first.key)).status,200);
+ f.restart();
+ const throttled=await probe(second.key);
+ assert.equal(throttled.status,429);assert.ok(Number(throttled.headers.get('retry-after'))>0);
+ assert.equal((await keys({action:'revoke',key_id:first.key_id})).status,200);
+ assert.equal((await probe(first.key)).status,401);
+ f.state.now+=61;
+ assert.equal((await probe(second.key)).status,200);
+ f.state.sub.status='canceled';
+ assert.equal((await f.event('evt_devCancelled','customer.subscription.deleted',f.state.now)).status,200);
+ assert.equal((await probe(second.key)).status,403);
 });

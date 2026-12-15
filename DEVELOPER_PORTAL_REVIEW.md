@@ -41,3 +41,30 @@ witness store remain open; see private bot PR22. No RPC, provider request,
 production DB/config mutation, restart, merge/deploy, signing/trading, payment,
 external message or schedule change occurred. Existing hosted CAKE acceptance is
 retained and not repeated. Public/full platform launch remains NO_GO.
+
+## Test-only key and usage integration
+
+The isolated billing fixture supports a Developer plan entitlement, key issue
+and revocation, and a synthetic authorization probe. The public Developer
+Portal continues to use the signed-in saved research path. The probe returns
+only a fixture status and remaining quota.
+
+With the proposed USD sandbox catalogue and a configured
+`RADAR_TEST_DEVELOPER_REQUESTS_PER_MINUTE` fixture quota:
+
+- `POST /api/billing/developer-keys` requires trusted individual test identity
+  and origin. Send `{"action":"create"}` or
+  `{"action":"revoke","key_id":"…"}`. The response displays a newly generated
+  key once. The test store persists the digest and holds at most two active
+  keys per customer. Revocation is scoped to the owner.
+- `GET /api/billing/developer-probe` requires existing TEST gateway
+  authentication and the `X-Radar-Developer-Key` header. It checks entitlement
+  on every request. The fixture shares the quota across the customer's keys
+  and persists the counter across process restart. A busy window returns
+  HTTP 429 and `Retry-After`.
+
+Production key issuance, provider-derived results, outbound Developer
+webhooks, Enterprise dashboards and quotation intake remain gated. Confirm
+provider rights for raw and derived redistribution, historical retention,
+attribution and downstream sublicensing before any paid data delivery.
+Commercial entitlement is separate from rights clearance.

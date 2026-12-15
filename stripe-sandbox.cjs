@@ -2,21 +2,59 @@
 const Stripe=require('stripe');
 const {createHash}=require('node:crypto');
 const hash=x=>createHash('sha256').update(x).digest('hex');
-const SANDBOX_AMOUNTS=Object.freeze({pro:1999,studio:4999}); // Owner-approved sandbox amounts only; no live/public offer.
-const TIERS=Object.freeze({free:['basic_discovery','pool_detection','basic_evidence','limited_history','critical_risk_warnings'],pro:['advanced_research','extended_history','monitoring','alerts','critical_risk_warnings'],studio:['advanced_research','extended_history','monitoring','alerts','automation','exports','higher_limits','critical_risk_warnings']});
+const RESEARCH_FEATURES=['advanced_research','extended_history','monitoring','alerts','critical_risk_warnings'];
+const TIERS=Object.freeze({
+ free:['basic_discovery','pool_detection','basic_evidence','limited_history','critical_risk_warnings'],
+ pro:RESEARCH_FEATURES,studio:[...RESEARCH_FEATURES,'automation','exports','higher_limits'],
+ professional:RESEARCH_FEATURES,developer_starter:['developer_api'],
+ developer_pro:['developer_api','higher_limits'],developer_advanced:['developer_api','higher_limits','exports']
+});
+const LEGACY_PRICES={pro:{tier:'pro',amount:1999},studio:{tier:'studio',amount:4999}};
+const PROPOSED_PRICES={
+ professional:[3900,39000],developer_starter:[4900,49000],
+ developer_pro:[9900,99000],developer_advanced:[29900,299000]
+};
+function sandboxPriceBook(env){
+ const mode=env.RADAR_STRIPE_TEST_CATALOGUE||'legacy_eur';
+ if(!['legacy_eur','proposed_usd'].includes(mode))throw Error('INVALID_SANDBOX_CATALOGUE');
+ const book={};
+ if(mode==='legacy_eur'){
+  for(const [key,entry]of Object.entries(LEGACY_PRICES))book[key]={...entry,currency:'eur',interval:'month'};
+ }else{
+  for(const [tier,amounts]of Object.entries(PROPOSED_PRICES)){
+   for(const [index,interval]of ['month','year'].entries()){
+    const key=tier+(interval==='year'?'_annual':'_monthly');
+    const custom=env['STRIPE_TEST_AMOUNT_'+key.toUpperCase()];
+    const amount=custom===undefined?amounts[index]:Number(custom);
+    if((custom!==undefined&&!/^[1-9][0-9]{0,7}$/.test(custom))||!Number.isSafeInteger(amount)||amount<50)throw Error('INVALID_SANDBOX_AMOUNT');
+    book[key]={tier,amount,currency:'usd',interval};
+   }
+  }
+ }
+ return book;
+}
+function matchesPrice(price,id,entry){
+ return Boolean(entry&&price?.id===id&&price.livemode===false&&price.active===true&&
+  price.type==='recurring'&&price.currency===entry.currency&&price.unit_amount===entry.amount&&
+  price.recurring?.interval===entry.interval&&price.recurring?.interval_count===1);
+}
 async function rawBody(req){req.setTimeout?.(5000,()=>req.destroy());const chunks=[];let size=0;for await(const chunk of req){size+=chunk.length;if(size>65536)throw Error('BODY_LIMIT');chunks.push(chunk);}return Buffer.concat(chunks);}
 function configuration(env){
  if(env.RADAR_STRIPE_SANDBOX_ENABLED!=='true')throw Error('SANDBOX_DISABLED');
  if(!env.STRIPE_SECRET_KEY?.startsWith('sk_'+'test_')||!env.STRIPE_WEBHOOK_SECRET?.startsWith('whsec_'))throw Error('TEST_SECRETS_REQUIRED');
- const prices={pro:env.STRIPE_TEST_PRICE_PRO,studio:env.STRIPE_TEST_PRICE_STUDIO};
- if(Object.values(prices).some(p=>!/^price_[a-zA-Z0-9]{4,100}$/.test(p||''))||prices.pro===prices.studio)throw Error('SANDBOX_PRICES_REQUIRED');
+ const priceBook=sandboxPriceBook(env);
+ const prices=Object.fromEntries(Object.keys(priceBook).map(key=>[key,env['STRIPE_TEST_PRICE_'+key.toUpperCase()]]));
+ if(Object.values(prices).some(p=>!/^price_[a-zA-Z0-9]{4,100}$/.test(p||''))||new Set(Object.values(prices)).size!==Object.keys(prices).length)throw Error('SANDBOX_PRICES_REQUIRED');
  const origin=new URL(env.STRIPE_TEST_RETURN_ORIGIN);
  if(origin.protocol!=='https:'||origin.username||origin.password||origin.search||origin.hash||origin.pathname!=='/')throw Error('TRUSTED_ORIGIN_REQUIRED');
- return{prices,origin:origin.origin,webhookSecret:env.STRIPE_WEBHOOK_SECRET,key:env.STRIPE_SECRET_KEY};
+ return{prices,priceBook,origin:origin.origin,webhookSecret:env.STRIPE_WEBHOOK_SECRET,key:env.STRIPE_SECRET_KEY};
 }
 function createSandboxBilling({env,store,resolveUser,clock=()=>Math.floor(Date.now()/1000),httpClient}){
  const config=configuration(env);
  if(store?.scope!=='ISOLATED_TEST_FIXTURE'||typeof resolveUser!=='function')throw Error('ACCOUNT_AND_ISOLATED_STORE_REQUIRED');
+ const developerPlans=new Set(Object.keys(config.priceBook).filter(key=>TIERS[config.priceBook[key].tier].includes('developer_api')));
+ const quota=env.RADAR_TEST_DEVELOPER_REQUESTS_PER_MINUTE;
+ const developerLimit=quota!==undefined&&/^[1-9][0-9]{0,2}$/.test(quota)?Number(quota):0;
  const stripe=new Stripe(config.key,{maxNetworkRetries:0,timeout:5000,...(httpClient?{httpClient}:{})}); // SDK default version; no guessed API override.
  if(Stripe.PACKAGE_VERSION!=='23.2.0')throw Error('SDK_VERSION_NOT_VALIDATED');
  let queue=Promise.resolve();const pending=new Map(),last=new Map();
@@ -27,7 +65,8 @@ function createSandboxBilling({env,store,resolveUser,clock=()=>Math.floor(Date.n
    const item=items[0],price=item.price;
    const tier=Object.keys(config.prices).find(k=>config.prices[k]===price?.id);
    until=item.current_period_end;
-   if(tier&&item.quantity===1&&price.livemode===false&&price.active===true&&price.type==='recurring'&&price.currency==='eur'&&price.recurring?.interval==='month'&&price.recurring?.interval_count===1&&price.unit_amount===SANDBOX_AMOUNTS[tier]&&sub.status==='active'&&!sub.pause_collection&&sub.latest_invoice?.status==='paid'&&Number.isSafeInteger(until)&&until>now)plan=tier;
+   if(item.quantity===1&&matchesPrice(price,config.prices[tier],config.priceBook[tier])&&sub.status==='active'&&
+    !sub.pause_collection&&sub.latest_invoice?.status==='paid'&&Number.isSafeInteger(until)&&until>now)plan=tier;
   }
   return {plan,until};
  }
@@ -107,9 +146,17 @@ function createSandboxBilling({env,store,resolveUser,clock=()=>Math.floor(Date.n
  }
  async function handle(req,res,url,json){
   const webhook=url.pathname==='/api/billing/stripe-webhook';
-  if(!webhook&&!['/api/billing/checkout','/api/billing/portal','/api/billing/account','/api/billing/invoices'].includes(url.pathname))return json(404,{status:'NOT_FOUND'});
+  if(!webhook&&!['/api/billing/checkout','/api/billing/portal','/api/billing/account','/api/billing/invoices','/api/billing/developer-keys','/api/billing/developer-probe'].includes(url.pathname))return json(404,{status:'NOT_FOUND'});
   if(url.search)return json(400,{status:'INVALID_REQUEST'});
   try{
+   if(url.pathname==='/api/billing/developer-probe'){
+    if(req.method!=='GET')return json(405,{status:'METHOD_NOT_ALLOWED'});
+    if(!developerLimit)return json(503,{status:'DEVELOPER_FIXTURE_DISABLED'});
+    const result=store.admitDeveloperRequest(req.headers['x-radar-developer-key'],clock(),developerLimit,developerPlans);
+    const code={ADMITTED:200,KEY_REQUIRED:401,ENTITLEMENT_REQUIRED:403,RETRY_LATER:429}[result.status];
+    return json(code,{test_mode:true,scope:'SYNTHETIC_PROBE_ONLY',...result},
+     result.retry_after?{'Retry-After':String(result.retry_after)}:undefined);
+   }
    if(webhook){
     if(req.method!=='POST')return json(405,{status:'METHOD_NOT_ALLOWED'});
     if(!String(req.headers['content-type']||'').startsWith('application/json'))return json(415,{status:'JSON_REQUIRED'});
@@ -130,9 +177,24 @@ function createSandboxBilling({env,store,resolveUser,clock=()=>Math.floor(Date.n
     if(req.method!=='GET')return json(405,{status:'METHOD_NOT_ALLOWED'});
     const mappedCustomer=store.customer(uid),plan=await accountPlan(uid,mappedCustomer);
     const mapped=!!mappedCustomer;
-    if(!Object.hasOwn(TIERS,plan))throw Error('INVALID_ACCOUNT_PLAN');
+    const tier=plan==='free'?'free':config.priceBook[plan]?.tier;
+    if(!tier||!Object.hasOwn(TIERS,tier))throw Error('INVALID_ACCOUNT_PLAN');
     const checkoutState=store.hasSubscription(uid)?'SUBSCRIPTION_RECORDED':store.intent(uid)?'CHECKOUT_AWAITING_RECONCILIATION':'NO_CHECKOUT_RECORDED';
-    return json(200,{test_mode:true,plan,features:[...new Set([...TIERS.free,...TIERS[plan]])],critical_risk_warnings:true,customer_mapped:mapped,checkout_state:checkoutState,product_access_verified:false});
+    return json(200,{test_mode:true,plan,features:[...new Set([...TIERS.free,...TIERS[tier]])],critical_risk_warnings:true,customer_mapped:mapped,checkout_state:checkoutState,product_access_verified:false});
+   }
+   if(url.pathname==='/api/billing/developer-keys'){
+    if(req.method!=='POST')return json(405,{status:'METHOD_NOT_ALLOWED'});
+    if(!developerLimit)return json(503,{status:'DEVELOPER_FIXTURE_DISABLED'});
+    if(req.headers.origin!==config.origin||String(req.headers['content-type']||'').split(';')[0]!=='application/json')
+     return json(403,{status:'ORIGIN_OR_CONTENT_TYPE_REJECTED'});
+    const body=JSON.parse((await rawBody(req)).toString('utf8'));
+    const action=body?.action;
+    const validCreate=action==='create'&&Object.keys(body).length===1;
+    const validRevoke=action==='revoke'&&Object.keys(body).length===2&&typeof body.key_id==='string'&&/^[a-f0-9]{24}$/.test(body.key_id);
+    if(!validCreate&&!validRevoke)return json(400,{status:'INVALID_REQUEST'});
+    const result=store.developerKey(uid,action,body.key_id,clock(),developerPlans);
+    const code={CREATED:201,REVOKED:200,NOT_FOUND:404,ENTITLEMENT_REQUIRED:403,KEY_LIMIT:409}[result.status];
+    return json(code,{test_mode:true,...result});
    }
    const checkout=url.pathname.endsWith('/checkout');
    const cus=checkout?store.customer(uid):customer(uid);
@@ -162,7 +224,7 @@ function createSandboxBilling({env,store,resolveUser,clock=()=>Math.floor(Date.n
      const intent=store.intent(uid);
      if(intent&&intent.intent!==key)throw Error('CHECKOUT_INTENT_HELD');
      const price=await stripe.prices.retrieve(config.prices[plan]);
-     if(price.id!==config.prices[plan]||price.livemode!==false||!price.active||price.currency!=='eur'||price.type!=='recurring'||price.recurring?.interval!=='month'||price.recurring?.interval_count!==1||price.unit_amount!==SANDBOX_AMOUNTS[plan])throw Error('TEST_MONTHLY_PRICE_REQUIRED');
+     if(!matchesPrice(price,config.prices[plan],config.priceBook[plan]))throw Error('TEST_RECURRING_PRICE_REQUIRED');
      // Reserve only after read-only preflight, and atomically before creating a session.
      store.reserveIntent(uid,key,plan,clock());
      const metadata={radar_user_id:uid,radar_checkout_intent:key};

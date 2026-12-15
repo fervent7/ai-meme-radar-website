@@ -1,5 +1,7 @@
 'use strict';
 const {DatabaseSync}=require('node:sqlite');
+const {createHash,randomBytes}=require('node:crypto');
+const keyDigest=value=>createHash('sha256').update(value).digest('hex');
 const {realpathSync}=require('node:fs');
 const {dirname,basename,join}=require('node:path');
 const {tmpdir}=require('node:os');
@@ -13,7 +15,9 @@ class FixtureStore{
    CREATE TABLE IF NOT EXISTS checkout_intents(uid TEXT PRIMARY KEY,intent TEXT UNIQUE NOT NULL,plan TEXT NOT NULL,created INTEGER NOT NULL,session TEXT UNIQUE);
    CREATE TABLE IF NOT EXISTS events(id TEXT PRIMARY KEY,digest TEXT NOT NULL,created INTEGER NOT NULL);
    CREATE TABLE IF NOT EXISTS access(uid TEXT PRIMARY KEY REFERENCES users(uid),subscription TEXT,plan TEXT NOT NULL,until INTEGER NOT NULL,event_time INTEGER NOT NULL,verified INTEGER NOT NULL);
-   CREATE TABLE IF NOT EXISTS usage(uid TEXT REFERENCES users(uid),feature TEXT,event_key TEXT,units INTEGER,PRIMARY KEY(uid,feature,event_key));`);
+   CREATE TABLE IF NOT EXISTS usage(uid TEXT REFERENCES users(uid),feature TEXT,event_key TEXT,units INTEGER,PRIMARY KEY(uid,feature,event_key));
+   CREATE TABLE IF NOT EXISTS developer_keys(id TEXT PRIMARY KEY,uid TEXT NOT NULL REFERENCES users(uid),digest TEXT UNIQUE NOT NULL);
+   CREATE TABLE IF NOT EXISTS developer_usage(uid TEXT NOT NULL REFERENCES users(uid),minute INTEGER NOT NULL,units INTEGER NOT NULL,PRIMARY KEY(uid,minute));`);
  }
  bindFixture(uid,customer){if(!/^[a-zA-Z0-9_-]{1,80}$/.test(uid)||!/^cus_[a-zA-Z0-9]+$/.test(customer))throw Error('INVALID_ACCOUNT');this.db.prepare('INSERT INTO users VALUES(?,?)').run(uid,customer);}
  customer(uid){return this.db.prepare('SELECT customer FROM users WHERE uid=?').get(uid)?.customer;}
@@ -86,6 +90,48 @@ class FixtureStore{
    if(old){if(old.units!==units)throw Error('USAGE_ID_CONFLICT');this.db.exec('COMMIT');return false;}
    this.db.prepare('INSERT INTO usage VALUES(?,?,?,?)').run(uid,feature,key,units);
    this.db.exec('COMMIT');return true;
+  }catch(error){this.db.exec('ROLLBACK');throw error;}
+ }
+ developerKey(uid,action,keyId,now,allowed){
+  this.db.exec('BEGIN IMMEDIATE');
+  try{
+   let result;
+   if(action==='revoke'){
+    const removed=this.db.prepare('DELETE FROM developer_keys WHERE id=? AND uid=?').run(keyId,uid);
+    result=removed.changes?{status:'REVOKED'}:{status:'NOT_FOUND'};
+   }else if(!allowed.has(this.access(uid,now))){
+    result={status:'ENTITLEMENT_REQUIRED'};
+   }else if(this.db.prepare('SELECT COUNT(*) AS count FROM developer_keys WHERE uid=?').get(uid).count>=2){
+    result={status:'KEY_LIMIT'};
+   }else{
+    const id=randomBytes(12).toString('hex'),secret='rdr_test_'+randomBytes(32).toString('base64url');
+    this.db.prepare('INSERT INTO developer_keys VALUES(?,?,?)').run(id,uid,keyDigest(secret));
+    result={status:'CREATED',key_id:id,key:secret};
+   }
+   this.db.exec('COMMIT');return result;
+  }catch(error){this.db.exec('ROLLBACK');throw error;}
+ }
+ admitDeveloperRequest(secret,now,limit,allowed){
+  if(typeof secret!=='string'||!/^rdr_test_[A-Za-z0-9_-]{43}$/.test(secret))return {status:'KEY_REQUIRED'};
+  this.db.exec('BEGIN IMMEDIATE');
+  try{
+   const row=this.db.prepare('SELECT uid FROM developer_keys WHERE digest=?').get(keyDigest(secret));
+   let result={status:'KEY_REQUIRED'};
+   if(row){
+    if(!allowed.has(this.access(row.uid,now))){
+     result={status:'ENTITLEMENT_REQUIRED'};
+    }else{
+     const minute=Math.floor(now/60);
+     this.db.prepare('DELETE FROM developer_usage WHERE minute<?').run(minute-1440);
+     const used=this.db.prepare('SELECT units FROM developer_usage WHERE uid=? AND minute=?').get(row.uid,minute)?.units??0;
+     if(used>=limit)result={status:'RETRY_LATER',retry_after:60-(now%60)};
+     else{
+      this.db.prepare('INSERT INTO developer_usage VALUES(?,?,1) ON CONFLICT(uid,minute) DO UPDATE SET units=units+1').run(row.uid,minute);
+      result={status:'ADMITTED',remaining:limit-used-1};
+     }
+    }
+   }
+   this.db.exec('COMMIT');return result;
   }catch(error){this.db.exec('ROLLBACK');throw error;}
  }
  close(){this.db.close();}

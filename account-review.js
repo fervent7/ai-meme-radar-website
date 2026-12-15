@@ -1,10 +1,20 @@
 (function(root){
 'use strict';
 const names={free:'Free Research',pro:'Intelligence Pro',studio:'Intelligence Studio'};
-const labels={basic_discovery:'Basic discovery',pool_detection:'Pool detection',basic_evidence:'Basic evidence',limited_history:'Limited history',critical_risk_warnings:'Critical risk warnings',advanced_research:'Advanced research',extended_history:'Extended history',monitoring:'Monitoring',alerts:'Alerts',automation:'Automation',exports:'Exports',higher_limits:'Higher limits'};
+for(const [tier,name]of Object.entries({professional:'Professional Research',developer_starter:'Developer Starter',developer_pro:'Developer Pro',developer_advanced:'Developer Advanced'})){
+ for(const period of ['monthly','annual'])names[tier+'_'+period]=name+' ('+period+')';
+}
+const labels={basic_discovery:'Basic discovery',pool_detection:'Pool detection',basic_evidence:'Basic evidence',limited_history:'Limited history',critical_risk_warnings:'Critical risk warnings',advanced_research:'Advanced research',extended_history:'Extended history',monitoring:'Monitoring',alerts:'Alerts',automation:'Automation',exports:'Exports',higher_limits:'Higher limits',developer_api:'Developer API entitlement'};
 function project(v){
  if(!v||v.test_mode!==true||v.product_access_verified!==false||!Object.hasOwn(names,v.plan)||typeof v.customer_mapped!=='boolean'||(!v.customer_mapped&&v.plan!=='free')||v.critical_risk_warnings!==true||!Array.isArray(v.features)||v.features.length>Object.keys(labels).length||new Set(v.features).size!==v.features.length||!v.features.includes('critical_risk_warnings')||v.features.some(f=>!Object.hasOwn(labels,f)))throw Error('INVALID_ACCOUNT_RESPONSE');
- const allowed=['basic_discovery','pool_detection','basic_evidence','limited_history','critical_risk_warnings',...(v.plan==='free'?[]:['advanced_research','extended_history','monitoring','alerts']),...(v.plan==='studio'?['automation','exports','higher_limits']:[])];
+ const tier=v.plan.replace(/_(monthly|annual)$/,'');
+ const developer=tier.startsWith('developer_');
+ const allowed=['basic_discovery','pool_detection','basic_evidence','limited_history','critical_risk_warnings',
+  ...(!developer&&tier!=='free'?['advanced_research','extended_history','monitoring','alerts']:[]),
+  ...(tier==='studio'?['automation','exports','higher_limits']:[]),
+  ...(developer?['developer_api']:[]),
+  ...(['developer_pro','developer_advanced'].includes(tier)?['higher_limits']:[]),
+  ...(tier==='developer_advanced'?['exports']:[])];
  if(allowed.length!==v.features.length||allowed.some(f=>!v.features.includes(f)))throw Error('INVALID_TIER_FEATURES');
  const checkout=v.checkout_state??'NOT_REPORTED';
  if(!['NOT_REPORTED','NO_CHECKOUT_RECORDED','CHECKOUT_AWAITING_RECONCILIATION','SUBSCRIPTION_RECORDED'].includes(checkout)||(!v.customer_mapped&&checkout==='SUBSCRIPTION_RECORDED')||(v.plan!=='free'&&checkout!=='NOT_REPORTED'&&checkout!=='SUBSCRIPTION_RECORDED'))throw Error('INVALID_CHECKOUT_STATE');
