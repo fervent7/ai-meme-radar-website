@@ -17,7 +17,7 @@
   }
   const walker=doc.createTreeWalker(host,NodeFilter.SHOW_TEXT);const nodes=[];while(walker.nextNode())nodes.push(walker.currentNode);
   for(const node of nodes){
-   if(node.parentElement.closest('time,code,pre,script,style,option,details'))continue;
+   if(node.parentElement.closest('time,code,pre,script,style,option,details,svg'))continue;
    const pattern=/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|\+00:00)/g;
    const matches=[...node.textContent.matchAll(pattern)];if(!matches.length)continue;
    const parent=node.parentElement;

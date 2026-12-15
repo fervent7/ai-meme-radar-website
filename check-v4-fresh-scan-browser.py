@@ -5,7 +5,7 @@ from playwright.sync_api import sync_playwright,expect
 TOKEN,POOL='A'*43,'B'*43
 server=subprocess.Popen(['node','-e',r'''
 const {testServer}=require('./website-test-server.cjs');const [token,pool]=process.argv.slice(1);
-const server=testServer({password:'fresh-browser-fixture',radarKey:'backend-fixture',request:async(url,options)=>{
+const server=testServer({password:'fresh-browser-fixture',radarKey:'backend-fixture',request:async(target,options)=>{const url=new URL(target);
  if(url.pathname==='/api/research/token-scan')return Response.json({status:'MARKET_ONLY',chain:'solana',contract_address:token,
  token:{name:'Synthetic fixture',symbol:'FIXTURE'},pool:{address:pool},source:'DexScreener token-pairs API',observed_at_utc:new Date().toISOString(),
  market:{liquidity_usd:5000,volume_5m_usd:200,buys_5m:2,sells_5m:0},verification:{holder_status:'INCOMPLETE',holder_count:null},
