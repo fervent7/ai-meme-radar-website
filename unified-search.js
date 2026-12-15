@@ -49,6 +49,20 @@
   const selected=scope||(choices.length===1?choices[0]:'');
   return {chains:choices,chain:selected,requires_choice:!scope&&choices.length>1,pools:rows.filter(x=>x.chain===selected)};
  }
+ // Saved-only ranking never borrows indexed liquidity or mutates retained targets.
+ function automaticSavedPool(rows,chain='',preferredPool=null){
+  const choice=choose(rows.filter(row=>row.saved),chain);
+  if(choice.requires_choice)return {...choice,selected:null,reason:'NETWORK_REQUIRED'};
+  if(preferredPool){
+   const exact=choice.pools.find(row=>same(choice.chain,row.pool_address,preferredPool));
+   return {...choice,selected:exact&&!exact.saved_held?exact:null,reason:!exact?'EXACT_POOL_MISSING':exact.saved_held?'EVIDENCE_HELD':'EXACT_SAVED_TARGET'};
+  }
+  const usable=choice.pools.filter(row=>!row.saved_held);
+  const time=row=>Number.isFinite(Date.parse(row.observed_at_utc))?Date.parse(row.observed_at_utc):0;
+  usable.sort((a,b)=>((a.saved_liquidity===null)-(b.saved_liquidity===null))||((b.saved_liquidity??0)-(a.saved_liquidity??0))||(time(b)-time(a))||a.pool_address.localeCompare(b.pool_address));
+  const selected=usable[0]||null;
+  return {...choice,selected,reason:selected?(selected.saved_liquidity===null?'LATEST_SAVED_CONTEXT':'HISTORICAL_REPORTED_LIQUIDITY'):choice.pools.length?'EVIDENCE_HELD':'EMPTY'};
+ }
  function createIndexedReader({request=fetch,clock=Date.now}={}){
   const pending=new Map(),cache=new Map();let until=0;
   const response=value=>new Response(value.body,{status:value.status,headers:value.headers});
@@ -83,6 +97,7 @@
    })();pending.set(key,task);try{return response(await task);}finally{pending.delete(key);}
   };
  }
- const api={CHAINS,canonical,valid,same,amount,merge,choose,createIndexedReader};
+ const api={CHAINS,canonical,valid,same,amount,merge,choose,automaticSavedPool,createIndexedReader};
  if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.RadarUnifiedSearch=api;
 })(typeof window!=='undefined'?window:globalThis);
+

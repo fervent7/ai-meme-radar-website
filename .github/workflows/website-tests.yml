@@ -47,6 +47,7 @@ jobs:
           path: |
             browser-evidence/redesign-*.png
             browser-evidence/informational-browser-report.json
+            browser-evidence/v4-auto-pool-report.json
       - uses: actions/upload-artifact@v4
         with:
           name: informational-release-candidate
@@ -61,6 +62,7 @@ jobs:
           python check-terminal-parity-browser.py
           python check-automation-browser.py
           python check-v4-holders-browser.py
+          python check-v4-auto-pool-browser.py
           python check-responsive-browser.py
           python check-saved-history-browser.py
           python check-unified-search-browser.py
@@ -72,3 +74,5 @@ jobs:
             browser-evidence/*.png
             !browser-evidence/redesign-*.png
             browser-evidence/informational-browser-report.json
+            browser-evidence/v4-auto-pool-report.json
+

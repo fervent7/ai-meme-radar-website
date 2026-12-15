@@ -483,3 +483,9 @@ body{background:#050a14}.nav-inner{max-width:1600px;gap:22px;padding:16px 3vw}.b
   border-radius: .5rem;
   background: #10243b;
 }
+
+
+/* Address-only saved research: bounded content on desktop and phones. */
+.v4-address-search label { flex: 1 1 28rem; min-width: 0; }
+.v4-auto-pool-context { min-width: 0; overflow-wrap: anywhere; }
+#savedHistoryResults { min-width: 0; overflow-wrap: anywhere; }

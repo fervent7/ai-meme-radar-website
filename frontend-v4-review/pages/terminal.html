@@ -35,20 +35,20 @@
 <section class="container">
 <div class="section-kicker">RESEARCH WORKSPACE</div>
 <h1>Research Terminal</h1>
-<section class="v4-gateway" aria-label="Authenticated saved research">
-<p>Find saved token and pool evidence across supported networks. Results retain the original sources and timestamps.</p>
-<form class="v4form" id="savedHistoryForm" action="/research.html" method="get">
+<section class="v4-gateway v4-saved-evidence v4-saved-holders" aria-label="Authenticated saved research">
+<p>Enter a token contract address. Automatically identify its saved liquidity pool and load saved research with original sources and timestamps.</p>
+<form class="v4form v4-address-search" id="savedHistoryForm" action="/research.html" method="get">
 <input type="hidden" name="source" value="saved"/>
-<label>Network<select id="network" name="chain"><option value="">All saved networks</option><option value="solana">Solana</option><option value="bsc">BNB Chain</option><option value="ethereum">Ethereum</option><option value="base">Base</option></select></label>
-<label>Token address<input id="address" name="address" maxlength="128" autocomplete="off" spellcheck="false" required/></label>
-<button class="btn btn-primary" id="savedHistorySearch" type="submit">Find saved pools</button>
+<input type="hidden" id="network" name="chain" value=""/>
+<label>Token contract address<input id="address" name="address" maxlength="128" autocomplete="off" spellcheck="false" required/></label>
+<button class="btn btn-primary" id="savedHistorySearch" type="submit">Load saved research</button>
 </form>
 <p id="savedHistoryStatus" role="status">Saved-only lookup. No fresh scan is started.</p>
-<div id="savedHistoryResults" class="research-results"></div>
+<div id="savedHistoryResults" class="research-results" data-pool-selection="automatic"></div>
 <a href="/research.html">Open the existing Research Terminal</a>
 </section>
 <script data-module="terminal" defer="" src="../js/workspace.js"></script>
-<div class="workspace"><aside class="card"><h3>Research tools</h3><a href="wallet.html">Wallet DNA</a><a href="holders.html">Holders &amp; buyers</a><a href="liquidity.html">Liquidity</a><a href="intelligence.html#risk-intel">Risk</a><a href="passport.html">Passport</a></aside><div class="card"><img alt="Conceptual wallet graph" class="module-art" src="../assets/wallet.svg"/></div><div class="card"><h3>Evidence coverage</h3><p>Saved pool selection uses the available records. Holder and buyer metrics depend on the evidence returned for each pool.</p></div></div><label class="demo-toggle"><input id="demoMode" type="checkbox"/> Show fictional example dataset</label><div class="toolbar">
+<div class="workspace"><aside class="card"><h3>Research tools</h3><a href="wallet.html">Wallet DNA</a><a href="holders.html">Holders &amp; buyers</a><a href="liquidity.html">Liquidity</a><a href="intelligence.html#risk-intel">Risk</a><a href="passport.html">Passport</a></aside><div class="card"><img alt="Conceptual wallet graph" class="module-art" src="../assets/wallet.svg"/></div><div class="card"><h3>Evidence coverage</h3><p>Automatic saved liquidity pool detection uses available historical records, not a current executable quote. Holder and buyer metrics depend on the evidence returned for each pool.</p></div></div><label class="demo-toggle"><input id="demoMode" type="checkbox"/> Show fictional example dataset</label><div class="toolbar">
 <div class="chip-group" id="chainChips">
 <button class="chip active" data-v4-action="chain-ALL">ALL CHAINS</button>
 <button class="chip" data-v4-action="chain-SOL">SOLANA</button>
@@ -62,7 +62,6 @@
 <button class="chip" data-v4-action="risk-ELEVATED">CLUSTER WARNING</button>
 <button class="chip" data-v4-action="risk-CRITICAL">LP DRAIN ALERT</button>
 </div>
-<input aria-label="Search fictional examples" class="input-search" id="assetSearch" data-v4-action="search" placeholder="Search ticker or contract..." type="text"/>
 </div>
 <div class="table-container">
 <table>

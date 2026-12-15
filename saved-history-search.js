@@ -2,6 +2,7 @@
  'use strict';
  const doc=root.document,button=doc?.getElementById('savedHistorySearch'),status=doc?.getElementById('savedHistoryStatus'),host=doc?.getElementById('savedHistoryResults'),M=root.RadarUnifiedSearch;
  if(!button||!status||!host||!M)return;
+ const automaticPool=host.dataset?.poolSelection==='automatic';
  const walletOnly=['wallet-dna','monitor'].includes(host.dataset?.researchScope);
  const holdersOnly=host.dataset?.researchScope==='holders';
  const solanaOnly=walletOnly||holdersOnly;
@@ -16,7 +17,7 @@
   host.replaceChildren();
   const savedNote=current.savedStatus==='RETRY_LATER'?' Saved-history HTTP429 cooldown remains active for '+Math.max(0,Math.ceil((retryAt-Date.now())/1000))+' seconds.':'';
   let rows;try{rows=M.merge(current.address,current.pairs,current.targets);}catch{status.textContent='Discovery identities conflict or exceed the request budget. Evidence is unavailable.';return;}
-  const choice=M.choose(rows,current.chosenChain||current.chain);
+  const choice=automaticPool?M.automaticSavedPool(rows,current.chosenChain||current.chain,current.preferredPool):M.choose(rows,current.chosenChain||current.chain);
   if(!rows.length){status.textContent=(current.savedOK?(current.savedOnly||current.marketStatus==='READY'?fallbackMessage:'No saved pools returned. Indexed discovery is unavailable, so no complete search result or zero value is inferred.'):'Saved evidence is unavailable; no complete discovery result can be established.')+savedNote;return;}
   let chainChoice=null;
   if(!current.chain&&choice.chains.length>1){
@@ -29,6 +30,23 @@
   }
   if(choice.requires_choice){status.textContent='This address matches '+choice.chains.length+' networks. Choose a network; histories are never merged across chains.'+savedNote;return;}
   if(!choice.pools.length){status.textContent='No matching pool returned for the selected network. Other chains were not substituted.'+savedNote;return;}
+  if(automaticPool){
+   const selected=choice.selected;
+   if(!selected){
+    const message=choice.reason==='EXACT_POOL_MISSING'?'The exact requested pool has no returned saved evidence. Another pool was not substituted.':'Saved evidence HELD: conflicting or unvalidated records cannot be loaded automatically.';
+    status.textContent=message+savedNote;return;
+   }
+   const card=element('article');card.className='research-pool selected-evidence-context v4-auto-pool-context';
+   card.dataset.chain=choice.chain;card.dataset.token=current.address;card.dataset.pool=selected.pool_address;
+   card.append(element('h3','Saved token research'),element('p',choice.chain+' · Token '+current.address));
+   card.append(element('p',choice.reason==='HISTORICAL_REPORTED_LIQUIDITY'?'Automatically selected using the highest available saved, provider-reported liquidity. Historical liquidity is not current or executable liquidity.':choice.reason==='EXACT_SAVED_TARGET'?'Loaded the exact saved report identity from this bookmark.':'Liquidity ranking unavailable. Automatically selected the most recent eligible saved context; liquidity remains unverified.'));
+   if(selected.observed_at_utc)card.append(element('p','Original saved metadata time: '+selected.observed_at_utc));
+   if(selected.saved_window)card.append(element('p','Returned saved window: '+selected.saved_window.observations+' observations · '+selected.saved_window.first+' → '+selected.saved_window.last+'. This cache window is not the total database history.'));
+   host.append(card);
+   root.RadarCachedHistory?.mount(card,{auto:current.savedOK&&selected.saved});
+   status.textContent='Automatic saved liquidity pool detection completed. Original timestamps and verification states remain authoritative. No fresh scan was started.'+savedNote;
+   return;
+  }
   const select=element('select'),label=element('label','Selected pool — ranked by available reported liquidity');select.id='savedPoolSelect';label.htmlFor=select.id;
   for(const pool of choice.pools){
    const value=pool.liquidity_usd===null?'Liquidity unknown':'$'+pool.liquidity_usd.toLocaleString('en-US',{maximumFractionDigits:2});
@@ -130,3 +148,4 @@
   begin({address,chain,preferredPool,savedOnly:true});
  }else if(!solanaOnly&&!savedView&&root.RadarUnifiedMarketState){const detail=root.RadarUnifiedMarketState;begin({address:detail.address,chain:detail.chain,seq:detail.seq,pairs:detail.pairs||[],marketPending:detail.phase==='loading',savedOnly:false,preferredPool:query.get('pool'),marketStatus:detail.market_status||'READY'});}
 })(window);
+
