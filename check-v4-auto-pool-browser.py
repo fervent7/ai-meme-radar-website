@@ -22,7 +22,7 @@ try:
   browser = p.chromium.launch(executable_path=os.environ.get("PLAYWRIGHT_CHROMIUM_EXECUTABLE"))
   for width in (320, 390, 430, 768, 1366, 1440, 1920):
    context = browser.new_context(viewport={'width': width, 'height': 1000}, has_touch=width<500,
-      is_mobile=width<500, http_credentials={'username': 'reviewer', 'password': 'fixture-only'})
+      is_mobile=width<500, user_agent=('Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Mobile Safari/537.36' if width<500 else None), http_credentials={'username': 'reviewer', 'password': 'fixture-only'})
    external, api, errors = [], [], []
    def route(r):
     if r.request.url.startswith(origin + '/'):

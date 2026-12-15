@@ -55,6 +55,7 @@ jobs:
       - name: Test terminal interactions and authenticated research across device sizes
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
+          python check-v4-auto-pool-browser.py
           python check-account-browser.py
           python check-reserve-history-browser.py
           python check-distribution-browser.py
@@ -62,7 +63,6 @@ jobs:
           python check-terminal-parity-browser.py
           python check-automation-browser.py
           python check-v4-holders-browser.py
-          python check-v4-auto-pool-browser.py
           python check-responsive-browser.py
           python check-saved-history-browser.py
           python check-unified-search-browser.py

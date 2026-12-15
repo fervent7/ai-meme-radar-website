@@ -47,6 +47,12 @@ const server=testServer({
           : {...condition, value: null, decision: 'INSUFFICIENT_EVIDENCE', reason: 'METRIC_MISSING'})
       });
     }
+    if(url.pathname==='/api/research/saved-targets') {
+      return Response.json({status:'READY',scope:'SAVED_CANDIDATE_METADATA_ONLY',asset_address:address,
+        targets:[{chain,asset_address:address,pool_address:pool,status:'SAVED',liquidity_usd:1000,
+          liquidity_source:'HISTORICAL_DEXSCREENER_REPORTED',latest_observed_at_utc:times.at(-1)}],
+        security_clearance:false,transaction_authorized:false});
+    }
     if(url.pathname==='/api/research/onchain-history') {
       if (url.searchParams.get('address') === address) {
         const sample = require('./test-fixtures/reserve-gateway-v1.json');
@@ -96,14 +102,15 @@ try:
             page.goto(origin + terminal)
             expect(page.get_by_role("heading", name="Research Terminal", exact=True)).to_be_visible()
             assert not any(path.startswith("/api/") for path in requests), requests
-            page.get_by_label("Network").select_option("solana")
-            page.get_by_label("Token address").fill(MINT_ADDRESS)
-            page.get_by_label("Token address").press("Enter")
-            expect(page.locator("#savedPoolSelect")).to_have_value(POOL)
+            page.get_by_label("Token contract address").fill(MINT_ADDRESS)
+            page.get_by_label("Token contract address").press("Enter")
+            expect(page.locator("#savedPoolSelect")).to_have_count(0)
+            expect(page.locator(".selected-evidence-context")).to_have_attribute("data-pool", POOL)
+            expect(page.locator("#savedHistoryResults")).to_contain_text("Saved observations loaded.")
             expect(page.locator("#savedHistoryResults")).to_contain_text("Original saved metadata time:")
             assert urlparse(page.url).path == terminal
             assert set(path for path in requests if path.startswith("/api/")) == {
-                "/api/radar/history-pools", "/api/radar/history"
+                "/api/radar/history-targets", "/api/radar/history"
             }, requests
             assert not external, external
             requests.clear()
@@ -263,3 +270,4 @@ try:
 finally:
     server.terminate()
     server.wait(timeout=5)
+
