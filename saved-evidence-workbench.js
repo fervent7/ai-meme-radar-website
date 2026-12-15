@@ -52,6 +52,8 @@ function liquidityComparison(rows,startIndex,endIndex,now=Date.now()){
  return {status:'SAVED',start,end,delta,pct,elapsedSeconds:Number(last-first)/1e6};
 }
 function mount(container,observations,identity){
+ const evidence=container.ownerDocument.defaultView?.RadarTerminalEvidence;
+ const timeLabel=value=>evidence?.formatTime(value)??value;
  const doc=container.ownerDocument,el=(tag,text)=>{const e=doc.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
  const host=el('section');host.className='saved-evidence-workbench';host.setAttribute('data-research-views','overview liquidity');host.setAttribute('aria-label','Saved evidence workbench');
  let rows;try{rows=rowsModel(observations);}catch{host.append(el('p','Evidence workbench unavailable: invalid saved window.'));container.append(host);return;}
@@ -69,13 +71,13 @@ function mount(container,observations,identity){
  const pairControls=el('div');pairControls.className='evidence-workbench-controls';const pairs=[];
  for(const name of ['Baseline liquidity observation','Comparison liquidity observation']){
   const label=el('label',name),select=el('select');select.setAttribute('aria-label',name);
-  for(const row of sortRows(rows,'time','asc')){const option=el('option',row.observed_at_utc+' · '+displayNumber(row.liquidity_usd)+' USD');option.value=String(row.index);select.append(option);}
+  for(const row of sortRows(rows,'time','asc')){const option=el('option',timeLabel(row.observed_at_utc)+' · '+displayNumber(row.liquidity_usd)+' USD');option.value=String(row.index);select.append(option);}
   label.append(select);pairControls.append(label);pairs.push(select);
  }
  const chronological=sortRows(rows,'time','asc');if(rows.length){pairs[0].value=String(chronological[0].index);pairs[1].value=String(chronological.at(-1).index);}
  comparison.append(pairControls);const pairResult=el('p');pairResult.className='liquidity-comparison-result';pairResult.setAttribute('role','status');pairResult.setAttribute('aria-live','polite');comparison.append(pairResult);
  comparison.append(el('p','Executable depth, price impact and event-classified flows: unavailable. A decline does not establish a liquidity drain. Price changes and source methodology can change reported USD liquidity.'));
- function drawComparison(){const result=liquidityComparison(rows,Number(pairs[0].value),Number(pairs[1].value));pairResult.textContent=result.status==='SAVED'?'SAVED · '+result.start.observed_at_utc+' → '+result.end.observed_at_utc+' · '+result.elapsedSeconds+' seconds · Net reported change '+String(result.delta)+' USD · '+(result.pct===null?'Percentage unavailable: zero baseline':Number(result.pct.toFixed(2))+'%')+' · '+result.start.source:result.status+': '+result.reason;}
+ function drawComparison(){const result=liquidityComparison(rows,Number(pairs[0].value),Number(pairs[1].value));pairResult.textContent=result.status==='SAVED'?'SAVED · '+result.start.observed_at_utc+' → '+result.end.observed_at_utc+' · '+(evidence?.formatDuration(result.elapsedSeconds)??result.elapsedSeconds+' seconds')+' · Net reported change '+displayNumber(result.delta)+' USD · '+(result.pct===null?'Percentage unavailable: zero baseline':Number(result.pct.toFixed(2))+'%')+' · '+result.start.source:result.status+': '+result.reason;}
  for(const select of pairs)select.addEventListener('change',drawComparison);host.append(comparison);drawComparison();
  const layout=el('div');layout.className='evidence-workbench-layout';const figure=el('figure'),chartHost=el('div'),caption=el('figcaption');figure.append(chartHost,caption);
  const scroll=el('div');scroll.className='evidence-table-scroll';scroll.tabIndex=0;scroll.setAttribute('role','region');scroll.setAttribute('aria-label','Scrollable saved evidence table');

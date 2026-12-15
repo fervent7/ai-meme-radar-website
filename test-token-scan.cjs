@@ -3,7 +3,7 @@ const {test}=require('node:test'),assert=require('node:assert/strict');
 const {once}=require('node:events');
 const {testServer}=require('./website-test-server.cjs');
 const {projectScan}=require('./token-scan.cjs');
-const {formatTime}=require('./terminal-evidence.js');
+const {formatTime,formatDuration}=require('./terminal-evidence.js');
 const address='A'.repeat(43),pool='B'.repeat(43),target={chain:'solana',address};
 function fixture(now=Date.now()){
  return {status:'MARKET_ONLY',chain:target.chain,contract_address:address,token:{symbol:'FIXTURE',name:'Synthetic fixture'},pool:{address:pool},
@@ -78,4 +78,10 @@ test('typed no-market results do not masquerade as an undeployed route',async()=
   }
   assert.equal(calls,cases.length);
  }finally{server.closeAllConnections();await new Promise(r=>server.close(r));}
+});
+
+test('elapsed observation comparisons use readable durations',()=>{
+ assert.equal(formatDuration(495875.004865),'5 d 17 h');
+ assert.equal(formatDuration(65.4),'1 min 5 s');
+ assert.equal(formatDuration(-1),'Unavailable');
 });

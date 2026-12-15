@@ -511,3 +511,9 @@ body{background:#050a14}.nav-inner{max-width:1600px;gap:22px;padding:16px 3vw}.b
 #freshScanNetwork[hidden] { display: none; }
 @media (max-width: 1024px) { .fresh-research-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } }
 @media (max-width: 600px) { .fresh-research-grid { grid-template-columns: 1fr; } .site-header .brand-link img { width: 145px; height: 34px; } }
+.fresh-metric { padding: .7rem .8rem; }
+.fresh-metric :is(h4,p) { margin: 0; }
+.fresh-metric p { margin-top: .25rem; line-height: 1.4; }
+.v4-gateway .evidence-workbench-controls label { min-width: 0; }
+.v4-gateway .evidence-workbench-controls select { max-width: 100%; }
+#savedHistoryStatus:empty { display: none; }
