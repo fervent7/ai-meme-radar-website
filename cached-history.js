@@ -108,11 +108,11 @@
     return movement;
   }
 
-  function selectedPassport(history, identity) {
+  function selectedPassport(history, identity, {pvi=false} = {}) {
     const section=create('section');section.className='selected-passport';
     section.setAttribute('data-research-views','passport');
-    section.setAttribute('aria-label','Selected token passport evidence');
-    section.append(create('h5','Living Token Passport · saved evidence dossier'),
+    section.setAttribute('aria-label',pvi?'Selected PVI evidence inputs':'Selected token passport evidence');
+    section.append(create('h5',pvi?'Proof of Verified Interest · saved inputs':'Living Token Passport · saved evidence dossier'),
       create('strong','INCOMPLETE · PVI NOT ISSUED'),
       create('p',identity.chain+' · Token '+identity.token+' · Pool '+identity.pool),
       create('p','Original saved records for this exact selection. Research freshness deadlines are not PVI expiry. Independent attestation, trusted revocation checks and current security clearance are unavailable. No trading permission.'));
@@ -712,8 +712,8 @@
           window.RadarSavedHolderWorkspace.mount(panel, history, identity);
         } else if (savedView === 'liquidity') {
           panel.replaceChildren(liquidityMovement(history.reported_liquidity_window), ...savedMarketRows(history));
-        } else if (savedView === 'passport') {
-          panel.replaceChildren(selectedPassport(history, identity));
+        } else if (savedView === 'passport' || savedView === 'pvi') {
+          panel.replaceChildren(selectedPassport(history, identity, {pvi:savedView === 'pvi'}));
         } else if (savedView === 'risk') {
           if (!window.RadarSavedRiskInspector) throw Error('Risk workspace unavailable');
           panel.replaceChildren();
@@ -736,5 +736,3 @@
 
   window.RadarCachedHistory = { mount };
 })();
-
-

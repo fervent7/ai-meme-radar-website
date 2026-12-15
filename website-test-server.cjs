@@ -45,6 +45,8 @@ for (const file of reviewFiles) ASSETS.set(`/${FRONTEND_REVIEW}/${file}`, `${FRO
 ASSETS.set(`/${FRONTEND_REVIEW}/`, `${FRONTEND_REVIEW}/index.html`);
 
 const RELEASE_FILES = [
+  `/${FRONTEND_REVIEW}/pages/pvi.html`,
+  `/${FRONTEND_REVIEW}/pages/monitor.html`,
   `/${FRONTEND_REVIEW}/pages/automation.html`,
   '/automation.js',
   `/${FRONTEND_REVIEW}/pages/wallet.html`,

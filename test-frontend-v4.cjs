@@ -13,11 +13,9 @@ const expectedWorkspaces = {
   liquidity: '/research.html#view-liquidity',
   risk: '/research.html#view-risk',
   passport: '/research.html#view-passport',
-  pvi: '/research.html#view-passport',
-  monitor: '/research.html#view-wallet-dna',
   alerts: '/automation.html'
 };
-const otherPages = ['account', 'automation', 'api-access', 'company', 'developers', 'intelligence', 'pricing', 'roadmap'];
+const otherPages = ['account', 'automation', 'monitor', 'pvi', 'api-access', 'company', 'developers', 'intelligence', 'pricing', 'roadmap'];
 
 test('V4 serves authenticated pages and assets with links to existing research views', async t => {
   let upstreamRequests = 0;
@@ -50,7 +48,7 @@ test('V4 serves authenticated pages and assets with links to existing research v
   assert.deepEqual(filePaths, [
     '/automation.js', '/cached-history.js', prefix + '/css/styles.css',
     prefix + '/pages/automation.html', prefix + '/pages/holders.html',
-    prefix + '/pages/wallet.html', '/saved-history-search.js', '/wallet-network.js'
+    prefix + '/pages/monitor.html', prefix + '/pages/pvi.html', prefix + '/pages/wallet.html', '/saved-history-search.js', '/wallet-network.js'
   ]);
   for (const asset of filePaths) {
     const response = await get(asset);
@@ -124,6 +122,14 @@ test('V4 serves authenticated pages and assets with links to existing research v
   assert.match(automation, /src="\/config\.js"/);
   assert.match(automation, /src="\/automation\.js"/);
   assert.doesNotMatch(automation, /href="\/automation\.html"/);
+
+  for (const page of ['monitor', 'pvi']) {
+    const html = documents.get(prefix + '/pages/' + page + '.html');
+    assert.ok(html.includes('data-research-scope="' + page + '"'));
+    assert.ok(html.includes('action="' + page + '.html" method="get"'));
+    assert.match(html, /src="\/saved-history-search\.js"/);
+    assert.match(html, /name="source" value="saved"/);
+  }
 
   const resources = new Set();
   for (const [path, html] of documents) {

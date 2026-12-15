@@ -2,10 +2,10 @@
  'use strict';
  const doc=root.document,button=doc?.getElementById('savedHistorySearch'),status=doc?.getElementById('savedHistoryStatus'),host=doc?.getElementById('savedHistoryResults'),M=root.RadarUnifiedSearch;
  if(!button||!status||!host||!M)return;
- const walletOnly=host.dataset?.researchScope==='wallet-dna';
+ const walletOnly=['wallet-dna','monitor'].includes(host.dataset?.researchScope);
  const holdersOnly=host.dataset?.researchScope==='holders';
  const solanaOnly=walletOnly||holdersOnly;
- const savedView=['liquidity','risk','passport'].find(view=>view===host.dataset?.researchScope);
+ const savedView=['liquidity','risk','passport','pvi'].find(view=>view===host.dataset?.researchScope);
  let generation=0,controller=null,retryAt=0,state=null;
  const element=(tag,text)=>{const e=doc.createElement(tag);if(text)e.textContent=text;return e;};
  const fallbackMessage='No indexed or returned saved pools matched this exact address. Missing evidence does not mean zero liquidity or a safe contract.';

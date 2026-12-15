@@ -119,7 +119,7 @@ try:
               document.body.prepend(banner);
             }""")
             page.screenshot(path=output / f"v4-saved-holders-{width}.png", full_page=True)
-            for view in ("liquidity", "risk", "passport"):
+            for view in ("liquidity", "risk", "passport", "pvi"):
                 requests.clear()
                 route = f"/frontend-v4-review/pages/{view}.html"
                 page.goto(origin + route)
@@ -142,7 +142,8 @@ try:
                     risk.get_by_role("button", name="Contract security and sellability · UNAVAILABLE").click()
                     expect(risk.get_by_role("region", name="Risk finding detail")).to_contain_text("UNAVAILABLE")
                 else:
-                    expect(page.get_by_role("region", name="Selected token passport evidence")).to_be_visible()
+                    region = "Selected PVI evidence inputs" if view == "pvi" else "Selected token passport evidence"
+                    expect(page.get_by_role("region", name=region)).to_be_visible()
                     page.get_by_label("Passport saved observation").select_option(index=0)
                     expect(page.locator(".selected-passport dd").first).to_have_text("2026-11-12T18:10:46Z")
                     expect(page.get_by_text("INCOMPLETE · PVI NOT ISSUED", exact=True)).to_be_visible()
@@ -201,6 +202,26 @@ try:
               document.body.prepend(banner);
             }""")
             page.screenshot(path=output / f"v4-wallet-exact-{width}.png", full_page=True)
+            requests.clear()
+            monitor_route = "/frontend-v4-review/pages/monitor.html"
+            page.goto(origin + monitor_route)
+            page.get_by_label("Wallet address", exact=True).fill(WALLET_MINT)
+            page.get_by_role("button", name="Add locally").click()
+            expect(page.locator("#watchlist")).to_contain_text(WALLET_MINT)
+            page.get_by_label("Token address").fill(WALLET_MINT)
+            page.get_by_label("Pool address (optional)").fill(POOL)
+            page.get_by_role("button", name="Find saved evidence").click()
+            expect(page.locator("#savedHistoryStatus")).to_contain_text("Exact addresses selected")
+            assert not [path for path in requests if path.startswith("/api/")]
+            page.get_by_role("button", name="Load finalized on-chain evidence").click()
+            expect(page.locator(".wallet-network svg")).to_be_visible()
+            expect(page.get_by_text("Continuous monitoring and alerts are unavailable.", exact=False)).to_be_visible()
+            assert [path for path in requests if path.startswith("/api/")] == ["/api/radar/onchain-history"]
+            assert urlparse(page.url).path == monitor_route
+            assert page.evaluate("document.documentElement.scrollWidth === innerWidth")
+            assert not external, external
+            if width in (390, 1440):
+                page.screenshot(path=output / f"v4-monitor-{width}.png", full_page=True)
             requests.clear()
             page.goto(origin + AUTOMATION_ROUTE)
             page.get_by_label("Token address").fill(MINT_ADDRESS)
