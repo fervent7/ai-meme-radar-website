@@ -18,6 +18,8 @@
 <script src="/cached-history.js" defer></script>
 <script src="/wallet-network.js" defer></script>
 <script src="/saved-history-search.js" defer></script>
+<script src="/terminal-evidence.js" defer></script>
+<script src="/token-scan.js" defer></script>
 </head>
 <body>
 <header class="site-header">
@@ -41,8 +43,12 @@
 <input type="hidden" name="source" value="saved"/>
 <input type="hidden" id="network" name="chain" value=""/>
 <label>Token contract address<input id="address" name="address" maxlength="128" autocomplete="off" spellcheck="false" required/></label>
-<button class="btn btn-primary" id="savedHistorySearch" type="submit">Load saved research</button>
+<button class="btn btn-primary" id="scanToken" type="button">Scan Token</button>
+<button class="btn" id="savedHistorySearch" type="submit">Saved History</button>
+<label id="freshScanNetwork" hidden>Network for fresh scan<select id="freshScanChain"><option value="">Choose network</option><option value="bsc">BNB Chain</option><option value="ethereum">Ethereum</option><option value="base">Base</option></select></label>
 </form>
+<p id="freshScanStatus" role="status">Scan Token requests a bounded engine observation. Saved History reads existing records only.</p>
+<section id="freshScanResults" class="v4-saved-evidence v4-saved-holders" aria-label="Fresh engine research"></section>
 <p id="savedHistoryStatus" role="status">Saved-only lookup. No fresh scan is started.</p>
 <div id="savedHistoryResults" class="research-results" data-pool-selection="automatic"></div>
 <a href="/research.html">Open the existing Research Terminal</a>

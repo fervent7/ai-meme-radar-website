@@ -43,7 +43,7 @@ jobs:
           npm audit --audit-level=high
           npx --yes eslint@10.15.0 --no-config-lookup \
             --rule 'no-eval:error' --rule 'no-implied-eval:error' --rule 'no-new-func:error' \
-            app.js cached-history.js site.js market-identity.js radar-history.cjs website-test-server.cjs
+            app.js cached-history.js site.js market-identity.js radar-history.cjs website-test-server.cjs token-scan.cjs token-scan.js terminal-evidence.js
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -53,3 +53,4 @@ jobs:
           sed -nE 's/^[[:space:]]*python -m pip install (playwright==[0-9.]+)$/\1/p' .github/workflows/website-tests.yml > "$RUNNER_TEMP/browser-requirements.txt"
           test -s "$RUNNER_TEMP/browser-requirements.txt"
           python -m pip_audit -r "$RUNNER_TEMP/browser-requirements.txt" --timeout 10
+

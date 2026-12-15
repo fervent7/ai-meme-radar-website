@@ -496,3 +496,18 @@ body{background:#050a14}.nav-inner{max-width:1600px;gap:22px;padding:16px 3vw}.b
 .v4-auto-pool-context .saved-evidence-table :is(th, td) {
   min-width: 7rem; overflow-wrap: normal; word-break: normal;
 }
+
+/* Compact V4 navigation; keep the existing desktop-first multipage shell. */
+.site-header .nav-inner { padding-block: 8px; }
+.site-header .brand-link img { width: 160px; height: 40px; object-fit: contain; object-position: left center; }
+.fresh-research-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .75rem; margin-block: 1rem; }
+.fresh-metric { min-width: 0; padding: 1rem; border: 1px solid #28556b; border-radius: .6rem; background: #0a1a2c; }
+.fresh-metric h4 { font-size: .85rem; color: #a8d7e9; }
+.v4-auto-pool-context .saved-evidence-table th { font-family: var(--font-sans); letter-spacing: normal; text-transform: none; }
+.v4-auto-pool-context .saved-evidence-table th button { min-width: 8rem; overflow-wrap: normal; word-break: normal; hyphens: none; }
+.v4-gateway details { margin-block: .6rem; }
+.v4-gateway summary { cursor: pointer; color: #a8d7e9; }
+.v4-gateway time { font-variant-numeric: tabular-nums; }
+#freshScanNetwork[hidden] { display: none; }
+@media (max-width: 1024px) { .fresh-research-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+@media (max-width: 600px) { .fresh-research-grid { grid-template-columns: 1fr; } .site-header .brand-link img { width: 145px; height: 34px; } }

@@ -10,6 +10,7 @@ const { createSnapshotLoader } = require('./radar-snapshot.cjs');
 
 const {createHistoryTransport}=require('./history-transport.cjs');
 const {createRulePreview}=require('./rule-preview.cjs');
+const {createTokenScan}=require('./token-scan.cjs');
 
 const ASSETS = new Map([
   ['/account-review.js','account-review.js'], ['/platform-network.js','platform-network.js'],
@@ -17,6 +18,7 @@ const ASSETS = new Map([
   ['/reserve-history-workspace.js','reserve-history-workspace.js'],['/holder-distribution.js','holder-distribution.js'],['/future.html','future.html'],['/future-workspace.js','future-workspace.js'],['/developers.html','developers.html'],['/developer-portal.js','developer-portal.js'],
   ['/saved-evidence-workbench.js','saved-evidence-workbench.js'],
   ['/automation.html','automation.html'],['/automation.js','automation.js'],
+  ['/token-scan.js','token-scan.js'], ['/terminal-evidence.js','terminal-evidence.js'],
   ['/saved-history-search.js','saved-history-search.js'], ['/unified-search.js','unified-search.js'],
   ['/products.html','products.html'], ['/research.html','research.html'], ['/intelligence.html','intelligence.html'],
   ['/liquidity.html','liquidity.html'], ['/roadmap.html','roadmap.html'],
@@ -80,6 +82,7 @@ const TEST_HEADERS = {
 function testServer({ password, radarKey, request, revision, billing=null, historyCacheMs=3000 }) {
   if (!password || !radarKey || password === radarKey) throw Error('Set distinct website and Radar test credentials');
   const loadSnapshot = createSnapshotLoader({ request });
+  const scanToken = createTokenScan({key:radarKey,request});
   const rulePreview=createRulePreview({key:radarKey,request});
   const historyRequest=createHistoryTransport({request,cacheMs:historyCacheMs,log:entry=>console.info(JSON.stringify(entry))});
   const commit = typeof revision === 'string' && /^[a-f0-9]{40}$/.test(revision) ? revision : null;
@@ -119,6 +122,7 @@ function testServer({ password, radarKey, request, revision, billing=null, histo
         if (url.search) return json(400, { status: 'INVALID_TARGET' });
         return json(200, await releaseManifest());
       }
+      if(url.pathname==='/api/radar/token-scan')return scanToken(req,res,url,json);
       if(url.pathname==='/api/radar/rules/evaluate')return rulePreview(req,res,url,json);
       if(url.pathname.startsWith('/api/billing/'))return billing?billing.handle(req,res,url,json):json(503,{status:'SANDBOX_ACCOUNT_ADAPTER_UNAVAILABLE',access_granted:false});
       if (url.pathname === '/api/radar/snapshot') {
@@ -179,3 +183,4 @@ if (require.main === module) {
 }
 
 module.exports = { testServer };
+

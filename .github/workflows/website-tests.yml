@@ -48,6 +48,7 @@ jobs:
             browser-evidence/redesign-*.png
             browser-evidence/informational-browser-report.json
             browser-evidence/v4-auto-pool-report.json
+            browser-evidence/v4-fresh-scan-report.json
       - uses: actions/upload-artifact@v4
         with:
           name: informational-release-candidate
@@ -55,6 +56,7 @@ jobs:
       - name: Test terminal interactions and authenticated research across device sizes
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
+          python check-v4-fresh-scan-browser.py
           python check-v4-auto-pool-browser.py
           python check-account-browser.py
           python check-reserve-history-browser.py
@@ -75,4 +77,5 @@ jobs:
             !browser-evidence/redesign-*.png
             browser-evidence/informational-browser-report.json
             browser-evidence/v4-auto-pool-report.json
+            browser-evidence/v4-fresh-scan-report.json
 
