@@ -30,7 +30,8 @@ Verification:
 - `python check-v4-auto-pool-browser.py`: synthetic authenticated saved history
   through the real website gateway at 320, 390, 430, 768, 1366, 1440 and 1920 px;
   touch/keyboard submission, automatic exact history retrieval, no manual pool
-  selector, no pool columns, no horizontal overflow, held/network gates and no
+  selector, no pool columns, no page overflow, readable minimum-width table cells,
+  keyboard-scrollable mobile history, held/network gates and no
   external requests. Screenshots and JSON report are CI artifacts.
 - Existing hosted regression/browser/security jobs remain required.
 

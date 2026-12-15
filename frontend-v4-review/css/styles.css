@@ -489,3 +489,10 @@ body{background:#050a14}.nav-inner{max-width:1600px;gap:22px;padding:16px 3vw}.b
 .v4-address-search label { flex: 1 1 28rem; min-width: 0; }
 .v4-auto-pool-context { min-width: 0; overflow-wrap: anywhere; }
 #savedHistoryResults { min-width: 0; overflow-wrap: anywhere; }
+
+/* Keep evidence cells readable; scroll the table rather than crushing text. */
+.v4-auto-pool-context .evidence-table-scroll { width: 100%; min-width: 0; }
+.v4-auto-pool-context .saved-evidence-table { min-width: 40rem; table-layout: auto; }
+.v4-auto-pool-context .saved-evidence-table :is(th, td) {
+  min-width: 7rem; overflow-wrap: normal; word-break: normal;
+}

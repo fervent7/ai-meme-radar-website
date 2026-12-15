@@ -46,6 +46,13 @@ try:
    assert 'pool='+BEST in api[1], api
    assert external==[], external
    assert errors==[], errors
+   # The actual workbench uses its region label; cells must remain readable.
+   scroll=page.get_by_role('region',name='Scrollable saved evidence table',exact=True)
+   assert scroll.locator('th').first.bounding_box()['width'] >= 100
+   if width<500:
+    assert scroll.evaluate('e=>e.scrollWidth>e.clientWidth')
+    scroll.focus();scroll.press('ArrowRight')
+    page.wait_for_function("document.querySelector('.evidence-table-scroll').scrollLeft>0")
    assert page.evaluate('document.documentElement.scrollWidth===innerWidth'), width
    page.evaluate("document.querySelector('.preview-notice').textContent='SYNTHETIC SAVED-HISTORY ACCEPTANCE — NOT GENUINE CHAIN DATA'")
    Path('browser-evidence').mkdir(exist_ok=True)
