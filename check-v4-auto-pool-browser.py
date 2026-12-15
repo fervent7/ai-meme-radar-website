@@ -21,7 +21,8 @@ try:
  with sync_playwright() as p:
   browser = p.chromium.launch(executable_path=os.environ.get("PLAYWRIGHT_CHROMIUM_EXECUTABLE"))
   for width in (320, 390, 430, 768, 1366, 1440, 1920):
-   context = browser.new_context(viewport={'width': width, 'height': 1000}, has_touch=width<500,
+   height = 900 if width==1440 else 1080 if width==1920 else 1000
+   context = browser.new_context(viewport={'width': width, 'height': height}, has_touch=width<500,
       is_mobile=width<500, user_agent=('Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Mobile Safari/537.36' if width<500 else None), http_credentials={'username': 'reviewer', 'password': 'fixture-only'})
    external, api, errors = [], [], []
    def route(r):
@@ -53,6 +54,12 @@ try:
     assert scroll.evaluate('e=>e.scrollWidth>e.clientWidth')
     scroll.focus();scroll.press('ArrowRight')
     expect(scroll).not_to_have_js_property('scrollLeft',0)
+   if width>=1366:
+    expect(page.locator('.main-nav')).to_be_visible()
+    expect(page.locator('.mobile-toggle')).to_be_hidden()
+    chart=page.locator('.evidence-workbench-layout figure').bounding_box()
+    grid=scroll.bounding_box()
+    assert chart['x']+chart['width']<=grid['x'] and abs(chart['y']-grid['y'])<2
    assert page.evaluate('document.documentElement.scrollWidth===innerWidth'), width
    page.evaluate("document.querySelector('.preview-notice').textContent='SYNTHETIC SAVED-HISTORY ACCEPTANCE — NOT GENUINE CHAIN DATA'")
    Path('browser-evidence').mkdir(exist_ok=True)
@@ -86,7 +93,7 @@ try:
    expect(page.locator('#savedHistoryResults')).to_contain_text('Saved observations loaded.')
    expect(page.locator('#savedPoolSelect')).to_have_count(0)
    assert len([x for x in api if '/history?' in x])==before+1
-   results.append({'width':width,'touch':width<500,'automatic_exact_history':'PASS','overflow':'NONE','initial_saved_requests':2,'external_requests':0,'held_and_network_gates':'PASS'})
+   results.append({'width':width,'height':height,'touch':width<500,'automatic_exact_history':'PASS','overflow':'NONE','initial_saved_requests':2,'external_requests':0,'held_and_network_gates':'PASS'})
    context.close()
   browser.close()
  report={'scope':'SYNTHETIC_BROWSER_ONLY','results':results,'genuine_saved_history':'REQUIRES_HOSTED_AUTHENTICATED_ACCEPTANCE'}
