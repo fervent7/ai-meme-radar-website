@@ -55,3 +55,27 @@ test('readable UTC timestamps never require changing original evidence',()=>{
  assert.match(formatTime('2026-11-12T18:10:46.104810+00:00'),/12 Nov 2026.*18:10:46 UTC/);
 });
 module.exports={fixture,target,pool};
+test('typed no-market results do not masquerade as an undeployed route',async()=>{
+ const revision='b'.repeat(40);
+ const cases=[
+  [{status:'UNAVAILABLE',reason:'not_found'},404,'SCAN_MARKET_NOT_FOUND'],
+  [{status:'NOT_AVAILABLE'},503,'BACKEND_SCAN_DISABLED'],
+  [{detail:'Not Found'},503,'BACKEND_ROUTE_UNAVAILABLE'],
+  [{status:'UNAVAILABLE',reason:'different'},503,'BACKEND_ROUTE_UNAVAILABLE'],
+ ];
+ let calls=0;
+ const server=testServer({password:'website-fixture',radarKey:'backend-fixture',request:async()=>
+  Response.json(cases[calls++][0],{status:404,headers:{'X-Radar-Backend-Revision':revision}})
+ });
+ server.listen(0,'127.0.0.1');await once(server,'listening');
+ const origin='http://127.0.0.1:'+server.address().port;
+ const headers={Authorization:'Basic '+Buffer.from('reviewer:website-fixture').toString('base64'),Origin:origin,'Content-Type':'application/json','X-Radar-Scan':'1'};
+ try{
+  for(const [index,[,code,status]]of cases.entries()){
+   const response=await fetch(origin+'/api/radar/token-scan',{method:'POST',headers,body:JSON.stringify({chain:'solana',address:'ABCD'[index].repeat(43)})});
+   assert.equal(response.status,code);
+   assert.deepEqual(await response.json(),{status,backend_revision:revision});
+  }
+  assert.equal(calls,cases.length);
+ }finally{server.closeAllConnections();await new Promise(r=>server.close(r));}
+});

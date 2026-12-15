@@ -28,7 +28,10 @@
    }
    if(response.status===429){const n=Number(response.headers.get('Retry-After'));retryAt=Date.now()+(Number.isSafeInteger(n)&&n>0?n:60)*1000;status.textContent='The scan is rate limited. Cooldown is active; no automatic retry will run.';return;}
    if(!response.ok||data.status!=='OBSERVED'){
-    const messages={BACKEND_ROUTE_UNAVAILABLE:'The bounded scan endpoint is not deployed on the TEST research engine yet. Saved History remains available.',
+    const messages={
+     SCAN_MARKET_NOT_FOUND:'The market provider returned no indexed pool for this token on the selected network. No fresh observation was available.',
+     BACKEND_SCAN_DISABLED:'The TEST engine is configured to withhold fresh scans.',
+     BACKEND_ROUTE_UNAVAILABLE:'The bounded scan endpoint is not deployed on the TEST research engine yet. Saved History remains available.',
      BACKEND_AUTH_REQUIRED:'The gateway could not authenticate to the research engine.',BACKEND_TIMEOUT:'The engine scan timed out. No fresh observation is established.',
      SCAN_EVIDENCE_STALE:'The returned scan evidence is stale. No fresh result is shown.'};
     status.textContent=messages[data.status]||'Fresh scan unavailable. No old history has been presented as a fresh scan.';return;

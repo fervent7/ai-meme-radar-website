@@ -50,6 +50,21 @@ function bounded(promise,signal){
   Promise.resolve(promise).then(x=>{signal.removeEventListener('abort',abort);resolve(x);},e=>{signal.removeEventListener('abort',abort);reject(e);});
  });
 }
+async function readScanJson(response,signal,limit){
+ const reader=response.body?.getReader();
+ if(!reader)throw Error('BODY_MISSING');
+ const chunks=[];let size=0;
+ try{
+  for(;;){
+   const part=await bounded(reader.read(),signal);
+   if(part.done)break;
+   size+=part.value.length;
+   if(size>limit){void reader.cancel().catch(()=>{});throw Error('BODY_LIMIT');}
+   chunks.push(part.value);
+  }
+  return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+ }finally{reader.releaseLock();}
+}
 function createTokenScan({key,request=fetch,clock=Date.now,timeoutMs=50000}){
  if(!Number.isSafeInteger(timeoutMs)||timeoutMs<1||timeoutMs>50000)throw Error('INVALID_TIMEOUT');
  const pending=new Map(),cache=new Map();let until=0;
@@ -84,15 +99,34 @@ function createTokenScan({key,request=fetch,clock=Date.now,timeoutMs=50000}){
     try{
      const response=await bounded(request(ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json','X-Radar-Test-Key':key},
       body:JSON.stringify(target),redirect:'manual',signal}),signal);
+     const revision=response.headers.get('X-Radar-Backend-Revision');
+     const backendRevision=/^[a-f0-9]{40}$/.test(revision||'')?revision:null;
+     const report=status=>console.info(JSON.stringify({
+      event:'RADAR_TOKEN_SCAN_RESPONSE',upstream_http_status:response.status,backend_revision:backendRevision,status
+     }));
      if(!response.ok){
-      await response.body?.cancel();
-      if(response.status===429){const raw=response.headers.get('Retry-After')||'',n=/^\d+$/.test(raw)?Number(raw):Math.ceil((Date.parse(raw)-clock())/1000);const seconds=Number.isSafeInteger(n)&&n>0?n:60;until=clock()+seconds*1000;return{code:429,data:{status:'RETRY_LATER'},headers:{'Retry-After':String(seconds)}};}
-      return {code:response.status===504?504:503,data:{status:[401,403].includes(response.status)?'BACKEND_AUTH_REQUIRED':[404,405].includes(response.status)?'BACKEND_ROUTE_UNAVAILABLE':response.status===504?'BACKEND_TIMEOUT':'SCAN_UNAVAILABLE'}};
+      if(response.status===404){
+       let body;
+       try{body=await readScanJson(response,signal,2048);}catch(error){if(signal.aborted)throw error;}
+       if(body?.status==='UNAVAILABLE'&&body.reason==='not_found'){
+        report('SCAN_MARKET_NOT_FOUND');
+        return {code:404,data:{status:'SCAN_MARKET_NOT_FOUND',backend_revision:backendRevision}};
+       }
+       if(body?.status==='NOT_AVAILABLE'){
+        report('BACKEND_SCAN_DISABLED');
+        return {code:503,data:{status:'BACKEND_SCAN_DISABLED',backend_revision:backendRevision}};
+       }
+      }else{
+       await response.body?.cancel();
+      }
+      if(response.status===429){const raw=response.headers.get('Retry-After')||'',n=/^\d+$/.test(raw)?Number(raw):Math.ceil((Date.parse(raw)-clock())/1000);const seconds=Number.isSafeInteger(n)&&n>0?n:60;until=clock()+seconds*1000;report('RETRY_LATER');return{code:429,data:{status:'RETRY_LATER'},headers:{'Retry-After':String(seconds)}};}
+      const status=[401,403].includes(response.status)?'BACKEND_AUTH_REQUIRED':[404,405].includes(response.status)?'BACKEND_ROUTE_UNAVAILABLE':response.status===504?'BACKEND_TIMEOUT':'SCAN_UNAVAILABLE';
+      report(status);
+      return {code:response.status===504?504:503,data:{status,backend_revision:backendRevision}};
      }
-     const reader=response.body?.getReader();if(!reader)throw Error('BODY');const chunks=[];let size=0;
-     try{for(;;){const x=await bounded(reader.read(),signal);if(x.done)break;size+=x.value.length;if(size>262144){await reader.cancel();throw Error('BODY_LIMIT');}chunks.push(x.value);}}finally{reader.releaseLock();}
-     const data=projectScan(JSON.parse(Buffer.concat(chunks).toString('utf8')),target,clock());
-     const revision=response.headers.get('X-Radar-Backend-Revision');data.backend_revision=/^[a-f0-9]{40}$/.test(revision||'')?revision:null;
+     const data=projectScan(await readScanJson(response,signal,262144),target,clock());
+     data.backend_revision=backendRevision;
+     report('OBSERVED');
      return {code:200,data};
     }catch{return{code:signal.aborted?504:503,data:{status:signal.aborted?'BACKEND_TIMEOUT':'SCAN_EVIDENCE_UNAVAILABLE'}};}
    })());
