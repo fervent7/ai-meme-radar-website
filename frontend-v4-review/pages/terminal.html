@@ -33,12 +33,12 @@
 <a class="btn btn-primary" href="../pages/developers.html">API Access</a>
 </div>
 </div>
-</header><div class="preview-notice">DESIGN PREVIEW • Research capabilities in development. No live data, checkout or trading.</div>
+</header><div class="preview-notice">TEST research workspace · Request a bounded market scan or open saved observations with their original timestamps.</div>
 <section class="container">
 <div class="section-kicker">RESEARCH WORKSPACE</div>
 <h1>Research Terminal</h1>
 <section class="v4-gateway v4-saved-evidence v4-saved-holders" aria-label="Authenticated saved research">
-<p>Enter a token contract address. Automatically identify its saved liquidity pool and load saved research with original sources and timestamps.</p>
+<p>Enter a token contract address to scan it or open saved history. Radar selects the saved liquidity pool automatically.</p>
 <form class="v4form v4-address-search" id="savedHistoryForm" action="/research.html" method="get">
 <input type="hidden" name="source" value="saved"/>
 <input type="hidden" id="network" name="chain" value=""/>
@@ -54,7 +54,7 @@
 <a href="/research.html">Open the existing Research Terminal</a>
 </section>
 <script data-module="terminal" defer="" src="../js/workspace.js"></script>
-<div class="workspace"><aside class="card"><h3>Research tools</h3><a href="wallet.html">Wallet DNA</a><a href="holders.html">Holders &amp; buyers</a><a href="liquidity.html">Liquidity</a><a href="intelligence.html#risk-intel">Risk</a><a href="passport.html">Passport</a></aside><div class="card"><img alt="Conceptual wallet graph" class="module-art" src="../assets/wallet.svg"/></div><div class="card"><h3>Evidence coverage</h3><p>Automatic saved liquidity pool detection uses available historical records, not a current executable quote. Holder and buyer metrics depend on the evidence returned for each pool.</p></div></div><label class="demo-toggle"><input id="demoMode" type="checkbox"/> Show fictional example dataset</label><div class="toolbar">
+<div class="workspace"><aside class="card"><h3>Research tools</h3><a href="wallet.html">Wallet DNA</a><a href="holders.html">Holders &amp; buyers</a><a href="liquidity.html">Liquidity</a><a href="intelligence.html#risk-intel">Risk</a><a href="passport.html">Passport</a></aside><div class="card"><img alt="Conceptual wallet graph" class="module-art" src="../assets/wallet.svg"/></div><div class="card"><details><summary>Evidence coverage and limitations</summary><p>Automatic pool selection uses saved records. Holder and buyer metrics appear when the selected pool has supporting evidence.</p></details></div></div><label class="demo-toggle"><input id="demoMode" type="checkbox"/> Show fictional example dataset</label><div class="toolbar">
 <div class="chip-group" id="chainChips">
 <button class="chip active" data-v4-action="chain-ALL">ALL CHAINS</button>
 <button class="chip" data-v4-action="chain-SOL">SOLANA</button>
