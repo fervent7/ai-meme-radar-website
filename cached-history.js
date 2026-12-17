@@ -524,14 +524,18 @@
         }, 4000);
         const controller = new AbortController();
         const signal = controller.signal;
-        const timer = setTimeout(() => controller.abort(), walletOnly ? 28500 : 14500);
+        const timeoutMs = walletOnly ? 28500 : 14500;
+        const deadline = Date.now() + timeoutMs;
+        const timer = setTimeout(() => controller.abort(), timeoutMs);
         const loadSavedEvidence = () => fetch('/api/radar/onchain-history?' + query, {
           credentials: 'same-origin', cache: 'no-store', signal
         });
         try {
           let response = await loadSavedEvidence();
           clearTimeout(slowTimer);
-          if (walletOnly && response.status === 504 && !response.headers.has('Retry-After')) {
+          // Leave at least four seconds for the retry after its backoff.
+          if (walletOnly && response.status === 504 && !response.headers.has('Retry-After') &&
+              deadline - Date.now() >= 5500) {
             await response.body?.cancel();
             onchainMessage('Radar took too long to respond. Retrying saved history once…');
             await new Promise(resolve => setTimeout(resolve, 1500));
@@ -551,7 +555,7 @@
             return;
           }
           if (response.status === 504) {
-            onchainMessage('Radar on-chain history request timed out. Try again.');
+            onchainMessage('Radar timed out while loading saved evidence. Try again when the service is ready.');
             return;
           }
           if (response.status === 503) {
