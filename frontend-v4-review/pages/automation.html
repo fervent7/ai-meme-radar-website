@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Automation Studio — AI Meme Radar | Research Before Risk</title>
+<link href="../css/styles.css" rel="stylesheet"/>
+</head>
+<body>
+<header class="site-header">
+<div class="nav-inner">
+<a class="brand-link" href="../index.html">
+<img alt="AI Meme Radar Logo" src="/brand-wordmark.webp"/>
+</a>
+<button aria-controls="mainNav" aria-expanded="false" class="mobile-toggle" data-v4-action="menu">MENU ☰</button>
+<nav class="main-nav" id="mainNav"><a href="../index.html">Overview</a><a href="../pages/terminal.html">Research</a><a href="../pages/intelligence.html">Intelligence</a><a aria-current="page" class="active" href="../pages/automation.html">Automation</a><a href="../pages/developers.html">Developers</a><a href="../pages/pricing.html">Plans</a><a href="../pages/company.html">Company</a></nav>
+<div class="nav-cta">
+<a class="btn btn-primary" href="../pages/developers.html">API Access</a>
+</div>
+</div>
+</header><div class="preview-notice">DESIGN PREVIEW • Research capabilities in development. No live data, checkout or trading.</div>
+<main class="container v4 automation-studio">
+<div class="section-kicker">AUTOMATION STUDIO · SAVED EVIDENCE</div>
+<h1>Research monitoring workflows</h1>
+<p class="lead">Build a rule for an exact token and pool. Evaluate saved evidence from Solana, BNB Smart Chain, Base or Ethereum.</p>
+<form id="ruleForm">
+<section class="card studio-step">
+<h2>Choose the research target</h2>
+<div class="v4form">
+<label>Network<select id="ruleChain"><option value="solana">Solana</option><option value="bsc">BNB Smart Chain</option><option value="base">Base</option><option value="ethereum">Ethereum</option></select></label>
+<label>Token address<input id="ruleToken" required maxlength="44" autocomplete="off" spellcheck="false"></label>
+<label>Exact pool address<input id="rulePool" required maxlength="44" autocomplete="off" spellcheck="false"></label>
+</div>
+</section>
+<section class="card studio-step">
+<h2>Set evidence conditions</h2>
+<p>All conditions must match. Missing or stale evidence leaves the result incomplete.</p>
+<div id="ruleConditions" class="studio-conditions"></div>
+<button id="addCondition" class="btn" type="button">Add AND condition</button>
+</section>
+<section class="card studio-step">
+<h2>Evaluate and inspect the evidence</h2>
+<button id="evaluateRule" class="btn btn-primary" type="submit" disabled>Evaluate saved evidence</button>
+<p id="ruleStatus" role="status">Saved-evidence evaluation requires the authenticated TEST gateway.</p>
+<div id="ruleResult" class="studio-results"></div>
+<p>This preview evaluates the draft once. Alert scheduling and delivery are unavailable.</p>
+</section>
+</form>
+<p><a href="alerts.html">Open the local alert draft</a></p>
+</main>
+<footer class="site-footer">
+<div class="footer-grid">
+<div class="footer-col">
+<img alt="AI Meme Radar" src="/brand-wordmark.webp" class="v4-inline-7"/>
+<p class="v4-inline-8">
+          Multichain blockchain intelligence and forensic research infrastructure. Built for transparency, evidence verification, and disciplined risk evaluation.
+        </p>
+<p><a href="https://x.com/aimemeradar">X / @aimemeradar</a> · <a href="mailto:aimemeradar@gmail.com">Contact</a></p></div>
+<div class="footer-col">
+<h4>Intelligence Modules</h4>
+<ul>
+<li><a href="../pages/wallet.html">Wallet DNA Forensics</a></li>
+<li><a href="../pages/holders.html">Holder &amp; Buyer Verification</a></li>
+<li><a href="../pages/liquidity.html">Liquidity Intelligence</a></li>
+<li><a href="../pages/passport.html">Living Token Passport &amp; PVI</a></li>
+</ul>
+</div>
+<div class="footer-col">
+<h4>Platform &amp; Builders</h4>
+<ul>
+<li><a href="../pages/terminal.html">Research Terminal</a></li>
+<li><a href="../pages/automation.html">Automation Studio</a></li>
+<li><a href="../pages/developers.html">Developer API roadmap</a></li>
+<li><a href="../pages/pricing.html">Subscriptions &amp; Accounts</a></li>
+</ul>
+</div>
+<div class="footer-col">
+<h4>Governance &amp; Company</h4>
+<ul>
+<li><a href="../pages/company.html#methodology">Evidence Methodology</a></li>
+<li><a href="../pages/company.html#security">Zero-Custody Architecture</a></li>
+<li><a href="../pages/company.html#disclosures">Risk &amp; Regulatory Disclosures</a></li>
+<li><a href="../pages/company.html#contact">Enterprise &amp; Institutional Desk</a></li>
+</ul>
+</div>
+</div>
+<div class="footer-bottom">
+<span>© 2026 AI Meme Radar (aimemeradar.com). Research Before Risk.</span>
+<span>Informational blockchain analytics only. Not financial or investment advice.</span>
+</div>
+</footer>
+<script src="../js/app.js"></script>
+<script src="/config.js" defer></script>
+<script src="/automation.js" defer></script>
+</body>
+</html>

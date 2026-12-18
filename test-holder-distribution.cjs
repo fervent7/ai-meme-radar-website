@@ -1,0 +1,21 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict');
+const {validateSnapshot,percent,ownerAddress}=require('./holder-distribution.js'),{loadHistory}=require('./radar-history.cjs');
+const fixture=require('./test-fixtures/owner-balance-gateway-v1.json'),value=fixture.holder_observations[0].payload,target={chain:'solana',address:fixture.token_address,pool:fixture.pool_address};
+const run=data=>loadHistory(target,'fixture-backend',async()=>Response.json(data),true);
+test('actual Python producer contract reaches authenticated gateway projection without integer precision loss',async()=>{
+ const out=await run(fixture);assert.equal(out.status,'READY');const d=out.holders[0].owner_distribution;
+ assert.equal(d.status,'SAVED_RECONCILED');assert.equal(d.owners.length,25);assert.equal(d.owners[0].balance_raw,'9007199254740993');assert.equal(d.total_supply_raw,'9007199254741017');assert.equal(percent('1',d.total_supply_raw),'<0.01%');
+ assert.ok(d.owners.every(r=>ownerAddress(r.owner)));assert.equal(fixture.fixture_scope,'SYNTHETIC_CONTRACT_ONLY_NOT_CHAIN_OBSERVATION');
+});
+test('full count, exact supply, top10, positive balances, canonical owners and decimal encoding are mandatory',async()=>{
+ for(const change of [s=>s.balances.pop(),s=>s.balances[1].owner=s.balances[0].owner,s=>s.balances[0].balance_raw=9007199254740992,s=>s.balances[1].balance_raw='0',s=>s.balances[1].balance_raw='2',s=>s.balances[1].owner='B'.repeat(32),s=>s.schema_version=true,s=>s.encoding='float']){
+  const data=structuredClone(fixture);change(data.holder_observations[0].payload.owner_balance_snapshot);await assert.rejects(()=>run(data));
+ }
+ const d=structuredClone(value.owner_balance_snapshot);assert.throws(()=>validateSnapshot(d,value.total_supply_raw,25,'1'),/RECONCILIATION/);
+ assert.equal(ownerAddress('B'.repeat(32)),false);assert.equal(ownerAddress('0'.repeat(44)),false);
+});
+test('old records remain compatible but cannot reconstruct owner balances from aggregate counts',async()=>{
+ const data=structuredClone(fixture);delete data.holder_observations[0].payload.owner_balance_snapshot;
+ const out=await run(data);assert.equal(out.status,'READY');assert.equal(out.holders[0].owner_distribution.status,'UNAVAILABLE');assert.equal(out.holders[0].owner_distribution.owners,undefined);
+});
