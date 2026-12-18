@@ -404,12 +404,14 @@ body{background:#050a14}.nav-inner{max-width:1600px;gap:22px;padding:16px 3vw}.b
   min-width: 0; margin-top: 1rem; padding: clamp(.85rem, 3vw, 1.5rem);
   border: 1px solid #28556b; border-radius: 1rem; background: #0a1a2c;
 }
-.v4-saved-evidence :is(button, select), .v4-fictional-demo summary {
+.v4-saved-evidence :is(button, select), .v4-fictional-demo summary,
+.v4-saved-wallet #savedPoolSelect {
   max-width: 100%; min-height: 44px; margin: .25rem;
   padding: .5rem .75rem; border: 1px solid #33778e; border-radius: .5rem;
   background: #10243b; color: #b6f3ff; font: inherit; overflow-wrap: anywhere;
 }
-.v4-saved-evidence :is(button, select):focus-visible, .v4-fictional-demo summary:focus-visible {
+.v4-saved-evidence :is(button, select):focus-visible, .v4-fictional-demo summary:focus-visible,
+.v4-saved-wallet #savedPoolSelect:focus-visible {
   outline: 2px solid #76eaff; outline-offset: 3px;
 }
 .v4-saved-evidence button[aria-pressed="true"] { border-color: #51dfc7; color: #b8fff3; }
