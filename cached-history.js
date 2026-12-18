@@ -330,7 +330,9 @@
     for (const edge of graph.relationships) {
       const item=create('article');item.className='wallet-relationship-edge';cards.push([edge,item]);const owners=create('dl');
       for (const [label,value] of [['From owner address',edge.source_owner],['To owner address',edge.destination_owner],
-        ['Transferred base units (decimals unavailable)',edge.amount_raw],['Distinct saved instructions',String(edge.transfer_count)]]) {
+        ['Transferred base units (decimals unavailable)',edge.amount_raw],
+        ['Wallet share of total token supply', 'Unavailable for both owners. Requires verified owner balances and mint supply from the same finalized slot.'],
+        ['Distinct saved instructions',String(edge.transfer_count)]]) {
         const description = create('dd');
         if (label.endsWith('owner address')) description.append(solanaReference('address', value));
         else description.textContent = value;
