@@ -89,13 +89,25 @@
   if(Date.now()<retryAt){++generation;controller?.abort();state=null;host.replaceChildren();button.disabled=false;status.textContent='Saved-history cooldown remains active. Retry after '+Math.ceil((retryAt-Date.now())/1000)+' seconds.';return;}
   const run=++generation;controller?.abort();const activeController=new AbortController();controller=activeController;const signal=activeController.signal;
   state={run,seq,address,chain,pairs,targets:[],marketPending,savedPending:true,savedOK:false,savedOnly,preferredPool,marketStatus,savedStatus:'PENDING'};
-  const current=state;button.disabled=true;host.replaceChildren();status.textContent='Discovering exact chain and pool identities with bounded requests…';
-  const timer=setTimeout(()=>activeController.abort(),8500);
+  const current=state;button.disabled=true;host.replaceChildren();status.textContent=savedOnly?'Looking up saved pools. No fresh scan is running…':'Discovering exact chain and pool identities with bounded requests…';
+  const timer=setTimeout(()=>activeController.abort(),savedOnly?12000:8500);
   try{
    const url=chain?'/api/radar/history-pools?'+new URLSearchParams({chain,address}):'/api/radar/history-targets?'+new URLSearchParams({address});
-   const response=await fetch(url,{credentials:'same-origin',cache:'no-store',signal});
+   const options={credentials:'same-origin',cache:'no-store',signal};
+   let response=await fetch(url,options);
+   if(run!==generation)return;
+   if(signal.aborted)throw Error('Deadline exceeded');
+   if(savedOnly&&response.status===504&&!response.headers.get('Retry-After')){
+    status.textContent='Saved-pool lookup timed out. Retrying once without starting a scan…';
+    await response.body?.cancel().catch(()=>{});
+    await new Promise(resolve=>setTimeout(resolve,750));
+    if(run!==generation)return;
+    if(signal.aborted)throw Error('Deadline exceeded');
+    response=await fetch(url,options);
+   }
    if(run!==generation)return;
    if(response.status===429){const failure=await response.json().catch(()=>null);if(run!==generation)return;current.savedStatus='RETRY_LATER';const text=response.headers.get('Retry-After')||'',seconds=/^\d+$/.test(text)?Number(text):Math.ceil((Date.parse(text)-Date.now())/1000);retryAt=Date.now()+(Number.isSafeInteger(seconds)&&seconds>0?seconds:30)*1000;status.textContent='Saved-history service returned HTTP429. Retry after '+Math.ceil((retryAt-Date.now())/1000)+' seconds. Source: '+({GATEWAY_COOLDOWN:'gateway cooldown',RADAR_APPLICATION:'Radar application'}[failure?.diagnostic?.origin]||'upstream layer unconfirmed')+'.';return;}
+   if(response.status===504){current.savedStatus='BACKEND_TIMEOUT';status.textContent='Saved-pool lookup timed out. Try Saved History again. No fresh scan was started by this lookup.';return;}
    if(response.status===401||response.status===403){current.savedStatus='BACKEND_AUTH_REQUIRED';status.textContent='Sign in to the authenticated test gateway to read saved history.';return;}
    const data=await response.json();if(run!==generation)return;
    if(!response.ok||!['READY','EMPTY'].includes(data.status)){current.savedStatus='UNAVAILABLE';throw Error('Unavailable');}
