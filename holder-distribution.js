@@ -16,6 +16,18 @@ function validateSnapshot(snapshot,supplyRaw,count,topRaw){
  return {status:'SAVED_RECONCILED',total_supply_raw:supplyRaw,top_10_balance_raw:topRaw,owners};
 }
 function percent(value,supply){const n=raw(value),d=raw(supply);if(d<=0n||n>d)throw Error('INVALID_SHARE');if(n===0n)return '0%';if(n*10000n<d)return '<0.01%';return (Number((n*10000n+d/2n)/d)/100)+'% (rounded)';}
+function walletShares(holders,edge){
+ const rows=(holders||[]).filter(row=>row.verification==='VERIFIED'&&Number.isSafeInteger(row.slot)&&row.slot>0);
+ const slot=Math.max(...rows.map(row=>row.slot));
+ const latest=rows.filter(row=>row.slot===slot);
+ if(latest.length!==1||latest[0].owner_distribution?.status!=='SAVED_RECONCILED')return null;
+ const data=latest[0].owner_distribution;
+ function share(address){
+  const balance=data.owners.find(row=>row.owner===address);
+  return balance?percent(balance.balance_raw,data.total_supply_raw):'No positive balance recorded';
+ }
+ return 'Saved slot '+slot+' · From '+share(edge.source_owner)+' · To '+share(edge.destination_owner)+' · Snapshot balances may differ from balances at transfer time.';
+}
 function mount(container,history){
  const doc=container.ownerDocument,el=(tag,text)=>{const e=doc.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
  const host=el('section');host.className='holder-distribution-workspace';host.setAttribute('data-research-views','holders');host.setAttribute('aria-label','Saved owner balance distribution');host.append(el('h5','Owner balance distribution · saved mint snapshot'),el('p','Mint-wide owner addresses, not people or pool holders. Infrastructure/program/vault owners are included. Historical producer assertions; no independent current ownership, buyer growth or security clearance.'));
@@ -37,5 +49,5 @@ function mount(container,history){
  }
  previous.addEventListener('click',()=>{page--;selected=page*20;draw();});next.addEventListener('click',()=>{page++;selected=page*20;draw();});select.addEventListener('change',()=>{page=0;selected=0;draw();});container.append(host);draw();
 }
-const api={ownerAddress,validateSnapshot,percent,mount};if(typeof module==='object'&&module.exports)module.exports=api;else root.RadarHolderDistribution=api;
+const api={ownerAddress,validateSnapshot,percent,walletShares,mount};if(typeof module==='object'&&module.exports)module.exports=api;else root.RadarHolderDistribution=api;
 })(typeof window==='object'?window:globalThis);

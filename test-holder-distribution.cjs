@@ -19,3 +19,20 @@ test('old records remain compatible but cannot reconstruct owner balances from a
  const data=structuredClone(fixture);delete data.holder_observations[0].payload.owner_balance_snapshot;
  const out=await run(data);assert.equal(out.status,'READY');assert.equal(out.holders[0].owner_distribution.status,'UNAVAILABLE');assert.equal(out.holders[0].owner_distribution.owners,undefined);
 });
+test('Wallet DNA uses the latest unambiguous reconciled distribution, never transfer amounts',async()=>{
+ const {walletShares}=require('./holder-distribution.js');
+ const rows=(await run(fixture)).holders;
+ const owners=rows[0].owner_distribution.owners;
+ const edge={source_owner:owners[0].owner,destination_owner:owners[1].owner,amount_raw:'0'};
+ assert.match(walletShares(rows,edge),/Saved slot 123 .*From 100% .*To <0.01%/);
+ assert.equal(walletShares([...rows,...rows],edge),null);
+ assert.equal(walletShares([...rows,{verification:'VERIFIED',slot:124}],edge),null);
+});
+test('snapshot comparison must reconcile with the projected count and precede the observation',async()=>{
+ const data=structuredClone(fixture);
+ const c=data.holder_observations[0].payload.snapshot_comparison={
+   baseline_slot:100,baseline_holders:26,net_growth:-1,blockhash:fixture.token_address};
+ assert.equal((await run(data)).holders[0].comparison.net_growth,-1);
+ c.net_growth=1;await assert.rejects(()=>run(data));
+ c.net_growth=-1;c.baseline_slot=123;await assert.rejects(()=>run(data));
+});

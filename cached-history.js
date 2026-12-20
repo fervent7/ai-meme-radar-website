@@ -266,7 +266,7 @@
     return details;
   }
 
-  function walletRelationships(graph) {
+  function walletRelationships(graph,holders) {
     const section=create('section');section.className='wallet-relationships';
     section.setAttribute('data-research-views','wallet-dna');
     section.setAttribute('aria-label','Wallet DNA saved transfer relationships');
@@ -331,7 +331,7 @@
       const item=create('article');item.className='wallet-relationship-edge';cards.push([edge,item]);const owners=create('dl');
       for (const [label,value] of [['From owner address',edge.source_owner],['To owner address',edge.destination_owner],
         ['Transferred base units (decimals unavailable)',edge.amount_raw],
-        ['Wallet share of total token supply', 'Unavailable for both owners. Requires verified owner balances and mint supply from the same finalized slot.'],
+        ['Wallet share of total token supply', window.RadarHolderDistribution?.walletShares?.(holders,edge) || 'Unavailable for both owners. Requires verified owner balances and mint supply from the same finalized slot.'],
         ['Distinct saved instructions',String(edge.transfer_count)]]) {
         const description = create('dd');
         if (label.endsWith('owner address')) description.append(solanaReference('address', value));
@@ -425,11 +425,12 @@
   }
 
   function renderOnchain(panel, history) {
-    panel.append(walletRelationships(history.wallet_relationships));
+    panel.append(walletRelationships(history.wallet_relationships,history.holders));
     const evidenceSections = [
       ['Holder distribution', history.holders, sample => sample.holder_count +
         ' positive-balance owner addresses · Top 10 share of total mint supply ' + sample.concentration_pct +
-        '% · Legacy method v1; infrastructure owners are not excluded'],
+        '% · Legacy method v1; infrastructure owners are not excluded' +
+        (sample.comparison ? ' · Net change since slot '+sample.comparison.baseline_slot+' · '+sample.comparison.net_growth+' owner addresses' : '')],
       ['Classified swaps', history.swaps, sample => sample.direction +
         ' · Organic activity unverified · Transaction ' + sample.signature],
       ['Pool reserve history', history.reserves, sample => sample.vaults.map(vault => {

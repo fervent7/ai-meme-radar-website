@@ -276,7 +276,16 @@ function projectOnchain(data, target) {
     const supply = BigInt(raw(value.total_supply_raw));
     const top = BigInt(raw(value.top_10_balance_raw));
     if (supply <= 0n || top > supply) throw Error('Invalid holder concentration');
-    return { holder_count: value.holder_count, method_version: value.method_version,
+    const comparison=value.snapshot_comparison;
+    if(comparison!==undefined && (!Number.isSafeInteger(comparison?.baseline_slot) ||
+        comparison.baseline_slot<1 || comparison.baseline_slot>=value.slot ||
+        !Number.isSafeInteger(comparison.baseline_holders) || comparison.baseline_holders<0 ||
+        comparison.net_growth!==value.holder_count-comparison.baseline_holders ||
+        !ownerAddress(comparison.blockhash))) {
+      throw Error('Invalid snapshot comparison');
+    }
+    return { ...(comparison ? {comparison:{baseline_slot:comparison.baseline_slot,
+      net_growth:comparison.net_growth}} : {}), holder_count: value.holder_count, method_version: value.method_version,
       owner_distribution:validateSnapshot(value.owner_balance_snapshot,value.total_supply_raw,value.holder_count,value.top_10_balance_raw),
       supply_basis: 'total_mint_supply',
       concentration_pct: Number((top * 10000n + supply / 2n) / supply) / 100 };
