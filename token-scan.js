@@ -17,6 +17,7 @@
   }else label.hidden=true;
   if(Date.now()<retryAt){status.textContent='Scan cooldown active. Retry in '+Math.ceil((retryAt-Date.now())/1000)+' seconds.';return;}
   if(!root.RADAR_CACHED_HISTORY_ENABLED){status.textContent='Fresh research requires the authenticated TEST gateway.';return;}
+  root.RadarMintLookup?.(address,chain);
   pending=true;button.disabled=true;host.replaceChildren();host.setAttribute('aria-busy','true');status.textContent='Scanning through the research engine… market and holder lookups are bounded. This may take up to 50 seconds.';
   const control=new AbortController(),timer=setTimeout(()=>control.abort(),55000);
   try{

@@ -30,7 +30,7 @@
       slider.setAttribute('aria-valuetext',position.textContent);detail.replaceChildren();
       const money=value=>Number.isFinite(value)&&value>=0?formatUsd(value):'Unavailable';
       const holders=Number.isSafeInteger(row.holder_count)&&row.holder_count>=0?String(row.holder_count):'Unavailable';
-      for(const [label,value]of [['Original market time',row.observed_at_utc],['Market source',row.market_source||'Unavailable'],
+      for(const [label,value]of [['Historical market observation',row.observed_at_utc],['Market source',row.market_source||'Unavailable'],
         ['Reported liquidity',money(row.liquidity_usd)],['Reported five-minute volume',money(row.volume_5m_usd)],
         ['Saved verified holder count',holders],['Original holder lookup time',row.holder_observed_at_utc||'Unavailable']]){
         detail.append(create('dt',label),create('dd',value));
@@ -497,15 +497,21 @@
     const terminal=window.location?.pathname?.endsWith('/frontend-v4-review/pages/terminal.html');
     let finalized=null;
     function bindPassport(){
-      const summary=finalized&&window.RadarHolderDistribution?.finalizedSummary(finalized.holders);
+      const evidence=(chain==='solana'&&window.RadarMintHistory?.(token))||finalized;
+      const summary=evidence&&window.RadarHolderDistribution?.finalizedSummary(evidence.holders);
       for(const field of panel.querySelectorAll?.('.market-holder-metrics li:nth-child(-n+2), .market-holder-card')||[])field.hidden=!!summary;
       const passport=panel.querySelector?.('.selected-passport');
       if(!passport||!window.RadarHolderDistribution?.summaryPanel)return;
       passport.querySelector('.finalized-holders')?.remove();
-      if(finalized){
+      if(evidence){
         if(savedView==='passport')onchainPanel.querySelector('.finalized-holders')?.remove();
-        passport.append(window.RadarHolderDistribution.summaryPanel(finalized));
+        passport.append(window.RadarHolderDistribution.summaryPanel(evidence));
       }
+    }
+    if(chain==='solana'&&window.RadarMintHistory&&!window.RadarMintHistory(token)){
+      window.addEventListener('radar:mint-loaded',event=>{
+        if(card.isConnected&&event.detail===token)bindPassport();
+      },{once:true});
     }
     let onchainPanel;
     if (chain === 'solana' && (holderView || !savedView || savedView === 'liquidity')) {

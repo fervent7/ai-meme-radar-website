@@ -1,6 +1,6 @@
 'use strict';
 const {randomUUID,createHash}=require('node:crypto');
-const PATHS=new Set(['/api/research/risk-history','/api/research/onchain-history','/api/research/saved-targets']);
+const PATHS=new Set(['/api/research/holder-history','/api/research/risk-history','/api/research/onchain-history','/api/research/saved-targets']);
 const SHA=/^[a-f0-9]{40}$/;
 const ID=/^[a-f0-9-]{36}$/;
 function createHistoryTransport({request=fetch,clock=Date.now,cacheMs=3000,log=()=>{}}={}){
@@ -33,7 +33,7 @@ function createHistoryTransport({request=fetch,clock=Date.now,cacheMs=3000,log=(
     body=new TextDecoder('utf-8',{fatal:true}).decode(Buffer.concat(chunks,size));
     if(!response.ok){
      let failure;try{failure=JSON.parse(body);}catch{}
-     const allowed=url.pathname==='/api/research/onchain-history'?['ONCHAIN_JOURNAL_NOT_CONFIGURED','ONCHAIN_JOURNAL_UNAVAILABLE']:['SAVED_HISTORY_UNAVAILABLE'];
+     const allowed=['/api/research/holder-history','/api/research/onchain-history'].includes(url.pathname)?['ONCHAIN_JOURNAL_NOT_CONFIGURED','ONCHAIN_JOURNAL_UNAVAILABLE']:['SAVED_HISTORY_UNAVAILABLE'];
      body=allowed.includes(failure?.status)?JSON.stringify({status:failure.status}):'';
     }
    }else await response.body?.cancel();

@@ -85,6 +85,7 @@ function testServer({ password, radarKey, request, revision, billing=null, histo
   const loadSnapshot = createSnapshotLoader({ request });
   const scanToken = createTokenScan({key:radarKey,request});
   const rulePreview=createRulePreview({key:radarKey,request});
+  const ledgerRequest=createHistoryTransport({request,cacheMs:historyCacheMs,log:entry=>console.info(JSON.stringify(entry))});
   const historyRequest=createHistoryTransport({request,cacheMs:historyCacheMs,log:entry=>console.info(JSON.stringify(entry))});
   const commit = typeof revision === 'string' && /^[a-f0-9]{40}$/.test(revision) ? revision : null;
   const expected = digest('Basic ' + Buffer.from('reviewer:' + password).toString('base64'));
@@ -102,7 +103,7 @@ function testServer({ password, radarKey, request, revision, billing=null, histo
 
   return createServer(async (req, res) => {
     const send = (code, type, body, headers = {}) => {
-      res.writeHead(code, { ...TEST_HEADERS, 'Content-Type': type, ...headers });
+      res.writeHead(code, { ...TEST_HEADERS, 'X-Radar-Gateway-Revision':commit||'local', 'Content-Type': type, ...headers });
       res.end(req.method === 'HEAD' ? undefined : body);
     };
     const json = (code, body, headers) => send(code, 'application/json', JSON.stringify(body), headers);
@@ -142,13 +143,14 @@ function testServer({ password, radarKey, request, revision, billing=null, histo
         const code={READY:200,EMPTY:200,RETRY_LATER:429,BACKEND_TIMEOUT:504}[result.status]??503;
         return json(code,result,code===429?{'Retry-After':String(result.retry_after_seconds)}:undefined);
       }
-      const onchain = url.pathname === '/api/radar/onchain-history';
+      const ledger = url.pathname === '/api/radar/holder-history';
+      const onchain = ledger || url.pathname === '/api/radar/onchain-history';
       const index=url.pathname==='/api/radar/history-pools';
       if (index || onchain || url.pathname === '/api/radar/history') {
         if (req.method !== 'GET') return json(405, { status: 'METHOD_NOT_ALLOWED' });
-        const target = index?readAsset(url.searchParams):readTarget(url.searchParams);
+        const target = (index||ledger)?readAsset(url.searchParams):readTarget(url.searchParams);
         if (!target || (onchain && target.chain !== 'solana')) return json(400, { status: 'INVALID_TARGET' });
-        const history = await loadHistory(target, radarKey, historyRequest, onchain, index);
+        const history = await loadHistory(target, radarKey, ledger?ledgerRequest:historyRequest, onchain, index);
         const code = {
           READY: 200, EMPTY: 200, RETRY_LATER: 429, BACKEND_TIMEOUT: 504
         }[history.status] ?? 503;

@@ -40,7 +40,7 @@
    card.dataset.chain=choice.chain;card.dataset.token=current.address;card.dataset.pool=selected.pool_address;
    card.append(element('h3','Saved token research'),element('p',choice.chain+' · Token '+current.address));
    card.append(element('p',choice.reason==='HISTORICAL_REPORTED_LIQUIDITY'?'Automatically selected using the highest available saved, provider-reported liquidity. Historical liquidity is not current or executable liquidity.':choice.reason==='EXACT_SAVED_TARGET'?'Loaded the exact saved report identity from this bookmark.':'Liquidity ranking unavailable. Automatically selected the most recent eligible saved context; liquidity remains unverified.'));
-   if(selected.observed_at_utc)card.append(element('p','Original saved metadata time: '+selected.observed_at_utc));
+   if(selected.observed_at_utc)card.append(element('p','Historical market observation · Original saved metadata time: '+selected.observed_at_utc));
    if(selected.saved_window)card.append(element('p','Returned saved window: '+selected.saved_window.observations+' observations · '+selected.saved_window.first+' → '+selected.saved_window.last+'. This cache window is not the total database history.'));
    host.append(card);
    root.RadarCachedHistory?.mount(card,{auto:current.savedOK&&selected.saved});
@@ -66,7 +66,7 @@
    const selected=choice.pools.find(x=>M.same(choice.chain,x.pool_address,select.value));if(!selected)return;
    const card=element('article');card.className='research-pool selected-evidence-context';card.dataset.chain=choice.chain;card.dataset.token=current.address;card.dataset.pool=selected.pool_address;
    card.append(element('h3','Selected evidence context'),element('p',choice.chain+' · Token '+current.address+' · Pool '+selected.pool_address),element('p','Available liquidity is provider-reported and may be historical. Unknown is not zero. Saved windows do not establish current holders, buyer growth, security or a passport.'));
-   if(selected.observed_at_utc)card.append(element('p','Original saved metadata time: '+selected.observed_at_utc));
+   if(selected.observed_at_utc)card.append(element('p','Historical market observation · Original saved metadata time: '+selected.observed_at_utc));
    if(selected.saved_window)card.append(element('p','Returned saved window: '+selected.saved_window.observations+' observations · '+selected.saved_window.first+' → '+selected.saved_window.last+'. This cache window is not the total database history.'));
    detail.replaceChildren(card);
    if(!selected.saved)card.append(element('p',current.savedOK?'No returned saved observations match this exact pool. An indexed listing is not saved evidence.':'Saved evidence could not be checked for this pool; it is not labelled empty.'));
@@ -79,9 +79,52 @@
   select.addEventListener('change',()=>{const query=new URLSearchParams({source:current.savedOnly?'saved':'unified',chain:choice.chain,address:current.address,pool:select.value});root.history.replaceState(null,'',root.location.pathname+'?'+query+(root.location.hash||''));current.preferredPool=select.value;show();});
   show();
  }
+ // A mint is sufficient for owner balances, even when no pool is indexed.
+ let ledger;
+ function clearLedger(){ledger?.abort();ledger=null;doc.getElementById('mintLedger')?.remove();}
+ async function lookupMint(address,chain){
+  clearLedger();
+  const D=root.RadarHolderDistribution;
+  if(!root.RADAR_CACHED_HISTORY_ENABLED||!D?.ownerAddress(address)||(chain&&chain!=='solana')||
+     host.dataset?.researchScope==='monitor'||(savedView&&savedView!=='passport'))return;
+  const control=ledger=new AbortController();
+  control.address=address;
+  const box=element('section');box.id='mintLedger';
+  box.setAttribute('data-research-views','overview holders wallet-dna passport');
+  const message=element('p','Reading finalized mint evidence…');
+  box.append(element('h3','Holder intelligence · Solana'),element('p',address),
+   element('p','Research executed · '+new Date().toISOString()),message);
+  host.before(box);
+  const timeout=setTimeout(()=>control.abort(),30000);
+  try{
+   const url='/api/radar/holder-history?'+new URLSearchParams({chain:'solana',address});
+   const response=await fetch(url,{credentials:'same-origin',cache:'no-store',signal:control.signal});
+   const data=await response.json();
+   if(control!==ledger)return;
+   if(!response.ok||data.chain!=='solana'||data.token_address!==address||data.status!=='READY')throw Error();
+   const summary=D.finalizedSummary(data.holders);
+   if(!summary)throw Error();
+   message.textContent='Finalized observation · '+summary.blockTime+' · Independent of market indexing';
+   const details=element('details');
+   details.append(element('summary','Inspect '+summary.count+' wallets, token accounts, balances and supply shares'));
+   D.mount(details,data);
+   details.querySelector('.holder-distribution-workspace').removeAttribute('data-research-views');
+   box.append(D.summaryPanel(data),details);
+   box.dataset.ready='true';
+   control.data=data;
+   root.dispatchEvent(new CustomEvent('radar:mint-loaded',{detail:address}));
+  }catch{
+   if(control===ledger)message.textContent='Finalized mint evidence unavailable. No zero balance inferred.';
+  }finally{clearTimeout(timeout);}
+ }
+ root.RadarMintLookup=lookupMint;
+ root.RadarMintHistory=address=>ledger?.address===address?ledger.data:null;
+ doc.getElementById('address')?.addEventListener?.('input',clearLedger);
+ doc.getElementById('network')?.addEventListener?.('change',clearLedger);
  async function begin({address,chain='',seq=null,pairs=[],marketPending=false,savedOnly=true,preferredPool=null,marketStatus='READY'}){
   if(!root.RADAR_CACHED_HISTORY_ENABLED){status.textContent='Saved research requires the authenticated test gateway.';return;}
   chain=M.canonical(chain);
+  lookupMint(address,chain);
   if(solanaOnly&&chain!=='solana'){status.textContent='Select Solana for this saved evidence workspace.';return;}
   if(!M.CHAINS.some(c=>M.valid(c,address))||(chain&&!M.CHAINS.includes(chain))){status.textContent='Enter an exact supported token address or choose a supported network.';return;}
   if(chain&&!M.valid(chain,address)){status.textContent='Address format does not match the selected network.';return;}
@@ -143,6 +186,7 @@
   const walletPool=doc.getElementById('walletPool');
   if(walletOnly&&walletPool&&preferredPool){
    walletPool.value=preferredPool;
+   lookupMint(address,chain);
    if(!root.RADAR_CACHED_HISTORY_ENABLED){status.textContent='Saved research requires the authenticated test gateway.';return;}
    if(chain!=='solana'||!M.valid('solana',address)||!M.valid('solana',preferredPool)){
     status.textContent='Enter an exact Solana mint and pool address.';return;

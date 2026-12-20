@@ -531,3 +531,8 @@ body{background:#050a14}.nav-inner{max-width:1600px;gap:22px;padding:16px 3vw}.b
 .holder-distribution-workspace td button { white-space:normal; overflow-wrap:anywhere; text-align:left; }
 .holder-distribution-workspace td:first-child { min-width:12rem; }
 .distribution-owner-detail { padding:.85rem; border-inline-start:3px solid #51dfc7; }
+#mintLedger { margin:1rem 0; padding:1rem; color:#e7f6ff; background:#0b1824; border:1px solid #335968; border-radius:1rem; min-width:0; overflow-wrap:anywhere; }
+#mintLedger summary { cursor:pointer; color:#74e9cf; font-weight:700; }
+#mintLedger select { max-width:100%; }
+#mintLedger .evidence-table-scroll { overflow:auto; max-width:100%; }
+#mintLedger[data-ready] ~ #savedHistoryResults :is(.market-holder-card,.market-holder-metrics li:nth-child(-n+2)) {display:none}

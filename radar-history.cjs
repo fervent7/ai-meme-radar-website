@@ -290,6 +290,8 @@ function projectOnchain(data, target) {
       supply_basis: 'total_mint_supply',
       concentration_pct: Number((top * 10000n + supply / 2n) / supply) / 100 };
   });
+  if (target.pool === undefined) return {status: holders.length?'READY':'EMPTY',
+    chain:'solana',token_address:target.address,holders};
   const swaps = projectRows(data.swaps, 'pool_swaps', target.pool, (value, ref) => {
     if (!['BUY', 'SELL'].includes(value.direction) || typeof ref !== 'string' ||
         !/^[1-9A-HJ-NP-Za-km-z]{64,88}$/.test(ref)) throw Error('Invalid swap evidence');
@@ -372,8 +374,9 @@ function projectOnchain(data, target) {
 }
 
 async function loadHistory(target, key, request = fetch, onchain = false, index = false) {
-  const upstream = new URL(onchain ? ONCHAIN_URL : HISTORY_URL);
-  upstream.search = new URLSearchParams(onchain ? { address: target.address, pool: target.pool }
+  const mintOnly = onchain && target.pool === undefined;
+  const upstream = new URL(mintOnly ? new URL('/api/research/holder-history', HISTORY_URL) : onchain ? ONCHAIN_URL : HISTORY_URL);
+  upstream.search = new URLSearchParams(mintOnly ? {address:target.address} : onchain ? { address: target.address, pool: target.pool }
     : { chain: target.chain, address: target.address });
   // Allow the isolated saved journal time to answer during Radar startup.
   const signal = AbortSignal.timeout(index ? 16000 : onchain ? 12000 : 6500);

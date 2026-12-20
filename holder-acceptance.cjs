@@ -37,6 +37,8 @@ function run(server,env){
  if(!['ai-meme-radar-website-review-test','ai-meme-radar-research-gateway-test'].includes(env.RENDER_SERVICE_NAME)
     ||!/^[a-f0-9]{40}$/.test(env.RENDER_GIT_COMMIT||'')||env.RENDER_GIT_COMMIT!==env.HOLDER_ACCEPTANCE_REVISION
     ||!(Number(env.HOLDER_ACCEPTANCE_UNTIL)>Date.now()/1000&&Number(env.HOLDER_ACCEPTANCE_UNTIL)<=Date.now()/1000+1800))return;
+ if(env.RENDER_SERVICE_NAME==="ai-meme-radar-research-gateway-test")
+  require("./desktop-acceptance.cjs").desktop({address,pool,password:env.RADAR_WEBSITE_TEST_PASSWORD,revision:env.RENDER_GIT_COMMIT,port:server.address().port}).catch(()=>console.warn("V4_DESKTOP held"));
  verify(server.address().port,env.RADAR_WEBSITE_TEST_PASSWORD)
   .then(result=>console.info('V4_HOLDER_ACCEPTANCE',JSON.stringify(result)))
   .catch(()=>console.warn('V4_HOLDER_ACCEPTANCE held'));

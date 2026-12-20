@@ -53,7 +53,7 @@ const server=testServer({
           liquidity_source:'HISTORICAL_DEXSCREENER_REPORTED',latest_observed_at_utc:times.at(-1)}],
         security_clearance:false,transaction_authorized:false});
     }
-    if(url.pathname==='/api/research/onchain-history') {
+    if(['/api/research/holder-history','/api/research/onchain-history'].includes(url.pathname)) {
       if (url.searchParams.get('address') === address) {
         const sample = require('./test-fixtures/reserve-gateway-v1.json');
         const payload=JSON.parse(JSON.stringify(sample)
@@ -62,6 +62,7 @@ const server=testServer({
         holder.token_address=address;
         holder.payload.snapshot_comparison={baseline_slot:93,baseline_holders:26,net_growth:-1,blockhash:pool};
         payload.holder_observations=[holder];
+        if(url.pathname==='/api/research/holder-history')return Response.json({chain,token_address:address,holder_observations:[holder]});
         return Response.json(payload);
       }
       return Response.json(require('./test-fixtures/wallet_relationships_gateway_v1.json'));
@@ -104,6 +105,20 @@ try:
             requests = []
             page.on("request", lambda request: requests.append(urlparse(request.url).path))
             terminal = "/frontend-v4-review/pages/terminal.html"
+            page.goto(origin + "/research.html")
+            page.route("**/api/radar/history-targets?*", lambda r: r.fulfill(json={"status":"EMPTY","asset_address":MINT_ADDRESS,"targets":[]}))
+            page.locator("#address").fill(MINT_ADDRESS)
+            page.locator("#savedHistorySearch").click()
+            for tab in ("overview","holders","wallet-dna","passport"):
+                page.locator("#research-tab-"+tab).click()
+                expect(page.locator("#mintLedger .holder-metrics")).to_be_visible()
+                expect(page.locator("#mintLedger")).to_contain_text("-1 (-3.85%)")
+            page.locator("#mintLedger summary").click()
+            expect(page.locator("#mintLedger tbody tr").first).to_be_visible()
+            page.locator("#address").fill("")
+            expect(page.locator("#mintLedger")).to_have_count(0)
+            page.unroute("**/api/radar/history-targets?*")
+            requests.clear()
             page.goto(origin + terminal)
             expect(page.get_by_role("heading", name="Research Terminal", exact=True)).to_be_visible()
             assert not any(path.startswith("/api/") for path in requests), requests
@@ -116,7 +131,7 @@ try:
             expect(page.locator(".selected-passport .finalized-holders")).to_contain_text("-1 (-3.85%)")
             assert urlparse(page.url).path == terminal
             assert set(path for path in requests if path.startswith("/api/")) == {
-                "/api/radar/history-targets", "/api/radar/history", "/api/radar/onchain-history"
+                "/api/radar/history-targets", "/api/radar/history", "/api/radar/onchain-history", "/api/radar/holder-history"
             }, requests
             assert not external, external
             requests.clear()
@@ -124,9 +139,9 @@ try:
             page.get_by_label("Token address").fill(MINT_ADDRESS)
             page.get_by_role("button", name="Find saved pools").click()
             expect(page.locator("#savedPoolSelect")).to_have_value(POOL)
-            expect(page.locator(".finalized-holders")).to_contain_text("-1 (-3.85%)")
-            expect(page.locator(".holder-distribution-workspace tbody tr")).to_have_count(20)
-            expect(page.locator(".distribution-owner-detail")).to_contain_text("9007199254740993")
+            expect(page.locator("#mintLedger .finalized-holders")).to_contain_text("-1 (-3.85%)")
+            expect(page.locator("#mintLedger .holder-distribution-workspace tbody tr")).to_have_count(20)
+            expect(page.locator("#mintLedger .distribution-owner-detail")).to_contain_text("9007199254740993")
             chart = page.locator(".saved-holder-workspace")
             expect(chart.locator("svg circle")).to_have_count(2)
             expect(chart).to_contain_text("INCREASING")
@@ -141,7 +156,7 @@ try:
             assert urlparse(page.url).path == ROUTE
             assert page.evaluate("document.documentElement.scrollWidth === innerWidth")
             api_calls = [path for path in requests if path.startswith("/api/")]
-            assert set(api_calls) == {"/api/radar/history-pools", "/api/radar/history", "/api/radar/onchain-history"}, api_calls
+            assert set(api_calls) == {"/api/radar/history-pools", "/api/radar/history", "/api/radar/onchain-history", "/api/radar/holder-history"}, api_calls
             assert not external, external
             page.evaluate("""() => {
               const banner = document.createElement('p');
@@ -175,7 +190,7 @@ try:
                 else:
                     if view == "passport":
                         expect(page.locator(".selected-passport .finalized-holders")).to_contain_text("-1 (-3.85%)")
-                        expect(page.locator(".finalized-holders")).to_have_count(1)
+                        expect(page.locator("#mintLedger .finalized-holders")).to_have_count(1)
                     region = "Selected PVI evidence inputs" if view == "pvi" else "Selected token passport evidence"
                     expect(page.get_by_role("region", name=region)).to_be_visible()
                     page.get_by_label("Passport saved observation").select_option(index=0)
@@ -183,6 +198,8 @@ try:
                     expect(page.get_by_text("INCOMPLETE · PVI NOT ISSUED", exact=True)).to_be_visible()
                 api_calls = [path for path in requests if path.startswith("/api/")]
                 expected = {"/api/radar/history-pools", "/api/radar/history"}
+                if view == "passport":
+                    expected.add("/api/radar/holder-history")
                 if view in ("liquidity","passport"):
                     expected.add("/api/radar/onchain-history")
                 assert set(api_calls) == expected and len(api_calls) == len(expected), api_calls
