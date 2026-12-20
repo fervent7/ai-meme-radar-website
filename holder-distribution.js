@@ -53,6 +53,40 @@ function classifyDistribution(data,proof,slot){
  return {...data,owners,groups,ordinary_count:unresolved?null:ordinary,
   ordinary_top_raw:unresolved?null:String(top),totals:Object.fromEntries([...totals].map(([k,v])=>[k,String(v)]))};
 }
+function finalizedSummary(holders){
+ const rows=holders.filter(r=>r.verification==='VERIFIED').sort((a,b)=>b.slot-a.slot);
+ const latest=rows[0];
+ if(!latest||rows[1]?.slot===latest.slot||latest.owner_distribution?.status!=='SAVED_RECONCILED')return null;
+ const d=latest.owner_distribution,c=latest.comparison;
+ const share=n=>n==null?null:percent(n,d.total_supply_raw);
+ const baseline=c?latest.holder_count-c.net_growth:null;
+ return {slot:latest.slot,blockTime:latest.block_time_utc,source:latest.source,count:latest.holder_count,
+  baseline,baselineSlot:c?.baseline_slot,delta:c?.net_growth,
+  growth:baseline>0?(100*c.net_growth/baseline).toFixed(2)+'%':null,
+  supply:d.total_supply_raw,top:share(d.top_10_balance_raw),pool:share(d.totals?.liquidity_pool),
+  unknown:share(d.totals?.unknown),ordinary:share(d.ordinary_top_raw),owners:d.owners.length};
+}
+function summaryPanel(history){
+ const s=finalizedSummary(history.holders);
+ const panel=document.createElement('section');
+ panel.className='finalized-holders';
+ panel.setAttribute('aria-label','Finalized holder intelligence');
+ panel.setAttribute('data-research-views','holders passport wallet-dna overview');
+ function add(tag,value){const el=document.createElement(tag);el.textContent=value;panel.append(el);return el;}
+ add('h5','Finalized holder intelligence');
+ if(!s){add('p','No unambiguous reconciled distribution for the latest saved slot.');return panel;}
+ add('p','Slot '+s.slot+' · '+s.blockTime+' · '+s.source);
+ const grid=add('div','');grid.className='holder-metrics';
+ for(const [name,value] of [
+  ['Positive owners',s.count],['Holder growth',s.delta==null?'Unavailable':(s.delta>0?'+':'')+s.delta+(s.growth?' ('+s.growth+')':'')],
+  ['Raw top 10',s.top],['Liquidity pool',s.pool],['Unclassified',s.unknown],['Ordinary top 10',s.ordinary||'Withheld']]){
+  const cell=document.createElement('div'),label=document.createElement('span'),number=document.createElement('strong');
+  label.textContent=name;number.textContent=value??'Unavailable';cell.append(label,number);grid.append(cell);
+ }
+ if(s.baseline!==null)add('p','Baseline '+s.baseline+' owners at slot '+s.baselineSlot+' → '+s.count+' at slot '+s.slot+'. Net change between snapshots.');
+ add('p','Total mint supply · '+s.supply+' raw units. Saved evidence only. No live clearance or PVI issuance.');
+ return panel;
+}
 function walletShares(holders,edge){
  const rows=(holders||[]).filter(row=>row.verification==='VERIFIED'&&Number.isSafeInteger(row.slot)&&row.slot>0);
  const slot=Math.max(...rows.map(row=>row.slot));
@@ -68,7 +102,7 @@ function walletShares(holders,edge){
 function mount(container,history){
  const doc=container.ownerDocument,el=(tag,text)=>{const e=doc.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
  const host=el('section');host.className='holder-distribution-workspace';host.setAttribute('data-research-views','holders');host.setAttribute('aria-label','Saved owner balance distribution');host.append(el('h5','Owner balance distribution · saved mint snapshot'),el('p','Mint-wide owner addresses, not people or pool holders. Infrastructure/program/vault owners are included. Historical producer assertions; no independent current ownership, buyer growth or security clearance.'));
- const available=(history.holders||[]).filter(r=>r.verification==='VERIFIED'&&r.owner_distribution?.status==='SAVED_RECONCILED');
+ const available=(history.holders||[]).filter(r=>r.verification==='VERIFIED'&&r.owner_distribution?.status==='SAVED_RECONCILED').sort((a,b)=>b.slot-a.slot);
  if(!available.length){host.append(el('strong','Distribution unavailable: no exact complete owner balance snapshot supplied. Legacy counts or top-10 summaries cannot reconstruct it.'));container.append(host);return;}
  const label=el('label','Snapshot to inspect'),select=el('select');select.setAttribute('aria-label','Owner distribution snapshot');available.forEach((r,i)=>{const o=el('option','Slot '+r.slot+' · '+r.block_time_utc);o.value=String(i);select.append(o);});label.append(select);host.append(label);
  const source=el('p'),chart=el('div'),controls=el('div'),previous=el('button','Previous owners'),next=el('button','Next owners'),pager=el('p');previous.type=next.type='button';controls.append(previous,next,pager);host.append(source,chart,controls);
@@ -100,5 +134,5 @@ function mount(container,history){
  }
  previous.addEventListener('click',()=>{page--;selected=page*20;draw();});next.addEventListener('click',()=>{page++;selected=page*20;draw();});select.addEventListener('change',()=>{page=0;selected=0;draw();});container.append(host);draw();
 }
-const api={ownerAddress,validateSnapshot,classifyDistribution,percent,walletShares,mount};if(typeof module==='object'&&module.exports)module.exports=api;else root.RadarHolderDistribution=api;
+const api={finalizedSummary,summaryPanel,ownerAddress,validateSnapshot,classifyDistribution,percent,walletShares,mount};if(typeof module==='object'&&module.exports)module.exports=api;else root.RadarHolderDistribution=api;
 })(typeof window==='object'?window:globalThis);

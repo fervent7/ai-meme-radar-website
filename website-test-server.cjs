@@ -55,6 +55,7 @@ const RELEASE_FILES = [
   `/${FRONTEND_REVIEW}/pages/wallet.html`,
   `/${FRONTEND_REVIEW}/pages/holders.html`,
   `/${FRONTEND_REVIEW}/css/styles.css`,
+  '/holder-distribution.js', `/${FRONTEND_REVIEW}/pages/passport.html`,
   '/cached-history.js', '/saved-history-search.js', '/wallet-network.js'
 ];
 
@@ -179,7 +180,7 @@ if (require.main === module) {
     radarKey: process.env.RADAR_TEST_ACCESS_KEY,
     revision: process.env.RENDER_GIT_COMMIT
   });
-  server.listen(Number(process.env.PORT) || 10000, '0.0.0.0');
+  server.listen(Number(process.env.PORT) || 10000, '0.0.0.0',()=>require('./holder-acceptance.cjs').run(server,process.env));
 }
 
 module.exports = { testServer };

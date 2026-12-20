@@ -56,8 +56,13 @@ const server=testServer({
     if(url.pathname==='/api/research/onchain-history') {
       if (url.searchParams.get('address') === address) {
         const sample = require('./test-fixtures/reserve-gateway-v1.json');
-        return Response.json(JSON.parse(JSON.stringify(sample)
-          .replaceAll(sample.token_address, address).replaceAll(sample.pool_address, pool)));
+        const payload=JSON.parse(JSON.stringify(sample)
+          .replaceAll(sample.token_address, address).replaceAll(sample.pool_address, pool));
+        const holder=structuredClone(require('./test-fixtures/owner-balance-gateway-v1.json').holder_observations[0]);
+        holder.token_address=address;
+        holder.payload.snapshot_comparison={baseline_slot:93,baseline_holders:26,net_growth:-1,blockhash:pool};
+        payload.holder_observations=[holder];
+        return Response.json(payload);
       }
       return Response.json(require('./test-fixtures/wallet_relationships_gateway_v1.json'));
     }
@@ -108,9 +113,10 @@ try:
             expect(page.locator(".selected-evidence-context")).to_have_attribute("data-pool", POOL)
             expect(page.locator("#savedHistoryResults")).to_contain_text("Saved observations loaded.")
             expect(page.locator("#savedHistoryResults")).to_contain_text("Original saved metadata time:")
+            expect(page.locator(".selected-passport .finalized-holders")).to_contain_text("-1 (-3.85%)")
             assert urlparse(page.url).path == terminal
             assert set(path for path in requests if path.startswith("/api/")) == {
-                "/api/radar/history-targets", "/api/radar/history"
+                "/api/radar/history-targets", "/api/radar/history", "/api/radar/onchain-history"
             }, requests
             assert not external, external
             requests.clear()
@@ -118,6 +124,9 @@ try:
             page.get_by_label("Token address").fill(MINT_ADDRESS)
             page.get_by_role("button", name="Find saved pools").click()
             expect(page.locator("#savedPoolSelect")).to_have_value(POOL)
+            expect(page.locator(".finalized-holders")).to_contain_text("-1 (-3.85%)")
+            expect(page.locator(".holder-distribution-workspace tbody tr")).to_have_count(20)
+            expect(page.locator(".distribution-owner-detail")).to_contain_text("9007199254740993")
             chart = page.locator(".saved-holder-workspace")
             expect(chart.locator("svg circle")).to_have_count(2)
             expect(chart).to_contain_text("INCREASING")
@@ -132,7 +141,7 @@ try:
             assert urlparse(page.url).path == ROUTE
             assert page.evaluate("document.documentElement.scrollWidth === innerWidth")
             api_calls = [path for path in requests if path.startswith("/api/")]
-            assert set(api_calls) == {"/api/radar/history-pools", "/api/radar/history"}, api_calls
+            assert set(api_calls) == {"/api/radar/history-pools", "/api/radar/history", "/api/radar/onchain-history"}, api_calls
             assert not external, external
             page.evaluate("""() => {
               const banner = document.createElement('p');
@@ -164,6 +173,9 @@ try:
                     risk.get_by_role("button", name="Contract security and sellability · UNAVAILABLE").click()
                     expect(risk.get_by_role("region", name="Risk finding detail")).to_contain_text("UNAVAILABLE")
                 else:
+                    if view == "passport":
+                        expect(page.locator(".selected-passport .finalized-holders")).to_contain_text("-1 (-3.85%)")
+                        expect(page.locator(".finalized-holders")).to_have_count(1)
                     region = "Selected PVI evidence inputs" if view == "pvi" else "Selected token passport evidence"
                     expect(page.get_by_role("region", name=region)).to_be_visible()
                     page.get_by_label("Passport saved observation").select_option(index=0)
@@ -171,7 +183,7 @@ try:
                     expect(page.get_by_text("INCOMPLETE · PVI NOT ISSUED", exact=True)).to_be_visible()
                 api_calls = [path for path in requests if path.startswith("/api/")]
                 expected = {"/api/radar/history-pools", "/api/radar/history"}
-                if view == "liquidity":
+                if view in ("liquidity","passport"):
                     expected.add("/api/radar/onchain-history")
                 assert set(api_calls) == expected and len(api_calls) == len(expected), api_calls
                 assert not external, external

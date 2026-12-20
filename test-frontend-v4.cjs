@@ -48,7 +48,7 @@ test('V4 serves authenticated pages and assets with links to existing research v
   assert.deepEqual(filePaths, [
     '/automation.js', '/cached-history.js', prefix + '/css/styles.css',
     prefix + '/pages/automation.html', prefix + '/pages/holders.html',
-    prefix + '/pages/monitor.html', prefix + '/pages/pvi.html', prefix + '/pages/terminal.html', prefix + '/pages/wallet.html', '/saved-history-search.js', '/wallet-network.js'
+    prefix + '/pages/monitor.html', prefix + '/pages/passport.html', prefix + '/pages/pvi.html', prefix + '/pages/terminal.html', prefix + '/pages/wallet.html', '/holder-distribution.js', '/saved-history-search.js', '/wallet-network.js'
   ]);
   for (const asset of filePaths) {
     const response = await get(asset);
@@ -332,7 +332,7 @@ test('V4 holders loads only exact saved pool observations and lets the reader in
   assert.deepEqual(requests.map(url => new URL(url, origin).pathname), ['/api/radar/history-pools', '/api/radar/history']);
   assert.equal(new URL(requests[1], origin).searchParams.get('pool'), pool);
   assert.equal(upstream.length, 2);
-  assert.equal(find(host, node => node.textContent === 'Load finalized on-chain evidence'), undefined);
+  assert.ok(find(host, node => node.textContent === 'Load finalized on-chain evidence'));
   const latest = find(host, node => node.tag === 'button' && node.textContent === times[2]);
   assert.ok(latest);
   latest.click();

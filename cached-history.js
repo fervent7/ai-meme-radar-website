@@ -65,6 +65,7 @@
     ];
     for (const [label, state, detail] of rows) {
       const card = create('article');
+      if(label==='Holder evidence')card.className='market-holder-card';
       card.append(create('h6', label), create('strong', state), create('p', detail));
       grid.append(card);
     }
@@ -183,6 +184,7 @@
     const holder = history.latest_holder_observation;
     const trend = history.holder_trend;
     const metrics = create('ul');
+    metrics.className='market-holder-metrics';
     metrics.setAttribute('data-research-views','holders');
     metrics.append(create('li', holder
       ? 'Verified holder owner addresses: ' + holder.count + ' · ' + holder.observed_at_utc + ' · Helius getTokenAccounts'
@@ -491,14 +493,29 @@
       wrapper.append(create('p', 'Saved Wallet DNA evidence is available for supported Solana records only.'));
       return;
     }
-    if (chain === 'solana' && !holdersOnly && (!savedView || savedView === 'liquidity')) {
+    const holderView=holdersOnly||savedView==='passport';
+    const terminal=window.location?.pathname?.endsWith('/frontend-v4-review/pages/terminal.html');
+    let finalized=null;
+    function bindPassport(){
+      const summary=finalized&&window.RadarHolderDistribution?.finalizedSummary(finalized.holders);
+      for(const field of panel.querySelectorAll?.('.market-holder-metrics li:nth-child(-n+2), .market-holder-card')||[])field.hidden=!!summary;
+      const passport=panel.querySelector?.('.selected-passport');
+      if(!passport||!window.RadarHolderDistribution?.summaryPanel)return;
+      passport.querySelector('.finalized-holders')?.remove();
+      if(finalized){
+        if(savedView==='passport')onchainPanel.querySelector('.finalized-holders')?.remove();
+        passport.append(window.RadarHolderDistribution.summaryPanel(finalized));
+      }
+    }
+    let onchainPanel;
+    if (chain === 'solana' && (holderView || !savedView || savedView === 'liquidity')) {
       const evidence = create('section');
       const onchainButton = create('button', savedView === 'liquidity' ? 'Load saved on-chain reserves' : 'Load finalized on-chain evidence');
       onchainButton.type = 'button';
       onchainButton.className = 'outline';
       const onchainStatus = create('p');
       onchainStatus.setAttribute('role', 'status');
-      const onchainPanel = create('div');
+      onchainPanel = create('div');
       let onchainRetryAt = 0;
       function onchainMessage(message) {
         onchainStatus.textContent = message + (onchainPanel.childElementCount
@@ -510,7 +527,8 @@
           seconds + (seconds === 1 ? ' second.' : ' seconds.'));
       }
       evidence.append(onchainButton, onchainStatus, onchainPanel);
-      wrapper.append(evidence);
+      if(holdersOnly)wrapper.prepend(evidence);
+      else wrapper.append(evidence);
       onchainButton.addEventListener('click', async () => {
         if (onchainButton.disabled) return;
         if (Date.now() < onchainRetryAt) {
@@ -546,7 +564,7 @@
             response = await loadSavedEvidence();
           }
           if (response.status === 401 || response.status === 403) {
-            onchainPanel.replaceChildren();
+            finalized=null;bindPassport();onchainPanel.replaceChildren();
             onchainStatus.textContent = 'Reload the page to sign in to the test environment.';
             return;
           }
@@ -564,12 +582,12 @@
           if (response.status === 503) {
             const failure = await response.json().catch(() => null);
             if (failure?.status === 'BACKEND_AUTH_REQUIRED') {
-              onchainPanel.replaceChildren();
+              finalized=null;bindPassport();onchainPanel.replaceChildren();
               onchainStatus.textContent = 'The test website could not authenticate to the Radar backend.';
               return;
             }
             if (['ONCHAIN_JOURNAL_NOT_CONFIGURED','ONCHAIN_JOURNAL_UNAVAILABLE'].includes(failure?.status)) {
-              onchainPanel.replaceChildren();
+              finalized=null;bindPassport();onchainPanel.replaceChildren();
               onchainStatus.className = 'history-held';
               onchainStatus.setAttribute('role','alert');
               const problem = failure.status === 'ONCHAIN_JOURNAL_NOT_CONFIGURED'
@@ -585,25 +603,38 @@
             throw Error('On-chain history unavailable');
           }
           if (data.status === 'EMPTY') {
-            onchainPanel.replaceChildren();
+            finalized=null;bindPassport();onchainPanel.replaceChildren();
             onchainStatus.textContent = 'No saved on-chain evidence for this token and pool.';
             return;
           }
           // Build off-panel: malformed/partial rendering must not destroy the
           // previously loaded evidence or replace it with a partial new result.
           const nextPanel = create('div');
-          if (savedView === 'liquidity') {
+          if(holderView){
+            if(!window.RadarHolderDistribution)throw Error('Missing distribution module');
+            if(holdersOnly||!panel.querySelector('.selected-passport'))nextPanel.append(window.RadarHolderDistribution.summaryPanel(data));
+            window.RadarHolderDistribution.mount(nextPanel,data);
+          }else if (savedView === 'liquidity') {
             if (!window.RadarReserveHistory) throw Error('Reserve workspace unavailable');
             window.RadarReserveHistory.mount(nextPanel, data);
             nextPanel.append(swapAttribution(data.swap_attribution));
           } else {
+            if(terminal&&window.RadarHolderDistribution)nextPanel.append(window.RadarHolderDistribution.summaryPanel(data));
             renderOnchain(nextPanel, data);
+            if(walletOnly&&window.RadarHolderDistribution){
+              const ownership=create('section');
+              ownership.setAttribute('data-research-views','wallet-dna');
+              ownership.append(window.RadarHolderDistribution.summaryPanel(data));
+              window.RadarHolderDistribution.mount(ownership,data);
+              nextPanel.append(ownership);
+            }
           }
           const evidence = [...nextPanel.children].filter(element =>
             !walletOnly || element.getAttribute('data-research-views') === 'wallet-dna');
           onchainPanel.replaceChildren(...evidence);
-          const observations = walletOnly
-            ? data.transfers ?? []
+          finalized=data;bindPassport();
+          const observations = holderView ? data.holders : walletOnly
+            ? [...(data.transfers??[]),...data.holders]
             : savedView === 'liquidity' ? [].concat(data.reserves, data.swaps)
             : [].concat(data.holders, data.swaps, data.reserves, data.transfers ?? []);
           const hasVerified = observations.some(row => row.verification === 'VERIFIED');
@@ -625,6 +656,7 @@
           onchainButton.disabled = false;
         }
       });
+      if(auto&&(holderView||terminal)&&window.RadarHolderDistribution)onchainButton.click();
     }
 
     if (walletOnly) return;
@@ -728,6 +760,7 @@
         } else {
           render(panel, history, identity);
         }
+        bindPassport();
         status.textContent = 'Saved observations loaded.';
       } catch {
         status.textContent = signal.aborted ? 'History request timed out. Try again.'

@@ -519,3 +519,15 @@ body{background:#050a14}.nav-inner{max-width:1600px;gap:22px;padding:16px 3vw}.b
 .v4-gateway .evidence-workbench-controls label { min-width: 0; }
 .v4-gateway .evidence-workbench-controls select { max-width: 100%; }
 #savedHistoryStatus:empty { display: none; }
+
+.finalized-holders,.holder-distribution-workspace { min-width:0; max-width:100%; overflow-wrap:anywhere; margin:1rem 0; }
+.finalized-holders h5,.holder-distribution-workspace h5,.holder-distribution-workspace h6 { font-size:1.04rem; margin:.8rem 0; }
+.holder-metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr)); gap:.65rem; }
+.holder-metrics div { border:1px solid #335968; border-radius:.65rem; padding:.8rem; background:#0b2230; }
+.holder-metrics span,.holder-metrics strong { display:block; }
+.holder-metrics strong { color:#74e9cf; font-size:1.14rem; margin-top:.4rem; }
+.holder-distribution-workspace select,.holder-distribution-workspace meter { max-width:100%; }
+.holder-distribution-workspace .evidence-table-scroll { max-width:100%; overflow-x:auto; }
+.holder-distribution-workspace td button { white-space:normal; overflow-wrap:anywhere; text-align:left; }
+.holder-distribution-workspace td:first-child { min-width:12rem; }
+.distribution-owner-detail { padding:.85rem; border-inline-start:3px solid #51dfc7; }

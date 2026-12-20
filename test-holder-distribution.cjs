@@ -49,3 +49,33 @@ test('owner classifications reconcile token accounts, retain unknowns and reject
  evidence.slot++;await assert.rejects(project);evidence.slot--;
  owners[0].accounts[0].account=owners[1].owner;await assert.rejects(project);
 });
+test('finalized summary keeps baseline growth independent of market history and withholds conflicts',async()=>{
+ const {finalizedSummary}=require('./holder-distribution.js');
+ const data=structuredClone(fixture),p=data.holder_observations[0].payload;
+ p.snapshot_comparison={baseline_slot:93,baseline_holders:26,net_growth:-1,blockhash:fixture.token_address};
+ const {holders}=await run(data);
+ const s=finalizedSummary(holders);
+ assert.equal(s.count,25);assert.equal(s.baseline,26);assert.equal(s.growth,'-3.85%');
+ assert.equal(s.ordinary,null);assert.equal(s.owners,25);
+ assert.equal(finalizedSummary([...holders,...holders]),null);
+ assert.equal(finalizedSummary([]),null);
+});
+test('release acceptance reaches authenticated V4 pages and projects the exact upstream ledger',async t=>{
+ const {testServer}=require('./website-test-server.cjs');
+ const {verify}=require('./holder-acceptance.cjs');
+ const password='local-smoke-fixture';
+ const server=testServer({password,radarKey:'fixture-backend',request:async url=>{
+  const address=url.searchParams.get('address'),pool=url.searchParams.get('pool');
+  if(url.pathname.endsWith('onchain-history')){
+   const h=structuredClone(fixture);
+   h.token_address=address;h.pool_address=pool;h.holder_observations[0].token_address=address;
+   return Response.json(h);
+  }
+  return Response.json({chain:'solana',contract_address:address,pools:[]});
+ }});
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ t.after(()=>server.close());
+ const result=await verify(server.address().port,password);
+ assert.equal(result.denied,401);assert.equal(result.pages,4);assert.equal(result.owners,25);
+ assert.equal(result.http,200);assert.equal(result.ordinary,null);
+});
