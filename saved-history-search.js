@@ -90,7 +90,7 @@
   const run=++generation;controller?.abort();const activeController=new AbortController();controller=activeController;const signal=activeController.signal;
   state={run,seq,address,chain,pairs,targets:[],marketPending,savedPending:true,savedOK:false,savedOnly,preferredPool,marketStatus,savedStatus:'PENDING'};
   const current=state;button.disabled=true;host.replaceChildren();status.textContent=savedOnly?'Looking up saved pools. No fresh scan is running…':'Discovering exact chain and pool identities with bounded requests…';
-  const timer=setTimeout(()=>activeController.abort(),savedOnly?12000:8500);
+  const timer=setTimeout(()=>activeController.abort(),savedOnly?35000:8500);
   try{
    const url=chain?'/api/radar/history-pools?'+new URLSearchParams({chain,address}):'/api/radar/history-targets?'+new URLSearchParams({address});
    const options={credentials:'same-origin',cache:'no-store',signal};

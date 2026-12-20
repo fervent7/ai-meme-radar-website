@@ -376,7 +376,7 @@ async function loadHistory(target, key, request = fetch, onchain = false, index 
   upstream.search = new URLSearchParams(onchain ? { address: target.address, pool: target.pool }
     : { chain: target.chain, address: target.address });
   // Allow the isolated saved journal time to answer during Radar startup.
-  const signal = AbortSignal.timeout(onchain ? 12000 : 6500);
+  const signal = AbortSignal.timeout(index ? 16000 : onchain ? 12000 : 6500);
   try {
     const response = await request(upstream, {
       headers: { Accept: 'application/json', 'X-Radar-Test-Key': key },
@@ -444,12 +444,13 @@ function readAsset(params){
 }
 async function loadSavedTargets(address,key,request=fetch){
  const upstream=new URL('/api/research/saved-targets',HISTORY_URL);upstream.search=new URLSearchParams({address});
- const signal=AbortSignal.timeout(6500);
+ const signal=AbortSignal.timeout(16000);
  try{
   const response=await request(upstream,{headers:{Accept:'application/json','X-Radar-Test-Key':key},redirect:'manual',signal});
   if(!response.ok){
    await response.body?.cancel();
-   if(response.status===429){const raw=response.headers.get('Retry-After')||'';const seconds=/^\d+$/.test(raw)?Number(raw):Math.ceil((Date.parse(raw)-Date.now())/1000);return {status:'RETRY_LATER',retry_after_seconds:Number.isSafeInteger(seconds)&&seconds>0?seconds:30};}
+   if(response.status===504&&!response.headers.has('Retry-After'))return {status:'BACKEND_TIMEOUT'};
+   if(response.status===429||response.status===504){const raw=response.headers.get('Retry-After')||'';const seconds=/^\d+$/.test(raw)?Number(raw):Math.ceil((Date.parse(raw)-Date.now())/1000);return {status:'RETRY_LATER',retry_after_seconds:Number.isSafeInteger(seconds)&&seconds>0?seconds:30};}
    return {status:[401,403].includes(response.status)?'BACKEND_AUTH_REQUIRED':response.status===404?'BACKEND_ROUTE_UNAVAILABLE':'UNAVAILABLE'};
   }
   const data=await readBounded(response);

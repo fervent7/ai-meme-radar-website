@@ -79,3 +79,9 @@ test('release acceptance reaches authenticated V4 pages and projects the exact u
  assert.equal(result.denied,401);assert.equal(result.pages,4);assert.equal(result.owners,25);
  assert.equal(result.http,200);assert.equal(result.ordinary,null);
 });
+test('saved discovery distinguishes cold-start timeouts from upstream cooldown',async()=>{
+ const {loadSavedTargets}=require('./radar-history.cjs');
+ const lookup=headers=>loadSavedTargets(target.address,'fixture',async()=>new Response(null,{status:504,headers}));
+ assert.equal((await lookup({})).status,'BACKEND_TIMEOUT');
+ assert.deepEqual(await lookup({'Retry-After':'45'}),{status:'RETRY_LATER',retry_after_seconds:45});
+});

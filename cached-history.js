@@ -545,7 +545,8 @@
         }, 4000);
         const controller = new AbortController();
         const signal = controller.signal;
-        const timeoutMs = walletOnly ? 28500 : 14500;
+        const allowRetry=walletOnly||holderView||terminal;
+        const timeoutMs = allowRetry ? 28500 : 14500;
         const deadline = Date.now() + timeoutMs;
         const timer = setTimeout(() => controller.abort(), timeoutMs);
         const loadSavedEvidence = () => fetch('/api/radar/onchain-history?' + query, {
@@ -555,7 +556,7 @@
           let response = await loadSavedEvidence();
           clearTimeout(slowTimer);
           // Leave at least four seconds for the retry after its backoff.
-          if (walletOnly && response.status === 504 && !response.headers.has('Retry-After') &&
+          if (allowRetry && response.status === 504 && !response.headers.has('Retry-After') &&
               deadline - Date.now() >= 5500) {
             await response.body?.cancel();
             onchainMessage('Radar took too long to respond. Retrying saved history once…');
