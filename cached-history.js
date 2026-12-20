@@ -393,6 +393,9 @@
       return section;
     }
     section.append(create('p',model.observed_signer_count+' initiating signer addresses in '+model.records.length+' distinct saved transactions. No full-market buyer count is established.'));
+    const buys=model.records.filter(row=>row.direction==='BUY'&&row.flow);
+    if(buys.length)section.append(create('p',new Set(buys.map(row=>row.initiating_signer)).size+
+      ' distinct BUY signers across '+buys.length+' saved buys with reconciled vault movements. Swaps do not establish LP deposits or withdrawals.'));
     const flowSummary=create('p');flowSummary.setAttribute('role','status');section.append(flowSummary);
     const flowScroll=create('div');flowScroll.className='evidence-table-scroll';flowScroll.tabIndex=0;flowScroll.setAttribute('role','region');flowScroll.setAttribute('aria-label','Scrollable saved swap vault movements');
     const flowTable=create('table');flowTable.className='saved-evidence-table';const flowHead=create('thead'),flowHeader=create('tr'),flowBody=create('tbody');
@@ -509,7 +512,7 @@
       }
     }
     if(chain==='solana'&&window.RadarMintHistory&&!window.RadarMintHistory(token)){
-      window.addEventListener('radar:mint-loaded',event=>{
+      window.addEventListener?.('radar:mint-loaded',event=>{
         if(card.isConnected&&event.detail===token)bindPassport();
       },{once:true});
     }

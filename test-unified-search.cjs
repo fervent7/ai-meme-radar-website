@@ -79,3 +79,13 @@ test('saved window metadata preserves original bounds without claiming total SQL
   assert.equal(M.merge(asset,[],[{...metadata,...invalid}])[0].saved_window,null);
  }
 });
+test('empty search falls back once to Solana token pairs and rejects unrelated identities',async()=>{
+ const mint='22oDtUuTerJC5sbiYD8UQngsJaGe9pgiMxX3RA3mjJCh',calls=[];
+ const match={chainId:'solana',quoteToken:{address:mint}};
+ const read=M.createIndexedReader({request:async url=>{
+  calls.push(url);
+  return Response.json(calls.length===1?{pairs:[]}:[match,{...match,chainId:'base'},{chainId:'solana'}]);
+ }});
+ assert.deepEqual((await (await read(mint)).json()).pairs,[match]);
+ assert.equal(calls[1],'https://api.dexscreener.com/token-pairs/v1/solana/'+mint);
+});

@@ -76,7 +76,8 @@
    const task=(async()=>{
     const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),9000);
     try{
-     const upstream=await request('https://api.dexscreener.com/latest/dex/search?q='+encodeURIComponent(address),{signal:controller.signal,cache:'no-store',redirect:'error'});
+     async function readWindow(url,direct=false){
+     const upstream=await request(url,{signal:controller.signal,cache:'no-store',redirect:'error'});
      if(!upstream.ok){
       const headers={};await upstream.body?.cancel();
       if(upstream.status===429){const raw=upstream.headers.get('Retry-After')||'',seconds=/^\d+$/.test(raw)?Number(raw):Math.ceil((Date.parse(raw)-clock())/1000);const wait=Number.isSafeInteger(seconds)&&seconds>0?seconds:60;until=clock()+wait*1000;headers['Retry-After']=String(wait);}
@@ -87,9 +88,17 @@
      try{for(;;){const {done,value}=await reader.read();if(done)break;length+=value.length;if(length>1048576){await reader.cancel();throw Error('Indexed response too large');}chunks.push(value);}}
      finally{reader.releaseLock();}
      const bytes=new Uint8Array(length);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.length;}
-     const body=new TextDecoder('utf-8',{fatal:true}).decode(bytes),data=JSON.parse(body);
+     const parsed=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
+     const data=direct?{pairs:parsed}:parsed;
      if(!data||!Array.isArray(data.pairs)||data.pairs.length>200)throw Error('Invalid indexed window');
-     const value={status:200,body,headers:{'Content-Type':'application/json'}};
+     const exact=p=>p?.chainId==='solana'&&[p.baseToken?.address,p.quoteToken?.address].includes(address);
+     if(!direct&&valid('solana',address)&&!data.pairs.some(exact))
+      return readWindow('https://api.dexscreener.com/token-pairs/v1/solana/'+encodeURIComponent(address),true);
+     if(direct)data.pairs=data.pairs.filter(exact);
+     return {status:200,body:JSON.stringify(data),headers:{'Content-Type':'application/json'}};
+     }
+     const value=await readWindow('https://api.dexscreener.com/latest/dex/search?q='+encodeURIComponent(address));
+     if(value.status!==200)return value;
      for(const [k,v] of cache)if(v.until<=clock())cache.delete(k);
      if(cache.size>=16)cache.delete(cache.keys().next().value);
      cache.set(key,{value,until:clock()+5000});return value;
