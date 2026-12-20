@@ -36,3 +36,16 @@ test('snapshot comparison must reconcile with the projected count and precede th
  c.net_growth=1;await assert.rejects(()=>run(data));
  c.net_growth=-1;c.baseline_slot=123;await assert.rejects(()=>run(data));
 });
+test('owner classifications reconcile token accounts, retain unknowns and reject mismatched proof slots',async()=>{
+ const data=structuredClone(fixture),p=data.holder_observations[0].payload;
+ const owners=p.owner_balance_snapshot.balances.map(({owner,balance_raw},i)=>({
+   owner,kind:i?'ordinary':'unknown',accounts:[{account:owner,balance_raw}],tags:[],references:['synthetic-proof']}));
+ const evidence=p.owner_intelligence={version:1,owners,slot:p.slot,groups:[]};
+ const project=async()=> (await run(data)).holders[0].owner_distribution;
+ const d=await project();
+ assert.equal(d.ordinary_count,null);assert.equal(d.totals.unknown,'9007199254740993');
+ owners[0].kind='liquidity_pool';
+ assert.equal((await project()).ordinary_top_raw,'10');
+ evidence.slot++;await assert.rejects(project);evidence.slot--;
+ owners[0].accounts[0].account=owners[1].owner;await assert.rejects(project);
+});

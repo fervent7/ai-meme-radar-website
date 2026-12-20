@@ -1,6 +1,6 @@
 'use strict';
 
-const {validateSnapshot,ownerAddress}=require('./holder-distribution.js');
+const {validateSnapshot,ownerAddress,classifyDistribution}=require('./holder-distribution.js');
 const {projectRelationships} = require('./wallet-relationships.cjs');
 const {projectSwapAttribution} = require('./swap-attribution.cjs');
 
@@ -286,7 +286,7 @@ function projectOnchain(data, target) {
     }
     return { ...(comparison ? {comparison:{baseline_slot:comparison.baseline_slot,
       net_growth:comparison.net_growth}} : {}), holder_count: value.holder_count, method_version: value.method_version,
-      owner_distribution:validateSnapshot(value.owner_balance_snapshot,value.total_supply_raw,value.holder_count,value.top_10_balance_raw),
+      owner_distribution:classifyDistribution(validateSnapshot(value.owner_balance_snapshot,value.total_supply_raw,value.holder_count,value.top_10_balance_raw),value.owner_intelligence,value.slot),
       supply_basis: 'total_mint_supply',
       concentration_pct: Number((top * 10000n + supply / 2n) / supply) / 100 };
   });
