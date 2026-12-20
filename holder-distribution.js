@@ -75,7 +75,7 @@ function summaryPanel(history){
  function add(tag,value){const el=document.createElement(tag);el.textContent=value;panel.append(el);return el;}
  add('h5','Finalized holder intelligence');
  if(!s){add('p','No unambiguous reconciled distribution for the latest saved slot.');return panel;}
- add('p','Slot '+s.slot+' · '+s.blockTime+' · '+s.source);
+ add('p','Slot '+s.slot+' · '+utc(s.blockTime)+' · '+s.source);
  const grid=add('div','');grid.className='holder-metrics';
  for(const [name,value] of [
   ['Positive owners',s.count],['Holder growth',s.delta==null?'Unavailable':(s.delta>0?'+':'')+s.delta+(s.growth?' ('+s.growth+')':'')],
@@ -99,18 +99,50 @@ function walletShares(holders,edge){
  }
  return 'Saved slot '+slot+' · From '+share(edge.source_owner)+' · To '+share(edge.destination_owner)+' · Snapshot balances may differ from balances at transfer time.';
 }
+function tokenUnits(amount,places){
+ if(!Number.isInteger(places)||places<0||places>255)return 'Raw only';
+ const digits=String(raw(amount)).padStart(places+1,'0');
+ const whole=places?digits.slice(0,-places):digits;
+ const fraction=places?digits.slice(-places).replace(/0+$/,''):'';
+ return BigInt(whole).toLocaleString('en-US')+(fraction?'.'+fraction:'');
+}
+function outsidePool(data){
+ const pool=data.totals?.liquidity_pool;
+ if(pool==null||raw(pool)===0n||raw(pool)>=raw(data.total_supply_raw))return null;
+ return String(raw(data.total_supply_raw)-raw(pool));
+}
+function outsideShare(row,denominator){
+ if(!denominator)return 'Unavailable';
+ return row.kind==='liquidity_pool'?'Excluded pool':percent(row.balance_raw,denominator);
+}
+function utc(stamp){
+ const time=new Date(stamp);
+ return Number.isFinite(time.getTime())?time.toISOString().slice(0,19).replace('T',' ')+' UTC':stamp;
+}
 function mount(container,history){
  const doc=container.ownerDocument,el=(tag,text)=>{const e=doc.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
  const host=el('section');host.className='holder-distribution-workspace';host.setAttribute('data-research-views','holders');host.setAttribute('aria-label','Saved owner balance distribution');host.append(el('h5','Owner balance distribution · saved mint snapshot'),el('p','Mint-wide owner addresses, not people or pool holders. Infrastructure/program/vault owners are included. Historical producer assertions; no independent current ownership, buyer growth or security clearance.'));
  const available=(history.holders||[]).filter(r=>r.verification==='VERIFIED'&&r.owner_distribution?.status==='SAVED_RECONCILED').sort((a,b)=>b.slot-a.slot);
  if(!available.length){host.append(el('strong','Distribution unavailable: no exact complete owner balance snapshot supplied. Legacy counts or top-10 summaries cannot reconstruct it.'));container.append(host);return;}
- const label=el('label','Snapshot to inspect'),select=el('select');select.setAttribute('aria-label','Owner distribution snapshot');available.forEach((r,i)=>{const o=el('option','Slot '+r.slot+' · '+r.block_time_utc);o.value=String(i);select.append(o);});label.append(select);host.append(label);
- const source=el('p'),chart=el('div'),controls=el('div'),previous=el('button','Previous owners'),next=el('button','Next owners'),pager=el('p');previous.type=next.type='button';controls.append(previous,next,pager);host.append(source,chart,controls);
- const scroll=el('div');scroll.className='evidence-table-scroll';scroll.tabIndex=0;scroll.setAttribute('role','region');scroll.setAttribute('aria-label','Scrollable owner balances');const table=el('table');table.className='saved-evidence-table';const cap=el('caption','Positive owners · exact raw balances and share of total mint supply');const head=el('thead'),tr=el('tr');for(const text of ['Owner address','Raw balance','Supply share']){const th=el('th',text);th.scope='col';tr.append(th);}head.append(tr);const body=el('tbody');table.append(cap,head,body);scroll.append(table);host.append(scroll);
+ const label=el('label','Snapshot to inspect'),select=el('select');select.setAttribute('aria-label','Owner distribution snapshot');available.forEach((r,i)=>{const o=el('option','Slot '+r.slot+' · '+utc(r.block_time_utc));o.value=String(i);select.append(o);});label.append(select);host.append(label);
+ const source=el('p'),chart=el('div'),controls=el('div'),previous=el('button','Previous owners'),next=el('button','Next owners'),pager=el('p');previous.type=next.type='button';controls.append(previous,next,pager);const jump=el('select'),jumpLabel=el('label','Jump to owner ');
+ jump.setAttribute('aria-label','Jump to owner');jumpLabel.append(jump);
+ controls.className='owner-navigation';controls.append(jumpLabel);
+ host.append(source,chart,controls);
+ const scroll=el('div');scroll.className='evidence-table-scroll';scroll.tabIndex=0;scroll.setAttribute('role','region');scroll.setAttribute('aria-label','Scrollable owner balances');const table=el('table');table.className='saved-evidence-table';const cap=el('caption','Positive owners · exact raw balances and share of total mint supply');const head=el('thead'),tr=el('tr');for(const text of ['Owner address','Raw balance','Total supply','Tokens','Classification','Non-pool supply','Rank']){const th=el('th',text);th.scope='col';tr.append(th);}head.append(tr);const body=el('tbody');table.append(cap,head,body);scroll.append(table);host.append(scroll);
  const detail=el('p');detail.setAttribute('role','status');detail.setAttribute('aria-live','polite');detail.className='distribution-owner-detail';host.append(detail);let page=0,selected=0;
  function draw(){
   const sample=available[Number(select.value)],data=sample.owner_distribution,rows=data.owners;selected=Math.min(selected,rows.length-1);
-  source.textContent='Slot '+sample.slot+' · Original block '+sample.block_time_utc+' · Recorded '+sample.observed_at_utc+' · '+sample.source+' · '+rows.length+' positive owners · Total mint supply '+data.total_supply_raw+' raw units. Sum and top-10 reconciled within this saved record; source assertion only.';
+  source.textContent='Slot '+sample.slot+' · Original block '+utc(sample.block_time_utc)+' · Recorded '+utc(sample.observed_at_utc)+' · '+sample.source+' · '+rows.length+' positive owners · Total mint supply '+data.total_supply_raw+' raw units. Sum and top-10 reconciled within this saved record; source assertion only.';
+  const denominator=outsidePool(data);
+  source.append(el('span',denominator?' Non-pool supply = '+denominator+' raw units after removing only verified pool balances. Unknown owners remain included.':' Non-pool share withheld without a verified positive pool exclusion and remainder.'));
+  if(data.mint_decimals!==undefined)source.append(el('span',' Token precision · '+data.mint_decimals+' decimals verified from CPMM state and SPL vault.'));
+  if(jump.dataset.snapshot!==select.value){
+   jump.replaceChildren();
+   rows.forEach((row,i)=>{const option=el('option','#'+(i+1)+' · '+row.owner.slice(0,7)+'…'+row.owner.slice(-6));option.value=String(i);jump.append(option);});
+   jump.dataset.snapshot=select.value;
+  }
+  jump.value=String(selected);
   chart.replaceChildren();chart.append(el('h6','Top 10 owners and remaining supply · rounded percentages'));
   if(data.totals){
    const share=n=>percent(n,data.total_supply_raw);
@@ -124,15 +156,22 @@ function mount(container,history){
   }
   const entries=rows.slice(0,10).map((r,i)=>({label:'Owner '+(i+1),balance:r.balance_raw}));const remainder=raw(data.total_supply_raw)-raw(data.top_10_balance_raw);if(rows.length>10)entries.push({label:'Other '+(rows.length-10)+' owners',balance:String(remainder)});
   for(const entry of entries){const line=el('p',entry.label+' · '+percent(entry.balance,data.total_supply_raw)),bar=el('meter');bar.min=0;bar.max=100;bar.value=Number(raw(entry.balance)*1000000n/raw(data.total_supply_raw))/10000;bar.setAttribute('aria-label',entry.label+' share of total mint supply');bar.setAttribute('aria-valuetext',percent(entry.balance,data.total_supply_raw));line.append(bar);chart.append(line);}
-  body.replaceChildren();rows.slice(page*20,page*20+20).forEach((row,i)=>{const index=page*20+i,line=el('tr'),cell=el('td'),button=el('button',row.owner);button.type='button';button.setAttribute('aria-pressed',String(index===selected));button.addEventListener('click',()=>{selected=index;draw();body.querySelector('[data-owner-index="'+index+'"]')?.focus({preventScroll:true});});button.dataset.ownerIndex=String(index);cell.append(button);line.append(cell,el('td',row.balance_raw),el('td',percent(row.balance_raw,data.total_supply_raw)));body.append(line);});
+  body.replaceChildren();rows.slice(page*20,page*20+20).forEach((row,i)=>{const index=page*20+i,line=el('tr'),cell=el('td'),button=el('button',row.owner);button.type='button';button.setAttribute('aria-pressed',String(index===selected));button.addEventListener('click',()=>{selected=index;draw();body.querySelector('[data-owner-index="'+index+'"]')?.focus({preventScroll:true});});button.dataset.ownerIndex=String(index);cell.append(button);line.append(cell,el('td',row.balance_raw),el('td',percent(row.balance_raw,data.total_supply_raw)),
+   el('td',tokenUnits(row.balance_raw,data.mint_decimals)),el('td',[row.kind||'unknown',...(row.tags||[])].join(', ').replaceAll('_',' ')),
+   el('td',outsideShare(row,denominator)),el('td',String(index+1)));body.append(line);});
   previous.disabled=page===0;next.disabled=(page+1)*20>=rows.length;pager.textContent='Owners '+(page*20+1)+'–'+Math.min((page+1)*20,rows.length)+' of '+rows.length;
   const chosen=rows[selected];detail.textContent=chosen.owner+' · '+chosen.balance_raw+' / '+data.total_supply_raw+' raw units · '+percent(chosen.balance_raw,data.total_supply_raw)+' · Same saved slot '+sample.slot;
+  detail.append(el('span',' · Tokens · '+tokenUnits(chosen.balance_raw,data.mint_decimals)+' · Non-pool supply · '+outsideShare(chosen,denominator)));
+  const explorer=el('a','View on Solscan ↗');
+  explorer.href='https://solscan.io/account/'+chosen.owner;explorer.target='_blank';explorer.rel='noopener noreferrer';
+  detail.append(explorer);
   if(chosen.accounts){
    detail.append(el('span',' · '+[chosen.kind,...chosen.tags].join(', ')+' · '+chosen.references.join(', ')));
    for(const a of chosen.accounts)detail.append(el('span',' · Token account '+a.account+' · '+a.balance_raw+' raw'));
   }
  }
+ jump.addEventListener('change',()=>{selected=Number(jump.value);page=Math.floor(selected/20);draw();body.querySelector('[data-owner-index="'+selected+'"]')?.focus();});
  previous.addEventListener('click',()=>{page--;selected=page*20;draw();});next.addEventListener('click',()=>{page++;selected=page*20;draw();});select.addEventListener('change',()=>{page=0;selected=0;draw();});container.append(host);draw();
 }
-const api={finalizedSummary,summaryPanel,ownerAddress,validateSnapshot,classifyDistribution,percent,walletShares,mount};if(typeof module==='object'&&module.exports)module.exports=api;else root.RadarHolderDistribution=api;
+const api={tokenUnits,outsidePool,outsideShare,utc,finalizedSummary,summaryPanel,ownerAddress,validateSnapshot,classifyDistribution,percent,walletShares,mount};if(typeof module==='object'&&module.exports)module.exports=api;else root.RadarHolderDistribution=api;
 })(typeof window==='object'?window:globalThis);

@@ -284,9 +284,17 @@ function projectOnchain(data, target) {
         !ownerAddress(comparison.blockhash))) {
       throw Error('Invalid snapshot comparison');
     }
+    const distribution=classifyDistribution(validateSnapshot(value.owner_balance_snapshot,value.total_supply_raw,value.holder_count,value.top_10_balance_raw),value.owner_intelligence,value.slot);
+    const scale=value.verified_scale;
+    if(scale?.source==='CPMM_STATE_AND_SPL_VAULT'&&scale.slot===value.slot&&scale.mint===target.address&&
+       Number.isInteger(scale.decimals)&&scale.decimals>=0&&scale.decimals<=255&&ownerAddress(scale.pool)&&
+       distribution.owners?.some(o=>o.kind==='liquidity_pool'&&o.references.includes(scale.pool)&&
+         o.accounts.some(a=>a.account===scale.vault&&a.balance_raw===o.balance_raw))){
+      distribution.mint_decimals=scale.decimals;
+    }
     return { ...(comparison ? {comparison:{baseline_slot:comparison.baseline_slot,
       net_growth:comparison.net_growth}} : {}), holder_count: value.holder_count, method_version: value.method_version,
-      owner_distribution:classifyDistribution(validateSnapshot(value.owner_balance_snapshot,value.total_supply_raw,value.holder_count,value.top_10_balance_raw),value.owner_intelligence,value.slot),
+      owner_distribution:distribution,
       supply_basis: 'total_mint_supply',
       concentration_pct: Number((top * 10000n + supply / 2n) / supply) / 100 };
   });

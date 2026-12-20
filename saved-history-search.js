@@ -93,7 +93,7 @@
   box.setAttribute('data-research-views','overview holders wallet-dna passport');
   const message=element('p','Reading finalized mint evidence…');
   box.append(element('h3','Holder intelligence · Solana'),element('p',address),
-   element('p','Research executed · '+new Date().toISOString()),message);
+   element('p','Research executed · '+D.utc(new Date())),message);
   host.before(box);
   const timeout=setTimeout(()=>control.abort(),30000);
   try{
@@ -104,7 +104,7 @@
    if(!response.ok||data.chain!=='solana'||data.token_address!==address||data.status!=='READY')throw Error();
    const summary=D.finalizedSummary(data.holders);
    if(!summary)throw Error();
-   message.textContent='Finalized observation · '+summary.blockTime+' · Independent of market indexing';
+   message.textContent='Finalized observation · '+D.utc(summary.blockTime)+' · Independent of market indexing';
    const details=element('details');
    details.append(element('summary','Inspect '+summary.count+' wallets, token accounts, balances and supply shares'));
    D.mount(details,data);

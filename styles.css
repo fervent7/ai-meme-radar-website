@@ -610,3 +610,11 @@ body > .site-footer { display: block; padding: 0; border-top: 1px solid #28465c;
 #mintLedger select { max-width:100%; }
 #mintLedger .evidence-table-scroll { overflow:auto; max-width:100%; }
 #mintLedger[data-ready] ~ #savedHistoryResults :is(.market-holder-card,.market-holder-metrics li:nth-child(-n+2)) {display:none}
+.holder-distribution-workspace .owner-navigation { display:flex; flex-wrap:wrap; gap:.6rem; align-items:center; margin:.8rem 0; }
+.holder-distribution-workspace :is(select,button) { color:#dcf6ff; background:#0b2230; border:1px solid #416575; border-radius:.45rem; max-width:100%; padding:.45rem; }
+.holder-distribution-workspace button:disabled { opacity:.55; }
+.holder-distribution-workspace button[aria-pressed=true] { border-color:#6ce4ce; background:#104039; }
+.holder-distribution-workspace .saved-evidence-table :is(td,th) { padding:.42rem .55rem; font-size:.86rem; font-variant-numeric:tabular-nums; white-space:nowrap; color:#d5e6f4; background:#0b1824; }
+.holder-distribution-workspace .saved-evidence-table button { font: .8rem monospace; min-height:2rem; }
+.holder-distribution-workspace .distribution-owner-detail a { display:inline-block; margin:.4rem; color:#74e9cf; }
+.holder-distribution-workspace .evidence-table-scroll { max-width:100%; overflow:auto; }

@@ -59,13 +59,22 @@ async function desktop({address,pool,password,revision,port}){
    const first=await box.locator('tbody tr').first().locator('td').allTextContents();
    const values=await metrics.locator('strong').allTextContents();
    const baseline=await box.locator('.finalized-holders p').allTextContents();
-   const rows=new Set();
+   const second=await box.locator('tbody tr').nth(1).locator('td').allTextContents();
+   const rows=new Set(),sizes=[];
+   let total=0n;
+
    for(let i=0;i<13;i++){
-    for(const owner of await box.locator('tbody button').allTextContents())rows.add(owner);
+    const owners=await box.locator('tbody button').allTextContents();
+    sizes.push(owners.length);
+    for(const owner of owners)rows.add(owner);
+    for(const raw of await box.locator('tbody td:nth-child(2)').allTextContents())total+=BigInt(raw);
     const next=box.getByRole('button',{name:'Next owners'});
     if(await next.isDisabled())break;
     await next.click();
    }
+   await box.getByLabel('Jump to owner',{exact:true}).selectOption('1');
+   const returned=await box.locator('tbody button[aria-pressed=true]').textContent();
+   if(name==='research')console.info('V4_OWNER_AUDIT',JSON.stringify({revision,public:origin===publicOrigin,sizes,total:String(total),unique:rows.size,second,returned:returned===second[0]}));
    const files=[path,'/holder-distribution.js','/saved-history-search.js','/cached-history.js','/api/radar/holder-history'];
    console.info('V4_DESKTOP',JSON.stringify({name,public:origin===publicOrigin,revision,views,
     missingAssets:files.filter(file=>!assets.has(file)),api:r?.status(),backend:data?.diagnostic?.backend_revision,
