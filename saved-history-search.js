@@ -38,7 +38,11 @@
    }
    const card=element('article');card.className='research-pool selected-evidence-context v4-auto-pool-context';
    card.dataset.chain=choice.chain;card.dataset.token=current.address;card.dataset.pool=selected.pool_address;
-   card.append(element('h3','Saved token research'),element('p',choice.chain+' · Token '+current.address));
+   const identities=element('dl');
+   identities.append(element('dt','Network'),element('dd',choice.chain),
+    element('dt','Token address'),element('dd',current.address),
+    element('dt','Automatically selected pool address'),element('dd',selected.pool_address));
+   card.append(element('h3','Saved token research'),identities);
    card.append(element('p',choice.reason==='HISTORICAL_REPORTED_LIQUIDITY'?'Automatically selected using the highest available saved, provider-reported liquidity. Historical liquidity is not current or executable liquidity.':choice.reason==='EXACT_SAVED_TARGET'?'Loaded the exact saved report identity from this bookmark.':'Liquidity ranking unavailable. Automatically selected the most recent eligible saved context; liquidity remains unverified.'));
    if(selected.observed_at_utc)card.append(element('p','Historical market observation · Original saved metadata time: '+selected.observed_at_utc));
    if(selected.saved_window)card.append(element('p','Returned saved window: '+selected.saved_window.observations+' observations · '+selected.saved_window.first+' → '+selected.saved_window.last+'. This cache window is not the total database history.'));
