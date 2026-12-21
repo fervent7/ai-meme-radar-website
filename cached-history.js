@@ -118,28 +118,66 @@
       create('p',identity.chain+' · Token '+identity.token+' · Pool '+identity.pool),
       create('p','Original saved records for this exact selection. Research freshness deadlines are not PVI expiry. Independent attestation, trusted revocation checks and current security clearance are unavailable. No trading permission.'));
     const inventory=history.evidence_inventory;
-    const sourceDetails=create('div');sourceDetails.setAttribute('role','status');sourceDetails.setAttribute('aria-live','polite');
-    const choices=create('div');choices.className='saved-window-controls';
+    const sourceDetails=create('div');sourceDetails.className='passport-reading';
+    sourceDetails.setAttribute('role','status');sourceDetails.setAttribute('aria-live','polite');
+    const choices=create('div');choices.className='saved-window-controls passport-metrics';
     const labels={liquidity_usd:'Reported liquidity',volume_5m_usd:'Five-minute volume',buys_5m:'Buy count',sells_5m:'Sell count',holder_count:'Holder count',unique_buyers_5m:'Unique buyer wallets',holder_growth_pct:'Holder growth'};
-    if(inventory?.status==='SAVED_SOURCE_INVENTORY'){
-      section.append(create('p','Backend evidence assessment: '+inventory.evaluated_at_utc+' · Producer assertions, not independent verification.'));
-      const buttons=[];
-      const inspect=(row,button)=>{
-        const expired=row.fresh_until_utc && Date.parse(row.fresh_until_utc)<=Date.now();
-        const verification=expired?'UNAVAILABLE':row.verification, freshness=expired?'STALE':row.freshness;
-        for(const item of buttons)item.setAttribute('aria-pressed',String(item===button));
-        sourceDetails.replaceChildren(create('h6',labels[row.name]),
-          create('p','Evidence state: '+verification+' · '+freshness),
-          create('p','Value at that assessment: '+(expired||row.value===null?'Unavailable':String(row.value))),
-          create('p','Source: '+(row.source||'Unavailable')),
-          create('p','Original source time: '+(row.observed_at_utc||'Unavailable')),
-          create('p','Research freshness deadline: '+(row.fresh_until_utc||'Unavailable')),
-          create('p','Buyer identity, security, revocation and PVI are not established by market volume or a holder count.'));
+    const available=inventory?.status==='SAVED_SOURCE_INVENTORY';
+    const metrics=available?inventory.metrics:Object.keys(labels).map(name=>({name,verification:'UNAVAILABLE',freshness:'UNAVAILABLE',value:null}));
+    const audit=create('details');audit.className='passport-technical';
+    audit.append(create('summary','Technical evidence and original source times'),create('p',available?
+      'Backend evidence assessment: '+inventory.evaluated_at_utc:'Source validity assessment unavailable from this backend revision. Historical values below do not establish current evidence or an issued passport.'));
+    const technical=create('div');audit.append(technical);
+    const buttons=[];
+    let active=0,ledger=null,chainEvidence=null;
+    function inspect(index){
+      active=index;
+      const row=metrics[index],name=row.name;
+      const expired=row.fresh_until_utc && Date.parse(row.fresh_until_utc)<=Date.now();
+      const verification=expired?'UNAVAILABLE':row.verification, freshness=expired?'STALE':row.freshness;
+      for(const [i,item] of buttons.entries())item.setAttribute('aria-pressed',String(i===index));
+      sourceDetails.replaceChildren(create('h6',labels[name]),create('p','Current assessment · Evidence state: '+verification+(verification===freshness?'':' · '+freshness)),
+        create('p','Value at that assessment: '+(expired||row.value==null?'Unavailable':String(row.value))));
+      technical.replaceChildren(create('p','Source: '+(row.source||'Unavailable')),
+        create('p','Original source time: '+(row.observed_at_utc||'Unavailable')),
+        create('p','Research freshness deadline: '+(row.fresh_until_utc||'Unavailable')));
+      if(name==='holder_count'||name==='holder_growth_pct'){
+        if(!ledger){sourceDetails.append(create('p','No reconciled finalized snapshot loaded.'));return;}
+        const s=ledger;
+        sourceDetails.append(create('strong','Historical · VERIFIED · '+(name==='holder_count'?s.count+' positive owners':
+          s.growth==null?'Growth unavailable':(s.delta>0?'+':'')+s.delta+(Math.abs(s.delta)===1?' owner (':' owners (')+s.growth+')')),
+          create('p','Finalized slot '+s.slot+' · '+s.blockTime+' · Provider '+s.source),
+          create('p',s.baseline==null?'Baseline unavailable':'Baseline '+s.baseline+' owners at slot '+s.baselineSlot+' → '+s.count+' owners. Net snapshot change, outside the current assessment.'));
+      }else if(name==='unique_buyers_5m'){
+        const model=chainEvidence?.swap_attribution;
+        const buys=model?.status==='HISTORICAL_OBSERVED_SIGNERS'?model.records.filter(x=>x.direction==='BUY'&&x.flow):[];
+        if(buys.length)sourceDetails.append(create('p',new Set(buys.map(x=>x.initiating_signer)).size+' historical BUY signers in incomplete saved swaps.'));
+        sourceDetails.append(create('p','Verified five-minute buyer coverage and buyer growth unavailable. Trade counts cannot identify distinct wallets.'));
+      }else{
+        const sample=history.observations.find(x=>x.market_source==='DexScreener token-pairs API'&&Number.isFinite(x[name]));
+        sourceDetails.append(create('strong',sample?'Historical · REPORTED · '+(name.endsWith('_usd')?formatUsd(sample[name]):String(sample[name])):'Historical value unavailable'));
+        if(sample)sourceDetails.append(create('p',sample.observed_at_utc+' · '+sample.market_source));
+        if(name==='liquidity_usd')sourceDetails.append(create('p','Classified liquidity events · Unverified. Reported USD changes do not establish deposits or withdrawals.'));
+      }
+    }
+    for(const [i,row] of metrics.entries()){
+      const button=create('button',labels[row.name]);button.type='button';button.setAttribute('data-metric',row.name);
+      buttons.push(button);button.addEventListener('click',()=>inspect(i));choices.append(button);
+    }
+    section.append(choices,sourceDetails,audit);
+    if(available){
+      const expire=()=>{
+        if(!section.isConnected)return;
+        inspect(active);schedule();
       };
-      for(const row of inventory.metrics){const button=create('button',labels[row.name]);button.type='button';
-        button.setAttribute('aria-pressed','false');buttons.push(button);button.addEventListener('click',()=>inspect(row,button));choices.append(button);}
-      section.append(choices,sourceDetails);if(buttons.length)inspect(inventory.metrics[0],buttons[0]);
-    }else section.append(create('p','Source validity assessment unavailable from this backend revision. Historical values below do not establish current evidence or an issued passport.'));
+      function schedule(){
+        const now=Date.now(),deadlines=metrics.map(m=>Date.parse(m.fresh_until_utc)).filter(t=>t>now);
+        if(deadlines.length)setTimeout(expire,Math.min(...deadlines)-now+1);
+      }
+      schedule();
+    }
+    section.bindEvidence=(summary,chain)=>{ledger=summary;chainEvidence=chain;inspect(active);};
+    inspect(0);
     const label=create('label','Original saved evidence timeline');
     const select=create('select');select.setAttribute('aria-label','Passport saved observation');
     const samples=history.observations.slice().reverse(),detail=create('dl');
@@ -496,7 +534,7 @@
       wrapper.append(create('p', 'Saved Wallet DNA evidence is available for supported Solana records only.'));
       return;
     }
-    const holderView=holdersOnly||savedView==='passport';
+    const holderView=holdersOnly||savedView==='passport'||savedView==='risk';
     const terminal=window.location?.pathname?.endsWith('/frontend-v4-review/pages/terminal.html');
     let finalized=null;
     function bindPassport(){
@@ -504,12 +542,33 @@
       const summary=evidence&&window.RadarHolderDistribution?.finalizedSummary(evidence.holders);
       for(const field of panel.querySelectorAll?.('.market-holder-metrics li:nth-child(-n+2), .market-holder-card')||[])field.hidden=!!summary;
       const passport=panel.querySelector?.('.selected-passport');
-      if(!passport||!window.RadarHolderDistribution?.summaryPanel)return;
-      passport.querySelector('.finalized-holders')?.remove();
-      if(evidence){
-        if(savedView==='passport')onchainPanel.querySelector('.finalized-holders')?.remove();
-        passport.append(window.RadarHolderDistribution.summaryPanel(evidence));
+      const risk=panel.querySelector?.('.saved-risk-inspector');
+      if(!window.RadarHolderDistribution?.summaryPanel||savedView==='pvi')return;
+      passport?.bindEvidence?.(summary,finalized);
+      for(const target of [passport,risk]){
+        if(!target)continue;
+        target.querySelector('.passport-context')?.remove();
+        const context=create('div');context.className='passport-context';
+        if(summary){
+          const metrics=window.RadarHolderDistribution.summaryPanel(evidence);
+          metrics.removeAttribute('data-research-views');
+          context.append(metrics);
+        }
+        const graph=finalized?.wallet_relationships;
+        const links=graph?.status==='HISTORICAL_OBSERVED_RELATIONSHIPS'?graph.relationships:[];
+        const dna=create('details');dna.className='passport-dna';
+        dna.append(create('summary','Wallet DNA · '+(links.length?links.length+' historical transfer relationships':'No verified links loaded')));
+        if(graph?.synthetic_example)dna.append(create('strong','Synthetic contract example'));
+        for(const edge of links){
+          dna.append(create('p',edge.source_owner+' → '+edge.destination_owner),
+            create('p',window.RadarHolderDistribution.walletShares(evidence?.holders,edge)||'Snapshot shares unavailable'));
+        }
+        dna.append(create('p','Transfers do not prove common control. Token security and sellability remain unverified.'));
+        context.append(dna);
+        if(target===risk)target.prepend(context);
+        else target.querySelector('.passport-reading').after(context);
       }
+      if(passport&&summary&&savedView==='passport')onchainPanel?.querySelector('.finalized-holders')?.remove();
     }
     if(chain==='solana'&&window.RadarMintHistory&&!window.RadarMintHistory(token)){
       window.addEventListener?.('radar:mint-loaded',event=>{
@@ -544,6 +603,7 @@
           showOnchainCooldown();
           return;
         }
+        onchainButton.classList?.remove('passport-chain-loader');
         onchainButton.disabled = true;
         onchainStatus.className = '';
         onchainStatus.setAttribute('role','status');
@@ -620,7 +680,9 @@
           // Build off-panel: malformed/partial rendering must not destroy the
           // previously loaded evidence or replace it with a partial new result.
           const nextPanel = create('div');
-          if(holderView){
+          if(savedView==='risk'){
+            nextPanel.append(swapAttribution(data.swap_attribution));
+          }else if(holderView){
             if(!window.RadarHolderDistribution)throw Error('Missing distribution module');
             if(holdersOnly||!panel.querySelector('.selected-passport'))nextPanel.append(window.RadarHolderDistribution.summaryPanel(data));
             window.RadarHolderDistribution.mount(nextPanel,data);
@@ -667,6 +729,10 @@
         }
       });
       if(auto&&(holderView||terminal)&&window.RadarHolderDistribution)onchainButton.click();
+      if(auto&&!savedView&&!walletOnly&&!holdersOnly&&!terminal&&window.RadarHolderDistribution){
+        onchainButton.classList?.add('passport-chain-loader');
+        if(['#view-passport','#view-risk'].includes(window.location?.hash))onchainButton.click();
+      }
     }
 
     if (walletOnly) return;

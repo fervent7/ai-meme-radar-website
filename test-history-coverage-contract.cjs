@@ -115,3 +115,16 @@ test('Arbitrum saved history is usable when only rule coverage is unsupported', 
   pool.evidence_coverage.reason = 'COVERAGE_UNAVAILABLE';
   assert.equal((await lookupHistory()).status,'EVIDENCE_HELD');
 });
+
+test('historical market counts retain zero and never imply buyer identity or freshness',async()=>{
+  const data=structuredClone(valid);
+  for(const row of data.pools[0].observations)Object.assign(row,{buys_5m:8,sells_5m:0,unique_buyers_5m:8});
+  const out=await run(data);
+  assert.equal(out.observations[0].buys_5m,8);
+  assert.equal(out.observations[0].sells_5m,0);
+  assert.equal(out.observations[0].unique_buyers_5m,undefined);
+  for(const row of data.pools[0].observations)Object.assign(row,{buys_5m:true,sells_5m:3.5});
+  const bad=await run(data);
+  assert.equal(bad.observations[0].buys_5m,undefined);
+  assert.equal(bad.observations[0].sells_5m,undefined);
+});

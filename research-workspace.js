@@ -30,6 +30,7 @@
    active=VIEWS.includes(view)?view:'overview';
    for(const button of buttons){const selected=button.dataset.view===active;button.setAttribute('aria-selected',String(selected));button.tabIndex=selected?0:-1;}
    status.textContent=notes[active];
+   if(active==='passport'||active==='risk')evidenceRoot.querySelector('.selected-evidence-context .passport-chain-loader')?.click();
    const sample=doc.getElementById('passport-example-link');sample.hidden=active!=='passport';
    apply();if(focus)doc.getElementById('research-tab-'+active).focus();
   }

@@ -191,6 +191,11 @@ try:
                     if view == "passport":
                         expect(page.locator(".selected-passport .finalized-holders")).to_contain_text("-1 (-3.85%)")
                         expect(page.locator("#mintLedger .finalized-holders")).to_have_count(1)
+                        expect(page.locator(".passport-metrics button")).to_have_count(7)
+                        for metric in ("holder_count","holder_growth_pct"):
+                            page.locator(f'[data-metric="{metric}"]').first.click()
+                            expect(page.locator(".passport-reading")).to_contain_text("Baseline 26")
+                            expect(page.locator(".passport-reading")).to_contain_text("Historical · VERIFIED")
                     region = "Selected PVI evidence inputs" if view == "pvi" else "Selected token passport evidence"
                     expect(page.get_by_role("region", name=region)).to_be_visible()
                     page.get_by_label("Passport saved observation").select_option(index=0)
@@ -198,9 +203,9 @@ try:
                     expect(page.get_by_text("INCOMPLETE · PVI NOT ISSUED", exact=True)).to_be_visible()
                 api_calls = [path for path in requests if path.startswith("/api/")]
                 expected = {"/api/radar/history-pools", "/api/radar/history"}
-                if view == "passport":
+                if view in ("passport","risk"):
                     expected.add("/api/radar/holder-history")
-                if view in ("liquidity","passport"):
+                if view in ("liquidity","passport","risk"):
                     expected.add("/api/radar/onchain-history")
                 assert set(api_calls) == expected and len(api_calls) == len(expected), api_calls
                 assert not external, external

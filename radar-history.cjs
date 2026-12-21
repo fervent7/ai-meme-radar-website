@@ -174,8 +174,11 @@ function projectHistory(data, { chain, address, pool }) {
       holder_count: count,
       holder_observed_at_utc: verified ? holderTime : null
     };
+    for(const key of ['buys_5m','sells_5m']){
+      if(marketSource&&Number.isSafeInteger(row[key])&&row[key]>=0)observation[key]=row[key];
+    }
     const evidence = JSON.stringify([
-      observation.market_source, observation.liquidity_usd, observation.volume_5m_usd,
+      observation.market_source, observation.liquidity_usd, observation.volume_5m_usd, observation.buys_5m, observation.sells_5m,
       observation.holder_count, verified ? instantKey(holderTime) : null
     ]);
     if (marketTimes.has(marketTime)) {

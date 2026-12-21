@@ -618,3 +618,19 @@ body > .site-footer { display: block; padding: 0; border-top: 1px solid #28465c;
 .holder-distribution-workspace .saved-evidence-table button { font: .8rem monospace; min-height:2rem; }
 .holder-distribution-workspace .distribution-owner-detail a { display:inline-block; margin:.4rem; color:#74e9cf; }
 .holder-distribution-workspace .evidence-table-scroll { max-width:100%; overflow:auto; }
+.selected-passport,.passport-context { min-width:0; overflow-wrap:anywhere; color:#d5ecff; }
+.selected-passport { border:1px solid #275171; border-radius:14px; padding:clamp(.8rem,2vw,1.4rem); background:#081a2b; }
+.selected-passport h5 { font-size:1.15rem; color:#eefaff; margin:.25rem 0 .6rem; }
+.selected-passport .passport-metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr)); gap:.5rem; margin:.9rem 0; }
+.selected-passport .passport-metrics button,.selected-passport select,.passport-context summary,.passport-technical summary { border:1px solid #295673; border-radius:8px; background:#0d2b45; color:#b6eeff; font:600 .88rem/1.35 system-ui; padding:.7rem; cursor:pointer; min-height:44px; max-width:100%; margin:0; }
+.selected-passport .passport-metrics button:is(:hover,[aria-pressed=true]) { background:#104660; border-color:#4fe4ff; color:#a3f6ff; }
+.passport-reading { border-left:3px solid #4fe4ff; background:#102c43; padding:.85rem; border-radius:8px; }
+.passport-reading :is(p,h6),.passport-context p,.selected-passport p { margin:.3rem 0; line-height:1.45; font-size:.9rem; }
+.passport-reading strong,.selected-passport > strong { color:#6ee6ff; }
+.passport-dna,.passport-technical { margin:.65rem 0; }
+.selected-passport .holder-metrics div { padding:.55rem; }
+.selected-passport .holder-metrics strong { margin-top:.15rem; }
+.selected-passport select { display:block; width:100%; }
+:is(#researchEvidenceWorkspace[aria-labelledby="research-tab-passport"],[data-research-scope="passport"]) :is(.selected-evidence-context,.cached-research,.cached-research>div,.evidence-coverage):has(.selected-passport),
+#researchEvidenceWorkspace[aria-labelledby="research-tab-passport"]:has(.selected-passport) { display:flex; flex-direction:column; min-width:0; }
+:is(#researchEvidenceWorkspace[aria-labelledby="research-tab-passport"],[data-research-scope="passport"]) :is(.selected-passport,.evidence-coverage:has(.selected-passport),.cached-research>div:has(.selected-passport),.cached-research:has(.selected-passport)), #researchEvidenceWorkspace[aria-labelledby="research-tab-passport"] #savedHistoryResults { order:-1; }

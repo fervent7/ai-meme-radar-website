@@ -75,6 +75,35 @@ async function desktop({address,pool,password,revision,port}){
    await box.getByLabel('Jump to owner',{exact:true}).selectOption('1');
    const returned=await box.locator('tbody button[aria-pressed=true]').textContent();
    if(name==='research')console.info('V4_OWNER_AUDIT',JSON.stringify({revision,public:origin===publicOrigin,sizes,total:String(total),unique:rows.size,second,returned:returned===second[0]}));
+   if(name==='research'||name==='passport'){
+    stage=name+'/passport';
+    if(name==='research')await page.click('#research-tab-passport');
+    const dossier=page.locator('#savedHistoryResults .selected-passport').first();
+    await dossier.locator('.passport-context .holder-metrics').waitFor();
+    await page.locator('#savedHistoryResults .cached-research [aria-busy="false"]').first().waitFor({state:'attached',timeout:12000}).catch(()=>{});
+    const buttons=dossier.locator('.passport-metrics button');
+    const count=await buttons.count();
+    for(let i=0;i<count;i++){
+     const button=buttons.nth(i);
+     const metric=await button.getAttribute('data-metric');
+     await button.click();
+     const reading=dossier.locator('.passport-reading');
+     await reading.waitFor();
+     console.info('V4_PASSPORT_METRIC',JSON.stringify({name,public:origin===publicOrigin,revision,metric,
+      selected:await button.getAttribute('aria-pressed'),text:(await reading.innerText()).slice(0,550)}));
+    }
+    const position=await dossier.boundingBox(),ledger=await box.boundingBox();
+    console.info('V4_PASSPORT_STATUS',JSON.stringify({name,count,aboveLedger:position.y<ledger.y,
+     pvi:await dossier.locator(':scope > strong').first().innerText(),dna:await dossier.locator('.passport-dna summary').innerText(),
+     concentration:await dossier.locator('.holder-metrics strong').allTextContents()}));
+    if(name==='research'){
+     await page.click('#research-tab-risk');
+     const risk=page.locator('#savedHistoryResults .saved-risk-inspector .passport-context').first();
+     await risk.waitFor();
+     console.info('V4_RISK_STATUS',JSON.stringify({dna:await risk.locator('.passport-dna summary').innerText(),
+      values:await risk.locator('.holder-metrics strong').allTextContents()}));
+    }
+   }
    const files=[path,'/holder-distribution.js','/saved-history-search.js','/cached-history.js','/api/radar/holder-history'];
    console.info('V4_DESKTOP',JSON.stringify({name,public:origin===publicOrigin,revision,views,
     missingAssets:files.filter(file=>!assets.has(file)),api:r?.status(),backend:data?.diagnostic?.backend_revision,
