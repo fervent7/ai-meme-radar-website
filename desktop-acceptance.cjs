@@ -97,6 +97,17 @@ async function desktop({address,pool,password,revision,port}){
      pvi:await dossier.locator(':scope > strong').first().innerText(),dna:await dossier.locator('.passport-dna summary').innerText(),
      concentration:await dossier.locator('.holder-metrics strong').allTextContents()}));
     if(name==='research'){
+     stage='research/reserves';
+     await page.click('#research-tab-liquidity');
+     const indicator=page.locator('.selected-pool-indicator').first();
+     const region=page.getByRole('region',{name:'Saved pool reserve workspace',exact:true});
+     await region.waitFor({timeout:8000}).catch(()=>{});
+     console.info('V4_POOL_STATUS',JSON.stringify({revision,public:origin===publicOrigin,
+      selected:await indicator.isVisible()?await indicator.innerText():null,
+      selectorVisible:await page.locator('#savedPoolSelect').isVisible(),
+      reserveVisible:await region.isVisible(),
+      samples:(await page.locator('#savedHistoryResults .saved-market-rows li').allTextContents())
+       .filter(t=>t.includes(' · Mint ')&&t.includes(' · Slot ')).slice(0,4)}));
      await page.click('#research-tab-risk');
      const risk=page.locator('#savedHistoryResults .saved-risk-inspector .passport-context').first();
      await risk.waitFor();
