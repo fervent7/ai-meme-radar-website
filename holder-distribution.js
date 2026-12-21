@@ -164,7 +164,18 @@ function mount(container,history){
   detail.append(el('span',' · Tokens · '+tokenUnits(chosen.balance_raw,data.mint_decimals)+' · Non-pool supply · '+outsideShare(chosen,denominator)));
   const explorer=el('a','View on Solscan ↗');
   explorer.href='https://solscan.io/account/'+chosen.owner;explorer.target='_blank';explorer.rel='noopener noreferrer';
-  detail.append(explorer);
+  explorer.setAttribute('aria-label','View selected owner on Solscan (opens in a new tab)');
+  const copy=el('button','Copy owner address'),copyStatus=el('span');
+  copy.type='button';
+  copy.addEventListener('click',async()=>{
+   try {
+    await navigator.clipboard.writeText(chosen.owner);
+    copyStatus.textContent=' Owner address copied.';
+   } catch {
+    copyStatus.textContent=' Clipboard unavailable. Select and copy the address shown above.';
+   }
+  });
+  detail.append(explorer,copy,copyStatus);
   if(chosen.accounts){
    detail.append(el('span',' · '+[chosen.kind,...chosen.tags].join(', ')+' · '+chosen.references.join(', ')));
    for(const a of chosen.accounts)detail.append(el('span',' · Token account '+a.account+' · '+a.balance_raw+' raw'));
