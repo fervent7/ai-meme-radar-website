@@ -61,7 +61,7 @@ function createSandboxBilling({env,store,resolveUser,clock=()=>Math.floor(Date.n
  const customer=uid=>{const value=store.customer(uid);if(!value)throw Error('CUSTOMER_MAPPING_REQUIRED');return value;};
  function paidPeriod(sub, now){
   const items=sub.items?.data;let plan='free',until=0;
-  if(Array.isArray(items)&&items.length===1){
+  if(Array.isArray(items)&&items.length===1&&!sub.items.has_more){
    const item=items[0],price=item.price;
    const tier=Object.keys(config.prices).find(k=>config.prices[k]===price?.id);
    until=item.current_period_end;

@@ -19,3 +19,15 @@ test('existing history and independent lookup respect HTTP-date Retry-After at a
   now=35000;await action();assert.equal(calls,1);assert.match(output.textContent,/55 seconds/);
  }
 });
+test('cold start recovery is bounded and respects explicit backoff and authentication',async()=>{
+ for(const [code,headers,expected] of [[504,{},3],[504,{'Retry-After':'60'},1],[401,{},1],[429,{},1]]){
+  const button=element(),status=element(),host=element(),calls=[];
+  const document={createElement:element,getElementById:id=>({savedHistorySearch:button,savedHistoryStatus:status,savedHistoryResults:host,network:{value:'bsc'},address:{value:address}})[id]};
+  const window={document,RadarUnifiedSearch:require('./unified-search.js'),RADAR_CACHED_HISTORY_ENABLED:true,location:{search:''}};
+  vm.runInNewContext(readFileSync(__dirname+'/saved-history-search.js','utf8'),{window,document,URLSearchParams,AbortController,
+   setTimeout:(fn,ms)=>{if(ms<3000)fn()},clearTimeout,fetch:async url=>{calls.push(url);return new Response('',{status:code,headers})}});
+  await button.activate();
+  assert.equal(calls.length,expected);
+  assert.ok(calls.every(url=>url===calls[0]&&url.startsWith('/api/radar/history-pools?')));
+ }
+});

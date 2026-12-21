@@ -443,3 +443,12 @@ test('fixture developer keys enforce ownership, current paid entitlements and du
  assert.equal((await f.event('evt_devCancelled','customer.subscription.deleted',f.state.now)).status,200);
  assert.equal((await probe(second.key)).status,403);
 });
+test('a partial Stripe subscription item list cannot establish single-plan eligibility',async t=>{
+ const f=await fixture(t);
+ f.state.sub.items.has_more=true;
+ await f.event('evt_partial','customer.subscription.updated');
+ assert.equal(f.store.access('alice',f.state.now),'free');
+ f.state.sub.items.has_more=false;
+ assert.equal((await f.event('evt_complete','customer.subscription.updated',f.state.now+1)).status,200);
+ assert.equal(f.store.access('alice',f.state.now),'pro');
+});

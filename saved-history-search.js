@@ -86,6 +86,18 @@
  // A mint is sufficient for owner balances, even when no pool is indexed.
  let ledger;
  function clearLedger(){ledger?.abort();ledger=null;doc.getElementById('mintLedger')?.remove();}
+ // Allow a sleeping TEST engine to start across two 16s gateway deadlines.
+ async function savedRead(url,options,isCurrent,message){
+  for(let attempt=0;;attempt++){
+   const response=await fetch(url,options);
+   if(response.status!==504||response.headers.get('Retry-After')||attempt===2)return response;
+   await response.body?.cancel().catch(()=>{});
+   if(!isCurrent()||options.signal.aborted)throw Error('Cancelled');
+   message.textContent='Saved service is starting or slow. Retrying read '+(attempt+1)+' of 2. No scan started.';
+   await new Promise(resolve=>setTimeout(resolve,attempt?2000:750));
+   if(!isCurrent()||options.signal.aborted)throw Error('Cancelled');
+  }
+ }
  async function lookupMint(address,chain){
   clearLedger();
   const D=root.RadarHolderDistribution;
@@ -99,10 +111,10 @@
   box.append(element('h3','Holder intelligence · Solana'),element('p',address),
    element('p','Research executed · '+D.utc(new Date())),message);
   if(savedView==='passport')host.after(box);else host.before(box);
-  const timeout=setTimeout(()=>control.abort(),30000);
+  const timeout=setTimeout(()=>control.abort(),55000);
   try{
    const url='/api/radar/holder-history?'+new URLSearchParams({chain:'solana',address});
-   const response=await fetch(url,{credentials:'same-origin',cache:'no-store',signal:control.signal});
+   const response=await savedRead(url,{credentials:'same-origin',cache:'no-store',signal:control.signal},()=>control===ledger,message);
    const data=await response.json();
    if(control!==ledger)return;
    if(!response.ok||data.chain!=='solana'||data.token_address!==address||data.status!=='READY')throw Error();
@@ -137,22 +149,13 @@
   const run=++generation;controller?.abort();const activeController=new AbortController();controller=activeController;const signal=activeController.signal;
   state={run,seq,address,chain,pairs,targets:[],marketPending,savedPending:true,savedOK:false,savedOnly,preferredPool,marketStatus,savedStatus:'PENDING'};
   const current=state;button.disabled=true;host.replaceChildren();status.textContent=savedOnly?'Looking up saved pools. No fresh scan is running…':'Discovering exact chain and pool identities with bounded requests…';
-  const timer=setTimeout(()=>activeController.abort(),savedOnly?35000:8500);
+  const timer=setTimeout(()=>activeController.abort(),savedOnly?55000:8500);
   try{
    const url=chain?'/api/radar/history-pools?'+new URLSearchParams({chain,address}):'/api/radar/history-targets?'+new URLSearchParams({address});
    const options={credentials:'same-origin',cache:'no-store',signal};
-   let response=await fetch(url,options);
+   const response=savedOnly?await savedRead(url,options,()=>run===generation,status):await fetch(url,options);
    if(run!==generation)return;
    if(signal.aborted)throw Error('Deadline exceeded');
-   if(savedOnly&&response.status===504&&!response.headers.get('Retry-After')){
-    status.textContent='Saved-pool lookup timed out. Retrying once without starting a scan…';
-    await response.body?.cancel().catch(()=>{});
-    await new Promise(resolve=>setTimeout(resolve,750));
-    if(run!==generation)return;
-    if(signal.aborted)throw Error('Deadline exceeded');
-    response=await fetch(url,options);
-   }
-   if(run!==generation)return;
    if(response.status===429){const failure=await response.json().catch(()=>null);if(run!==generation)return;current.savedStatus='RETRY_LATER';const text=response.headers.get('Retry-After')||'',seconds=/^\d+$/.test(text)?Number(text):Math.ceil((Date.parse(text)-Date.now())/1000);retryAt=Date.now()+(Number.isSafeInteger(seconds)&&seconds>0?seconds:30)*1000;status.textContent='Saved-history service returned HTTP429. Retry after '+Math.ceil((retryAt-Date.now())/1000)+' seconds. Source: '+({GATEWAY_COOLDOWN:'gateway cooldown',RADAR_APPLICATION:'Radar application'}[failure?.diagnostic?.origin]||'upstream layer unconfirmed')+'.';return;}
    if(response.status===504){current.savedStatus='BACKEND_TIMEOUT';status.textContent='Saved-pool lookup timed out. Try Saved History again. No fresh scan was started by this lookup.';return;}
    if(response.status===401||response.status===403){current.savedStatus='BACKEND_AUTH_REQUIRED';status.textContent='Sign in to the authenticated test gateway to read saved history.';return;}
