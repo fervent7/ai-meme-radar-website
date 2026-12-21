@@ -452,3 +452,11 @@ test('a partial Stripe subscription item list cannot establish single-plan eligi
  assert.equal((await f.event('evt_complete','customer.subscription.updated',f.state.now+1)).status,200);
  assert.equal(f.store.access('alice',f.state.now),'pro');
 });
+test('sandbox entitlement rejects mismatched invoice customer and live invoice evidence',async t=>{
+ for(const mismatch of [{customer:'cus_other'},{livemode:true}]){
+  const f=await fixture(t);
+  Object.assign(f.state.sub.latest_invoice,mismatch);
+  await f.event('evt_conflictinginvoice','customer.subscription.updated');
+  assert.equal(f.store.access('alice',f.state.now),'free');
+ }
+});

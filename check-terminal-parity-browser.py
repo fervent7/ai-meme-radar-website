@@ -113,7 +113,7 @@ try:
    page.evaluate("document.querySelector('.terminal-intro').insertAdjacentHTML('beforeend','<p style=\"padding:12px;color:#ffd98b\">SYNTHETIC REVIEW EVIDENCE — NOT HOSTED RESEARCH ACCEPTANCE</p>')")
    Path('browser-evidence').mkdir(exist_ok=True);page.screenshot(path=f'browser-evidence/terminal-parity-{width}.png',full_page=True)
    # Select another exact pool, then hand that identity into the real Studio page.
-   page.locator('#savedPoolSelect').select_option(OTHER)
+   page.locator('#savedPoolSelect').select_option(OTHER,force=True)
    expect(host).to_contain_text(OTHER);expect(host).not_to_contain_text(POOL)
    page.get_by_role('tab',name='Liquidity',exact=True).click()
    expect(page.locator('.liquidity-comparison-result')).to_contain_text('Net reported change 0 USD · 0%')

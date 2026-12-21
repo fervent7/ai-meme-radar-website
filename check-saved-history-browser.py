@@ -35,6 +35,9 @@ try:
    page.on('request',lambda request:requests.append(request.url))
    page.goto(url)
    expect(page.locator('#savedPoolSelect')).to_have_value(POOL)
+   expect(page.locator('#savedPoolSelect')).to_be_hidden()
+   expect(page.locator('.selected-pool-indicator')).to_be_visible()
+   expect(page.locator('.selected-pool-indicator')).to_contain_text(POOL)
    saved=page.locator('#savedHistoryResults')
    expect(saved).to_contain_text('Saved observations loaded.')
    expect(saved).to_contain_text(POOL)
@@ -59,7 +62,7 @@ try:
    page.get_by_label('Passport saved observation',exact=True).select_option('0')
    expect(dossier.locator('dl')).to_contain_text('2026-11-12T11:00:00Z')
    assert len(requests)==before
-   page.locator('#savedPoolSelect').select_option(OTHER)
+   page.goto(url.replace(POOL,OTHER))
    expect(saved).to_contain_text('2026-11-11')
    expect(page.get_by_role('region',name='Selected token passport evidence')).to_contain_text(OTHER)
    expect(page.get_by_role('region',name='Selected token passport evidence')).not_to_contain_text(POOL)

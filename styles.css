@@ -634,3 +634,17 @@ body > .site-footer { display: block; padding: 0; border-top: 1px solid #28465c;
 :is(#researchEvidenceWorkspace[aria-labelledby="research-tab-passport"],[data-research-scope="passport"]) :is(.selected-evidence-context,.cached-research,.cached-research>div,.evidence-coverage):has(.selected-passport),
 #researchEvidenceWorkspace[aria-labelledby="research-tab-passport"]:has(.selected-passport) { display:flex; flex-direction:column; min-width:0; }
 :is(#researchEvidenceWorkspace[aria-labelledby="research-tab-passport"],[data-research-scope="passport"]) :is(.selected-passport,.evidence-coverage:has(.selected-passport),.cached-research>div:has(.selected-passport),.cached-research:has(.selected-passport)), #researchEvidenceWorkspace[aria-labelledby="research-tab-passport"] #savedHistoryResults { order:-1; }
+
+.selected-pool-indicator {
+  display:block;
+  max-width:100%;
+  padding:.55rem .8rem;
+  margin:.6rem 0;
+  color:#90ecff;
+  background:#0b2239;
+  border:1px solid #225173;
+  border-radius:.6rem;
+  font:500 .84rem/1.5 ui-monospace,monospace;
+  overflow-wrap:anywhere;
+  user-select:all;
+}

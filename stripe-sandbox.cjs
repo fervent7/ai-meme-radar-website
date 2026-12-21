@@ -66,7 +66,8 @@ function createSandboxBilling({env,store,resolveUser,clock=()=>Math.floor(Date.n
    const tier=Object.keys(config.prices).find(k=>config.prices[k]===price?.id);
    until=item.current_period_end;
    if(item.quantity===1&&matchesPrice(price,config.prices[tier],config.priceBook[tier])&&sub.status==='active'&&
-    !sub.pause_collection&&sub.latest_invoice?.status==='paid'&&Number.isSafeInteger(until)&&until>now)plan=tier;
+    !sub.pause_collection&&sub.latest_invoice?.status==='paid'&&
+    sub.latest_invoice.livemode!==true&&(sub.latest_invoice.customer===undefined||sub.latest_invoice.customer===sub.customer)&&Number.isSafeInteger(until)&&until>now)plan=tier;
   }
   return {plan,until};
  }

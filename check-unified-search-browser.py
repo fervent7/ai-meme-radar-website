@@ -46,7 +46,7 @@ try:
    expect(page.locator('#savedPoolSelect option').first).to_have_attribute('value',HELD)
    expect(page.locator('#savedHistoryResults')).to_contain_text('Saved observations loaded.')
    expect(page.locator('#research-view-context')).to_contain_text('bsc')
-   page.locator('#savedPoolSelect').select_option(HELD)
+   page.locator('#savedPoolSelect').select_option(HELD,force=True)
    expect(page.locator('#savedHistoryResults')).to_contain_text('Saved evidence HELD')
    expect(page.locator('.selected-evidence-context')).to_have_attribute('data-pool',HELD)
    page.locator('#savedChainSelect').select_option('base')

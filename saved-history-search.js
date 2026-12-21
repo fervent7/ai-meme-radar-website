@@ -65,9 +65,19 @@
    const usable=choice.pools.find(pool=>pool.saved&&!pool.saved_held);
    if(usable)select.value=usable.pool_address;
   }
-  const detail=element('div');host.append(label,select,detail);
+  const detail=element('div');
+  const readOnly=host.dataset?.poolDisplay==='readonly';
+  const indicator=element('output');
+  if(readOnly){
+   select.hidden=true;
+   select.style.display='none';
+   indicator.className='selected-pool-indicator';
+   indicator.setAttribute('aria-label','Selected liquidity pool');
+   host.append(indicator,select,detail);
+  }else host.append(label,select,detail);
   function show(){
    const selected=choice.pools.find(x=>M.same(choice.chain,x.pool_address,select.value));if(!selected)return;
+   if(readOnly)indicator.textContent=(current.preferredPool?'Saved link':'Auto-selected')+' · '+choice.chain+' · '+selected.pool_address;
    const card=element('article');card.className='research-pool selected-evidence-context';card.dataset.chain=choice.chain;card.dataset.token=current.address;card.dataset.pool=selected.pool_address;
    card.append(element('h3','Selected evidence context'),element('p',choice.chain+' · Token '+current.address+' · Pool '+selected.pool_address),element('p','Available liquidity is provider-reported and may be historical. Unknown is not zero. Saved windows do not establish current holders, buyer growth, security or a passport.'));
    if(selected.observed_at_utc)card.append(element('p','Historical market observation · Original saved metadata time: '+selected.observed_at_utc));
