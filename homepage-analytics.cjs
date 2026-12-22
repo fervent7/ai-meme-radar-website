@@ -1,6 +1,7 @@
 'use strict';
 // Public Cloudflare Web Analytics site identifier from production 1bb90c2.
 // Keep this out of authenticated previews and off every interactive research page.
+const PUBLIC_SITE_ID = 'f3976b86ec3249bc81044f8233b8fea9';
 function homepageAnalytics(html) {
  const policy="connect-src 'self'; form-action 'none'";
  if(!html.includes(policy)||!html.includes('</head>')) throw Error('Missing homepage policy');
@@ -16,7 +17,7 @@ if (location.origin === 'https://aimemeradar.com' &&
  beacon.fetchPriority = 'low';
  beacon.referrerPolicy = 'no-referrer';
  beacon.src = 'https://static.cloudflareinsights.com/beacon.min.js';
- beacon.setAttribute('data-cf-beacon', '{"token":"f3976b86ec3249bc81044f8233b8fea9","spa":false}');
+ beacon.setAttribute('data-cf-beacon', '{"token":"${PUBLIC_SITE_ID}","spa":false}');
  document.head.appendChild(beacon);
 }
 </script></head>`);

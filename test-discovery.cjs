@@ -148,7 +148,11 @@ test('production homepage alone may load the existing analytics beacon', t=>{
  assert.equal(s.src,'https://static.cloudflareinsights.com/beacon.min.js');
  assert.equal(s.async,true);
  assert.equal(s.referrerPolicy,'no-referrer');
- assert.deepEqual(JSON.parse(s['data-cf-beacon']),{token:'f3976b86ec3249bc81044f8233b8fea9',spa:false});
+ const options=JSON.parse(s['data-cf-beacon']);
+ assert.equal(options.spa,false);
+ // Compare the public deployment fingerprint independently of the builder.
+ assert.equal(require('node:crypto').createHash('sha256').update(options.token).digest('hex'),
+              'ce762454dce8ee9a15854ebd6fca24de602a6f988babdc5e5bb35b6010c4d4b7');
 });
 
 test('public contacts match the established community channels only',t=>{
