@@ -211,7 +211,7 @@ function createSandboxBilling({env,store,resolveUser,clock=()=>Math.floor(Date.n
    if(!body||Array.isArray(body)||typeof body!=='object')return json(400,{status:'INVALID_REQUEST'});
    const nonce=req.headers['idempotency-key'];if(!/^[a-f0-9-]{36}$/.test(nonce||''))return json(400,{status:'IDEMPOTENCY_KEY_REQUIRED'});
    const plan=body.plan;
-   if(url.pathname.endsWith('/checkout')&&(!Object.hasOwn(config.prices,plan)||Object.keys(body).some(k=>k!=='plan')))return json(400,{status:'PLAN_NOT_ALLOWED'});
+   if(url.pathname.endsWith('/checkout')&&(typeof plan!=='string'||!Object.hasOwn(config.prices,plan)||Object.keys(body).some(k=>k!=='plan')))return json(400,{status:'PLAN_NOT_ALLOWED'});
    if(url.pathname.endsWith('/portal')&&Object.keys(body).length)return json(400,{status:'INVALID_REQUEST'});
    if(url.pathname.endsWith('/checkout')&&store.hasSubscription(uid))return json(409,{status:'EXISTING_SUBSCRIPTION_USE_PORTAL'});
    const key=hash(JSON.stringify([uid,url.pathname,plan,nonce]));

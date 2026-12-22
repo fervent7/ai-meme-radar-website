@@ -54,6 +54,10 @@ test('actual SDK serializes owner configuration; account/origin/price tampering 
  assert.equal((await fetch(url,{method:'POST',headers:{...f.headers,'x-fixture-user':'unknown'},body:'{"plan":"pro"}'})).status,403);
  assert.equal((await fetch(url,{method:'POST',headers:{...f.headers,origin:'https://evil.example'},body:'{"plan":"pro"}'})).status,403);
  assert.equal((await fetch(url,{method:'POST',headers:f.headers,body:'{"plan":"pro","price":"evil"}'})).status,400);
+ for(const plan of [['pro'],null,{},1]){
+  const rejected=await fetch(url,{method:'POST',headers:f.headers,body:JSON.stringify({plan})});
+  assert.equal(rejected.status,400);
+ }
  assert.equal(f.state.requests.length,0);
  const res=await fetch(url,{method:'POST',headers:f.headers,body:'{"plan":"pro"}'});assert.equal(res.status,200);
  const params=new URLSearchParams(f.state.requests.find(x=>x.path==='/v1/checkout/sessions').body);
