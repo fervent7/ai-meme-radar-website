@@ -97,3 +97,24 @@ test('discovery descriptions escape HTML attributes and preserve structured text
  assert.equal(graph.find(node=>node['@type']==='Article').description,description);
  assert.match(page,/noindex,nofollow/);
 });
+
+test('revision-specific owner review serves only the blocked informational build',async t=>{
+ const revision='b'.repeat(40),password='candidate-fixture';
+ const server=testServer({revision,password,radarKey:'backend-fixture'});
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ t.after(()=>server.close());
+ await require('./release-review.cjs').probe(server,revision,password);
+ const origin='http://127.0.0.1:'+server.address().port+'/candidate/';
+ const headers={authorization:'Basic '+Buffer.from('reviewer:'+password).toString('base64')};
+ for(const target of ['old/index.html',revision+'/research.html?address=foo',revision+'/website-test-server.cjs']){
+  assert.equal((await fetch(origin+target,{headers})).status,404);
+ }
+ const publicFiles=candidate(t,{});
+ const preview=require('./release-review.cjs').reviewFiles(revision);
+ for(const n of pages){
+  const html=preview.get(n).toString();
+  assert.ok(html.includes('noindex,nofollow'));
+  assert.doesNotMatch(html,/Personal BSC Auto-Trader|github\.com\/fervent7|onrender\.com|Open Pool evidence|Open Saved holder evidence/);
+  assert.equal(html.split('<body')[1],publicFiles.read(n).split('<body')[1].replace('Build unversioned','Build bbbbbbbb'));
+ }
+});

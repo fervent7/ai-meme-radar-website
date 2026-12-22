@@ -62,7 +62,7 @@ const RELEASE_FILES = [
 const TYPES = {
   html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8',
   json: 'application/json; charset=utf-8', js: 'application/javascript; charset=utf-8', webmanifest: 'application/manifest+json',
-  webp: 'image/webp', png: 'image/png', svg: 'image/svg+xml'
+  txt: 'text/plain; charset=utf-8', webp: 'image/webp', png: 'image/png', svg: 'image/svg+xml'
 };
 const digest = value => createHash('sha256').update(value).digest();
 const TEST_HEADERS = {
@@ -89,7 +89,7 @@ function testServer({ password, radarKey, request, revision, billing=null, histo
   const historyRequest=createHistoryTransport({request,cacheMs:historyCacheMs,log:entry=>console.info(JSON.stringify(entry))});
   const commit = typeof revision === 'string' && /^[a-f0-9]{40}$/.test(revision) ? revision : null;
   const expected = digest('Basic ' + Buffer.from('reviewer:' + password).toString('base64'));
-  let releaseFiles;
+  let releaseFiles,review;
   async function releaseManifest() {
     releaseFiles ??= Promise.all(RELEASE_FILES.map(async route => {
       const body = await readFile(join(__dirname, ASSETS.get(route)));
@@ -120,6 +120,17 @@ function testServer({ password, radarKey, request, revision, billing=null, histo
     }
 
     try {
+      if(url.pathname.startsWith('/candidate/')){
+        if(!['GET','HEAD'].includes(req.method))return json(405,{status:'METHOD_NOT_ALLOWED'});
+        const prefix='/candidate/'+commit+'/';
+        if(!commit||!url.pathname.startsWith(prefix)||url.search)return json(404,{status:'NOT_FOUND'});
+        review??=require('./release-review.cjs').reviewFiles(commit);
+        const name=url.pathname.slice(prefix.length)||'index.html';
+        if(!review.has(name))return json(404,{status:'NOT_FOUND'});
+        return send(200,TYPES[name.split('.').pop()],review.get(name),{
+          'Content-Security-Policy':"default-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'none'"
+        });
+      }
       if (url.pathname === '/release-manifest.json') {
         if (!['GET', 'HEAD'].includes(req.method)) return json(405, { status: 'METHOD_NOT_ALLOWED' });
         if (url.search) return json(400, { status: 'INVALID_TARGET' });
@@ -183,7 +194,13 @@ if (require.main === module) {
     radarKey: process.env.RADAR_TEST_ACCESS_KEY,
     revision: process.env.RENDER_GIT_COMMIT
   });
-  server.listen(Number(process.env.PORT) || 10000, '0.0.0.0',()=>require('./holder-acceptance.cjs').run(server,process.env));
+  server.listen(Number(process.env.PORT) || 10000, '0.0.0.0',()=>{
+    require('./holder-acceptance.cjs').run(server,process.env);
+    if(process.env.RENDER_SERVICE_NAME==='ai-meme-radar-website-review-test'){
+      require('./release-review.cjs').probe(server,process.env.RENDER_GIT_COMMIT,process.env.RADAR_WEBSITE_TEST_PASSWORD)
+        .catch(()=>console.warn('RELEASE_REVIEW_HELD'));
+    }
+  });
 }
 
 module.exports = { testServer };
