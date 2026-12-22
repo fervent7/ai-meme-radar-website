@@ -28,16 +28,16 @@ results=[]
 try:
  with sync_playwright() as p:
   browser=p.chromium.launch()
-  denied=browser.new_context();page=denied.new_page();assert page.goto(origin+'/research.html').status==401;denied.close()
+  denied=browser.new_context();assert denied.request.get(origin+'/research.html').status==401;denied.close()
   for width in (1280,1440,1920,768,1024,360,390):
    context=browser.new_context(viewport={'width':width,'height':1000},http_credentials={'username':'reviewer','password':'parity-fixture'})
    external=[];requests=[]
    def route(r):
     if r.request.url.startswith(origin+'/'):r.continue_()
     else:external.append(r.request.url);r.abort()
-   context.route('**/*',route);page=context.new_page();page.on('request',lambda r:requests.append(r.url))
+   context.route('**/*',route);page=context.new_page();page.on('request',lambda r:requests.append(r.url) if '/api/' in r.url else None)
    page.goto(origin+'/research.html?source=saved&chain=bsc&address='+ASSET+'&pool='+POOL)
-   expect(page.locator('#savedPoolSelect')).to_have_value(POOL)
+   expect(page.locator('.selected-pool-indicator')).to_contain_text(POOL)
    host=page.get_by_role('region',name='Saved evidence workbench',exact=True)
    expect(host).to_be_visible();expect(host).to_contain_text(POOL)
    assert host.evaluate('e=>e.parentElement.firstElementChild===e')
@@ -77,7 +77,7 @@ try:
     endpoint=comparison.get_by_label('Comparison liquidity observation',exact=True).bounding_box()
     assert baseline['y']+baseline['height']<=endpoint['y'],'Mobile time selectors must stack'
     assert baseline['width']>=comparison.bounding_box()['width']*.75,'Mobile time selector must use available width'
-   assert len(requests)==before,'Liquidity comparison requested new evidence'
+   assert len(requests)==before,requests[before:]
    assert page.evaluate('document.documentElement.scrollWidth===innerWidth')
    page.locator('.terminal-intro').evaluate("e=>e.insertAdjacentHTML('beforeend','<p>SYNTHETIC LIQUIDITY REVIEW — NOT HOSTED RESEARCH ACCEPTANCE</p>')")
    Path('browser-evidence').mkdir(exist_ok=True)
@@ -113,7 +113,7 @@ try:
    page.evaluate("document.querySelector('.terminal-intro').insertAdjacentHTML('beforeend','<p style=\"padding:12px;color:#ffd98b\">SYNTHETIC REVIEW EVIDENCE — NOT HOSTED RESEARCH ACCEPTANCE</p>')")
    Path('browser-evidence').mkdir(exist_ok=True);page.screenshot(path=f'browser-evidence/terminal-parity-{width}.png',full_page=True)
    # Select another exact pool, then hand that identity into the real Studio page.
-   page.locator('#savedPoolSelect').select_option(OTHER,force=True)
+   page.goto(origin+'/research.html?source=saved&chain=bsc&address='+ASSET+'&pool='+OTHER)
    expect(host).to_contain_text(OTHER);expect(host).not_to_contain_text(POOL)
    page.get_by_role('tab',name='Liquidity',exact=True).click()
    expect(page.locator('.liquidity-comparison-result')).to_contain_text('Net reported change 0 USD · 0%')
@@ -131,7 +131,7 @@ try:
    def route_holder(r):
     if r.request.url.startswith(origin+'/'):r.continue_()
     else:external.append(r.request.url);r.abort()
-   context.route('**/*',route_holder);page=context.new_page();page.on('request',lambda r:requests.append(r.url))
+   context.route('**/*',route_holder);page=context.new_page();page.on('request',lambda r:requests.append(r.url) if '/api/' in r.url else None)
    mint='22oDtUuTerJC5sbiYD8UQngsJaGe9pgiMxX3RA3mjJCh';spool='DH2nkUP6GA85ydDjo8Rz7smVcUkq841frwmNwfVCRBhC'
    page.goto(origin+'/research.html?source=saved&chain=solana&address='+mint+'&pool='+spool+'#view-holders')
    holder=page.get_by_role('region',name='Saved holder history workspace',exact=True);expect(holder).to_be_visible()

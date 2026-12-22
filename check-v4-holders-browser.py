@@ -138,7 +138,7 @@ try:
             page.goto(origin + ROUTE)
             page.get_by_label("Token address").fill(MINT_ADDRESS)
             page.get_by_role("button", name="Find saved pools").click()
-            expect(page.locator("#savedPoolSelect")).to_have_value(POOL)
+            expect(page.locator('.selected-pool-indicator')).to_contain_text(POOL)
             expect(page.locator("#mintLedger .finalized-holders")).to_contain_text("-1 (-3.85%)")
             expect(page.locator("#mintLedger .holder-distribution-workspace tbody tr")).to_have_count(20)
             expect(page.locator("#mintLedger .distribution-owner-detail")).to_contain_text("9007199254740993")
@@ -171,7 +171,7 @@ try:
                 page.goto(origin + route)
                 page.get_by_label("Token address").fill(MINT_ADDRESS)
                 page.get_by_role("button", name="Find saved pools").click()
-                expect(page.locator("#savedPoolSelect")).to_have_value(POOL)
+                expect(page.locator('.selected-pool-indicator')).to_contain_text(POOL)
                 expect(page.get_by_text("Saved observations loaded.", exact=True)).to_be_visible()
                 assert urlparse(page.url).path == route
                 if view == "liquidity":

@@ -34,8 +34,8 @@ try:
    requests=[]
    page.on('request',lambda request:requests.append(request.url))
    page.goto(url)
-   expect(page.locator('#savedPoolSelect')).to_have_value(POOL)
-   expect(page.locator('#savedPoolSelect')).to_be_hidden()
+   expect(page.locator('.selected-pool-indicator')).to_contain_text(POOL)
+   expect(page.locator('#savedPoolSelect')).to_have_count(0)
    expect(page.locator('.selected-pool-indicator')).to_be_visible()
    expect(page.locator('.selected-pool-indicator')).to_contain_text(POOL)
    saved=page.locator('#savedHistoryResults')
@@ -66,7 +66,7 @@ try:
    expect(saved).to_contain_text('2026-11-11')
    expect(page.get_by_role('region',name='Selected token passport evidence')).to_contain_text(OTHER)
    expect(page.get_by_role('region',name='Selected token passport evidence')).not_to_contain_text(POOL)
-   assert '2026-11-12' not in page.locator('#savedHistoryResults > div > article.research-pool').inner_text()
+   assert '2026-11-12' not in page.locator('#savedHistoryResults article.selected-evidence-context').inner_text()
    assert page.evaluate('document.documentElement.scrollWidth === innerWidth')
    assert external==[],external
    page.evaluate("document.body.insertAdjacentHTML('afterbegin','<p style=\"padding:16px;color:#f6c65b\">SYNTHETIC SAVED-HISTORY UI TEST — NOT GENUINE CAKE RECORDS</p>')")
