@@ -151,7 +151,7 @@ function build(output,{source=__dirname,revision=process.env.GITHUB_SHA||null,en
  const manifest={profile:'INFORMATIONAL_CANDIDATE_NOT_RESEARCH_PRODUCT_LAUNCH',source_revision:sourceRevision,
   deployment_authorized:false,public_deployment_verified:false,live_radar_connection:false,authenticated_history:false,pvi_issuance:false,
   research:'LOCAL_USER_SUPPLIED_HOLDER_COMPARISON',
-  enquiries:'OFFICIAL_COMMUNITY_CHANNELS',early_access_registration:false,private_bot_included:false,full_research_launch_gate:'NOT_PASSED',
+  enquiries:'COMMUNITY_AND_EXTERNAL_CALENDLY',early_access_registration:false,private_bot_included:false,full_research_launch_gate:'NOT_PASSED',
   discovery:config.preview?"NOINDEX_PREVIEW":"PUBLIC_CANDIDATE",files:Object.fromEntries(files.map(name=>[name,crypto.createHash('sha256').update(fs.readFileSync(path.join(dir,name))).digest('hex')]))};
  fs.writeFileSync(path.join(dir,'release-manifest.json'),JSON.stringify(manifest,null,2)+'\n',{flag:'wx'});
  return manifest;

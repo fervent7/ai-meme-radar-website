@@ -132,6 +132,11 @@ try:
       page.get_by_role('link',name='Give developer feedback').click()
       expect(page.get_by_role('link',name='Ask in Telegram')).to_have_attribute('href','https://t.me/AIMemeRadarCommunity')
       expect(page.get_by_role('link',name='Follow updates on X')).to_have_attribute('href','https://x.com/aimemeradar')
+     if name=='investors.html':
+      booking=page.get_by_role('link',name='Check meeting availability on Calendly')
+      expect(booking).to_be_visible()
+      expect(booking).to_have_attribute('href','https://calendly.com/aimemeradar/investor-meeting')
+      expect(booking).to_have_attribute('rel','noopener noreferrer')
      if name=='roadmap.html':
       topology = page.locator('#architecture')
       expect(topology.get_by_role('heading')).to_have_text('How research evidence reaches the terminal')

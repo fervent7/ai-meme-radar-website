@@ -155,13 +155,13 @@ test('production homepage alone may load the existing analytics beacon', t=>{
               'ce762454dce8ee9a15854ebd6fca24de602a6f988babdc5e5bb35b6010c4d4b7');
 });
 
-test('public contacts match the established community channels only',t=>{
+test('public contacts match the approved external destinations only',t=>{
  const {read}=candidate(t,{});
  const links=new Set();
  for(const page of pages)for(const [,url] of read(page).matchAll(/href="(https?:[^"]+)"/g)){
   if(new URL(url).origin!=='https://aimemeradar.com')links.add(url);
  }
- assert.deepEqual(links,new Set(['https://t.me/AIMemeRadarCommunity','https://x.com/aimemeradar']));
- assert.match(read('investors.html'),/Enquiries are unavailable/);
+ assert.deepEqual(links,new Set(['https://t.me/AIMemeRadarCommunity','https://x.com/aimemeradar','https://calendly.com/aimemeradar/investor-meeting']));
+ assert.match(read('investors.html'),/Investor meeting/);
  assert.doesNotMatch(read('investors.html'),/<form\b|mailto:/);
 });

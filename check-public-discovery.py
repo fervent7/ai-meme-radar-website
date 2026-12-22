@@ -54,7 +54,9 @@ def verify(root, live):
             require('noindex' not in html.lower(), 'Blocked '+name)
             for href in re.findall('href="([^"]+)"', html):
                 if href.startswith('https://'):
-                    require(href.startswith((ORIGIN,'https://t.me/','https://x.com/')),href)
+                    require(href.startswith(ORIGIN) or href in ('https://t.me/AIMemeRadarCommunity',
+                        'https://x.com/aimemeradar') or (name=='investors.html' and
+                        href=='https://calendly.com/aimemeradar/investor-meeting'),href)
                     continue
                 target, _, fragment = href.partition('#')
                 require((target or name) in files or target=='release-manifest.json',href)

@@ -35,7 +35,6 @@ module.exports=function publicCopy(page){
  .replaceAll('Review evidence states','Compare holder counts')
  .replace('Automation Studio evaluates saved evidence in a review dry run.', 'Internal tests evaluate saved evidence. Public rule evaluation is in development.')
  .replace(/(<section id="support"[^>]*>[\s\S]*?<\/section>)\s*(<section class="wrap page-intro"><h1>Community<\/h1>[\s\S]*?<\/section>)/,'$2$1')
- .replace('<button type="button" disabled aria-describedby="enquiry-boundary">Investor enquiries unavailable</button>','')
  .replace('This is a research preview, not a notification, security clearance, financial recommendation or trading permit. Durable alert delivery/restart acceptance remains outstanding.',
   'A research alert would document its evidence and time window. It would never authorize a trade.')
  .replace('<section class="page-note"><h2>Rule evaluation is in development</h2>',
