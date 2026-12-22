@@ -2,7 +2,7 @@
 'use strict';
 function instant(value){
  if(typeof value!=='string')return null;
- const m=/^(\d{4}-\d{2}-\d{2})T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.(\d{1,6}))?(?:Z|\+00:00)$/.exec(value),ms=Date.parse(value);
+ const m=/^(\d{4}-\d{2}-\d{2})T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.(\d{1,6}))?(?:Z|[+-]\d\d:\d\d)$/.exec(value),ms=Date.parse(value);
  if(!m||!Number.isFinite(ms)||new Date(m[1]+'T00:00:00Z').toISOString().slice(0,10)!==m[1])return null;
  return BigInt(ms)*1000n+BigInt((m[2]||'').padEnd(6,'0').slice(3));
 }
