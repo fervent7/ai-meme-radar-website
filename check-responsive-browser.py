@@ -275,7 +275,7 @@ try:
             page.locator('#network').select_option('solana')
             page.locator('#address').fill(mint)
             page.locator('#searchBtn').click()
-            handoff = page.get_by_role('link', name='Open Radar test research (sign-in required)', exact=True)
+            handoff = page.get_by_role('link', name='Open authenticated Research Terminal (TEST)', exact=True)
             handoff.wait_for()
             assert page.locator('#address').get_attribute('aria-invalid') == 'false'
             if w == 390:
@@ -299,7 +299,12 @@ try:
                 assert page.locator('.research-primary code').filter(has_text=mint).is_visible()
                 no_overflow(page)
 
-            assert handoff.locator('..').text_content() == 'Open Radar test research (sign-in required)'
+            assert handoff.locator('..').text_content() == 'Open authenticated Research Terminal (TEST)'
+            from urllib.parse import urlparse, parse_qs
+            target_url=urlparse(handoff.get_attribute('href'))
+            assert target_url.netloc=='ai-meme-radar-research-gateway-test.onrender.com'
+            assert target_url.path=='/frontend-v4-review/pages/terminal.html'
+            assert parse_qs(target_url.query)=={'source':['saved'],'chain':['solana'],'address':[mint],'pool':[pool]}
             page.get_by_role('button',name='Load saved research history').click()
             page.get_by_text('Verified holder trend: UNCHANGED · 75 → 75 (0%)',exact=True).wait_for()
             assert page.get_by_text('Buyer growth: Unverified',exact=True).is_visible()
@@ -561,3 +566,4 @@ try:
 finally:
     server.terminate()
     server.wait()
+

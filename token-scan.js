@@ -43,21 +43,30 @@
    const grid=el('div');grid.className='fresh-research-grid';
    const values=[['Liquidity (reported USD)',display(data.market.liquidity_usd)],['5m volume (reported USD)',display(data.market.volume_5m_usd)],
     ['Buy / sell transactions (5m)',display(data.market.buys_5m)+' / '+display(data.market.sells_5m)],
-    ['Verified holder wallets',display(data.holders.count)+' · '+data.holders.status+' · '+data.holders.freshness],
-    ['Verified holder growth',data.holders.growth_pct===null?'Unavailable':display(data.holders.growth_pct)+'%'],
+    ['Provider-verified holder wallets',display(data.holders.count)+' · '+data.holders.status+' · '+data.holders.freshness],
+    ['Holder growth',data.holders.growth_pct===null?'Unavailable':display(data.holders.growth_pct)+'%'],
     ['Unique buyers','Unavailable — verified swap-owner evidence required'],['Buyer growth','Unverified'],
     ['Wallet DNA','Unavailable — inspect separately timestamped on-chain evidence'],['Liquidity events','Unavailable — reserve changes alone are not withdrawals'],
     ['Token security','Unverified — no contract clearance'],['Research alert preview','Insufficient evidence · dispatch disabled'],['PVI','Not issued']];
+   const comparison=data.holders.comparison;
+   if(comparison&&data.holders.growth_pct!==null)values.splice(5,0,
+    ['Holder change',display(comparison.first_count)+' → '+display(comparison.latest_count)+' ('+(comparison.net_change>0?'+':'')+display(comparison.net_change)+')'],
+    ['Observation interval',root.RadarTerminalEvidence?.formatDuration(comparison.elapsed_seconds)||display(comparison.elapsed_seconds)+' s'],
+    ['Distinct holder lookups',display(comparison.verified_observations)]);
    for(const [name,value]of values){const card=el('section');card.className='fresh-metric';card.append(el('h4',name),el('p',value));grid.append(card);}host.append(grid);
    const evidence=el('details');evidence.append(el('summary','Sources, original timestamps and limitations'),el('p','Market: '+data.source+' · '+data.observed_at_utc),
     el('p','Holder source: '+(data.holders.source||'Unavailable')+' · '+(data.holders.observed_at_utc||'Unavailable')),
+    el('p','Engine holder lookup: '+(data.holders.lookup_mode||'UNREPORTED')+' · Gateway response: '+(data.gateway_response_mode||'UNREPORTED')+'. Cached or shared responses do not establish another holder observation.'),
+    el('p','Holder counts refer to distinct positive-balance token-account owners, not unique people or a finalized supply reconciliation.'),
     el('p','History persistence: '+data.persistence+' · Backend revision: '+(data.backend_revision||'Unavailable')),
-    el('p','Market figures are provider-reported snapshots, not independently verified reserves. Transaction counts are not unique buyers. Qualified organic-volume alerts require eleven complete verified windows; this scan cannot satisfy missing evidence. No external notification or transaction is authorized.'));host.append(evidence);
+    el('p','Market figures are provider-reported snapshots, not independently verified reserves. Transaction counts are not unique buyers. Qualified organic-volume alerts require eleven complete verified windows; this scan cannot satisfy missing evidence. No external notification or transaction is authorized.'));if(comparison)evidence.append(el('p','Comparison: '+comparison.first_observed_at_utc+' → '+comparison.latest_observed_at_utc+' · Original lookup clocks.'));
+   host.append(evidence);
    const history=el('article');history.className='research-pool selected-evidence-context v4-auto-pool-context';history.dataset.chain=chain;history.dataset.token=address;history.dataset.pool=data.identity.pool;
    history.append(el('h3','Saved evidence for the scanned pool'),el('p','Original evidence times remain authoritative. Saved wallet/transaction records do not become live merely because a market scan succeeded.'));
    host.append(history);root.RadarCachedHistory?.mount(history,{auto:true});
-   status.textContent='Engine market observation received. Verification gaps remain explicitly unavailable. Saved History is a separate action; external alerts are disabled.';
+   status.textContent=(data.gateway_response_mode==='CACHED'?'Cached gateway response received; original evidence times retained. ':data.gateway_response_mode==='COALESCED'?'Shared in-flight engine response received. ':'Engine market observation received. ')+'Verification gaps remain explicitly unavailable. Saved History is a separate action; external alerts are disabled.';
   }catch{status.textContent='Fresh scan unavailable or its identity could not be validated. Saved History remains available.';}
   finally{clearTimeout(timer);pending=false;button.disabled=false;host.setAttribute('aria-busy','false');}
  });
 })(window);
+

@@ -48,7 +48,7 @@ test('gateway authenticates, rejects cross-origin scans, uses only fixed engine 
   assert.equal((await run({...headers,Origin:'https://outside.invalid'})).status,403);assert.equal(calls,0);
   assert.equal((await fetch(origin+'/api/radar/token-scan',{headers})).status,405);
   const responses=await Promise.all([run(headers),run(headers)]);for(const r of responses){assert.equal(r.status,200);const x=await r.json();assert.equal(x.backend_revision,'a'.repeat(40));assert.ok(!JSON.stringify(x).includes('backend-fixture'));}
-  await run(headers);assert.equal(calls,1);
+  const cached=await run(headers);assert.equal((await cached.json()).gateway_response_mode,'CACHED');assert.equal(calls,1);
  }finally{server.closeAllConnections();await new Promise(r=>server.close(r));}
 });
 test('readable UTC timestamps never require changing original evidence',()=>{
@@ -84,4 +84,30 @@ test('elapsed observation comparisons use readable durations',()=>{
  assert.equal(formatDuration(495875.004865),'5 d 17 h');
  assert.equal(formatDuration(65.4),'1 min 5 s');
  assert.equal(formatDuration(-1),'Unavailable');
+});
+
+test('Trilly-shaped holder evidence preserves exact observations and distinguishes cached lookup',()=>{
+ const now=Date.parse('2026-12-22T16:25:00Z'),d=fixture(now);
+ d.verification={holder_status:'VERIFIED',holder_count:1359,holder_source:'Helius getTokenAccounts',holder_observed_at_utc:'2026-12-22T16:24:56.396152+00:00',holder_lookup_mode:'NEW'};
+ d.risk_monitor.holder_growth_pct=0.97;
+ d.risk_monitor.holder_trend={status:'INCREASING',first_holder_count:1346,latest_holder_count:1359,holder_source:d.verification.holder_source,verified_observations:2,first_observed_at_utc:'2026-12-22T16:13:03.605520+00:00',latest_observed_at_utc:'2026-12-22T16:24:56.396152Z',growth_count:13};
+ const out=projectScan(d,target,now);
+ assert.equal(out.holders.count,1359);
+ assert.equal(out.holders.growth_pct,0.97);
+ assert.equal(out.holders.lookup_mode,'NEW');
+ assert.equal(out.holders.comparison.net_change,13);
+ assert.equal(out.holders.comparison.verified_observations,2);
+ assert.equal(out.holders.comparison.elapsed_seconds,712.790632);
+ d.verification.holder_lookup_mode='CACHED';
+ assert.equal(projectScan(d,target,now).holders.lookup_mode,'CACHED');
+ for(const change of [
+  x=>x.risk_monitor.holder_trend.latest_observed_at_utc='2026-12-22T16:24:56.396153Z',
+  x=>x.risk_monitor.holder_trend.verified_observations=2.5,
+  x=>x.risk_monitor.holder_trend.verified_observations='2',
+  x=>x.risk_monitor.holder_trend.status='DECLINING',
+  x=>x.risk_monitor.holder_trend.growth_count=14,
+ ]){
+  const invalid=structuredClone(d);change(invalid);const projected=projectScan(invalid,target,now);
+  assert.equal(projected.holders.growth_pct,null);assert.equal(projected.holders.comparison,null);
+ }
 });

@@ -87,16 +87,21 @@ test('research handoff displays only the link label and uses the exact token URL
   const source = readFileSync(require.resolve('./app.js'), 'utf8');
   const builder = source.match(/const node=.*?return e};/)[0];
   const linkBuilder = source.slice(source.indexOf('function radarPreviewLink'), source.indexOf('async function research'));
-  const mount = source.match(/const preview=radarPreviewLink\(chain,address\);if\(preview\)\{[^}]+\}/)[0];
+  const mount = source.match(/const preview=radarPreviewLink\(chain,address,pairs\[0\]\.pairAddress\);if\(preview\)\{[^}]+\}/)[0];
   const section = { children: [], append(child) { this.children.push(child); } };
   const document = { createElement: () => ({
     textContent: '', append(child) { this.textContent += child.textContent; }
   }) };
-  vm.runInNewContext(builder + linkBuilder + mount, { document, URL, section, chain: 'bsc', address: target });
-  assert.equal(section.children[0].textContent, 'Open Radar test research (sign-in required)');
-  const link = vm.runInNewContext(builder + linkBuilder + "radarPreviewLink('bsc', address)", { document, URL, address: target });
+  vm.runInNewContext(builder + linkBuilder + mount, { document, URL, section, chain: 'bsc', address: target, pairs:[{pairAddress:pair.quoteToken.address}] });
+  assert.equal(section.children[0].textContent, 'Open authenticated Research Terminal (TEST)');
+  const link = vm.runInNewContext(builder + linkBuilder + "radarPreviewLink('bsc', address, pool)", { document, URL, address: target, pool:pair.quoteToken.address });
   assert.equal(new URL(link.href).searchParams.get('address'), target);
   assert.equal(new URL(link.href).searchParams.get('chain'), 'bsc');
+  assert.equal(new URL(link.href).origin,'https://ai-meme-radar-research-gateway-test.onrender.com');
+  assert.equal(new URL(link.href).pathname,'/frontend-v4-review/pages/terminal.html');
+  assert.equal(new URL(link.href).searchParams.get('pool'),pair.quoteToken.address);
+  assert.equal(new URL(link.href).searchParams.get('source'),'saved');
+  assert.equal(vm.runInNewContext(builder+linkBuilder+"radarPreviewLink('bsc', address, 'invalid')",{document,URL,address:target}),null);
   assert.equal(vm.runInNewContext(builder + "node('p').textContent", { document }), '');
 });
 
@@ -132,3 +137,4 @@ test('pool creation timestamp withholds invalid millisecond values without inven
       new Date(Number(valid)).toLocaleString());
   }
 });
+

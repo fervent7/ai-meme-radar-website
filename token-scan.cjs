@@ -7,6 +7,12 @@ function instant(value,now,maxAge){
  const t=Date.parse(value);
  return Number.isFinite(t)&&new Date(t).toISOString().slice(0,19)===value.slice(0,19)&&t<=now&&now-t<=maxAge;
 }
+// Match original UTC lookup timestamps, including the provider's microseconds.
+function lookupInstant(value,now,maxAge){
+ if(!instant(value,now,maxAge))return null;
+ const fraction=/\.(\d{1,6})/.exec(value)?.[1]||'';
+ return BigInt(Date.parse(value))*1000n+BigInt(fraction.padEnd(6,'0').slice(3));
+}
 function projectScan(data,target,now=Date.now()){
  if(data?.status!=='MARKET_ONLY'||data.scan_scope!=='USER_REQUESTED_BOUNDED_RESEARCH'||data.chain!==target.chain||
   !M.same(target.chain,data.contract_address,target.address)||!M.valid(target.chain,data.pool?.address)||
@@ -15,13 +21,22 @@ function projectScan(data,target,now=Date.now()){
  const market=data.market||{},v=data.verification||{},risk=data.risk_monitor||{};
  const number=x=>typeof x==='number'&&Number.isFinite(x)&&Math.abs(x)<=1e18?x:null;
  const count=x=>Number.isSafeInteger(x)&&x>=0?x:null;
- const holder=v.holder_status==='VERIFIED'&&v.holder_source==='Helius getTokenAccounts'&&count(v.holder_count)!==null&&instant(v.holder_observed_at_utc,now,600000);
+ const holder=target.chain==='solana'&&v.holder_status==='VERIFIED'&&v.holder_source==='Helius getTokenAccounts'&&count(v.holder_count)!==null&&instant(v.holder_observed_at_utc,now,600000);
  const trend=risk.holder_trend||{};
- const expectedGrowth=count(trend.first_holder_count)!==null&&trend.first_holder_count>0&&count(trend.latest_holder_count)!==null?Math.round((trend.latest_holder_count-trend.first_holder_count)/trend.first_holder_count*10000)/100:null;
- const growth=expectedGrowth!==null&&expectedGrowth===risk.holder_growth_pct&&trend.latest_holder_count===v.holder_count&&['INCREASING','DECLINING','UNCHANGED'].includes(trend.status)&&holder&&instant(v.holder_observed_at_utc,now,300000)&&trend.verified_observations>=2&&
-  trend.holder_source===v.holder_source&&instant(trend.first_observed_at_utc,now,900000)&&
-  instant(trend.latest_observed_at_utc,now,300000)&&Date.parse(trend.first_observed_at_utc)<Date.parse(trend.latest_observed_at_utc)&&
-  Date.parse(trend.latest_observed_at_utc)===Date.parse(v.holder_observed_at_utc)?number(risk.holder_growth_pct):null;
+ const delta=count(trend.first_holder_count)!==null&&count(trend.latest_holder_count)!==null?trend.latest_holder_count-trend.first_holder_count:null;
+ const expectedGrowth=delta!==null&&trend.first_holder_count>0?Math.round(delta/trend.first_holder_count*10000)/100:null;
+ const firstInstant=lookupInstant(trend.first_observed_at_utc,now,900000);
+ const lastInstant=lookupInstant(trend.latest_observed_at_utc,now,300000);
+ const holderInstant=lookupInstant(v.holder_observed_at_utc,now,300000);
+ const direction=delta===0?'UNCHANGED':delta>0?'INCREASING':'DECLINING';
+ const growth=expectedGrowth!==null&&expectedGrowth===risk.holder_growth_pct&&trend.latest_holder_count===v.holder_count&&
+  trend.status===direction&&holder&&holderInstant!==null&&Number.isSafeInteger(trend.verified_observations)&&trend.verified_observations>=2&&
+  (trend.growth_count===undefined||trend.growth_count===delta)&&
+  trend.holder_source===v.holder_source&&firstInstant!==null&&lastInstant!==null&&firstInstant<lastInstant&&
+  lastInstant===holderInstant?number(risk.holder_growth_pct):null;
+ const comparison=growth===null?null:{first_count:trend.first_holder_count,latest_count:trend.latest_holder_count,
+  first_observed_at_utc:trend.first_observed_at_utc,latest_observed_at_utc:trend.latest_observed_at_utc,
+  verified_observations:trend.verified_observations,net_change:delta,elapsed_seconds:Number(lastInstant-firstInstant)/1e6};
  const alerts=data.research_alerts;
  if(!alerts||alerts.scope!=='RESEARCH_ONLY'||alerts.external_notifications_enabled!==false||
   alerts.target?.chain!==target.chain||!M.same(target.chain,alerts.target.token_address,target.address)||
@@ -36,7 +51,8 @@ function projectScan(data,target,now=Date.now()){
    buys_5m:count(market.buys_5m),sells_5m:count(market.sells_5m)},
   holders:{count:holder?v.holder_count:null,status:holder?'VERIFIED':['INCOMPLETE','UNAVAILABLE'].includes(v.holder_status)?v.holder_status:'UNVERIFIED',
    source:holder?v.holder_source:null,observed_at_utc:holder?v.holder_observed_at_utc:null,
-   freshness:holder?(instant(v.holder_observed_at_utc,now,300000)?'RECENT':'STALE'):'UNAVAILABLE',growth_pct:growth},
+   freshness:holder?(instant(v.holder_observed_at_utc,now,300000)?'RECENT':'STALE'):'UNAVAILABLE',
+   lookup_mode:holder&&['NEW','CACHED'].includes(v.holder_lookup_mode)?v.holder_lookup_mode:'UNREPORTED',growth_pct:growth,comparison},
   unique_buyers:null,buyer_growth:null,wallet_dna:'UNAVAILABLE',liquidity_events:'UNAVAILABLE',token_security:'UNVERIFIED',
   alert_preview:{decision:'INSUFFICIENT_EVIDENCE',evaluator:'SHARED_RISK_MONITOR',dispatch_enabled:false},
   persistence:risk.storage_error?'UNAVAILABLE':risk.history_persistence==='SUPABASE_POSTGRESQL'?'SUPABASE_POSTGRESQL':'UNCONFIRMED',
@@ -87,12 +103,14 @@ function createTokenScan({key,request=fetch,clock=Date.now,timeoutMs=50000}){
   if(cache.has(id)){
    const old=cache.get(id),data=structuredClone(old.data);
    if(data.status==='OBSERVED'){
+    data.gateway_response_mode='CACHED';
     if(!instant(data.observed_at_utc,clock(),120000))return json(503,{status:'SCAN_EVIDENCE_STALE'});
-    if(data.holders.count!==null&&!instant(data.holders.observed_at_utc,clock(),300000)){data.holders.freshness='STALE';data.holders.growth_pct=null;}
+    if(data.holders.count!==null&&!instant(data.holders.observed_at_utc,clock(),300000)){data.holders.freshness='STALE';data.holders.growth_pct=null;data.holders.comparison=null;}
    }
    return json(old.code,data,old.headers);
   }
-  if(!pending.has(id)){
+  const joined=pending.has(id);
+  if(!joined){
    if(pending.size>=2||cache.size>=128)return json(429,{status:'RETRY_LATER'},{'Retry-After':'60'});
    pending.set(id,(async()=>{
     const signal=AbortSignal.timeout(timeoutMs);
@@ -126,12 +144,14 @@ function createTokenScan({key,request=fetch,clock=Date.now,timeoutMs=50000}){
      }
      const data=projectScan(await readScanJson(response,signal,262144),target,clock());
      data.backend_revision=backendRevision;
+     data.gateway_response_mode='UPSTREAM';
      report('OBSERVED');
      return {code:200,data};
     }catch{return{code:signal.aborted?504:503,data:{status:signal.aborted?'BACKEND_TIMEOUT':'SCAN_EVIDENCE_UNAVAILABLE'}};}
    })());
   }
-  try{const out=await pending.get(id);if(cache.size<128||cache.has(id))cache.set(id,{...out,until:clock()+60000});return json(out.code,out.data,out.headers);}finally{pending.delete(id);}
+  try{const out=await pending.get(id);if(cache.size<128||cache.has(id))cache.set(id,{...out,until:clock()+60000});return json(out.code,joined&&out.data.status==='OBSERVED'?{...out.data,gateway_response_mode:'COALESCED'}:out.data,out.headers);}finally{pending.delete(id);}
  };
 }
 module.exports={ENDPOINT,projectScan,createTokenScan};
+
