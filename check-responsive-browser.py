@@ -240,7 +240,11 @@ try:
                 current=page.locator('footer a[aria-current="page"]') if name in ('community.html','roadmap.html','liquidity.html') else page.locator('#nav a[aria-current="page"]')
                 assert current.get_attribute('href')==('automation.html' if name=='intelligence.html' else name)
                 if name=='investors.html':
-                    assert page.get_by_role('button',name='Investor enquiries unavailable',exact=True).is_disabled()
+                    meeting = page.get_by_role('link', name='Check meeting availability on Calendly')
+                    assert meeting.is_visible()
+                    assert meeting.get_attribute('href') == 'https://calendly.com/aimemeradar/investor-meeting'
+                    assert meeting.get_attribute('rel') == 'noopener noreferrer'
+                    assert meeting.get_attribute('referrerpolicy') == 'no-referrer'
                     assert page.locator('form').count()==0
                 no_overflow(page)
                 verify_community_links(page.locator('footer'))
