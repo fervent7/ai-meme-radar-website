@@ -28,3 +28,15 @@ test('single lookup and zero baseline have no invented growth percentage or fixe
  m=historyModel({observations:[row(0,t),row(2,'2026-11-12T12:02:00Z')]},identity);assert.equal(windowModel(m.points,'all').pct,null);assert.equal(windowModel(m.points,'all').delta,2);
  assert.throws(()=>windowModel(m.points,'5m'),/INVALID_HOLDER_WINDOW/);
 });
+
+test('equivalent offset timestamps represent one Trilly lookup',()=>{
+ const first='2026-12-22T16:13:03.605520Z';
+ const replay='2026-12-22T17:13:03.605520+01:00';
+ const latest='2026-12-22T16:24:56.396152Z';
+ const now=Date.parse('2026-12-22T17:00:00Z');
+ const observations=[row(1359,latest),row(1346,replay),row(1346,first)];
+ const model=historyModel({observations},identity,now);
+ assert.deepEqual(model.points.map(point=>point.count),[1346,1359]);
+ assert.equal(windowModel(model.points,'all').delta,13);
+ assert.equal(historyModel({observations:[...observations,row(1347,replay)]},identity,now).status,'HELD');
+});
