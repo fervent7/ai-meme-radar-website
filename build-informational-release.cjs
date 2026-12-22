@@ -138,6 +138,7 @@ function build(output,{source=__dirname,revision=process.env.GITHUB_SHA||null,en
     .replace('</head>',  `<meta http-equiv="Content-Security-Policy" content="connect-src 'self'; form-action 'none'"></head>`)
      .replace('<p class="platform-status">Public preview · Hosted intelligence is in development.</p>', `<p class="platform-status">Public preview · Hosted intelligence is in development. <a id="preview-revision" href="release-manifest.json">Build ${sourceRevision?.slice(0,8)||'unversioned'}</a></p>`)
     .replace(/\s*<script src="(?:app|config|account-review)\.js" defer><\/script>/g,'').replace(/<a\b[^>]*href="https:\/\/github\.com\/fervent7\/(?:ai-meme-radar|personal-bsc-auto-trader)(?=\/|")[^"]*"[^>]*>[\s\S]*?<\/a>/g,'<span>Backend/private-project evidence requires owner access; public service acceptance remains pending.</span>'));
+  if(name==='index.html'&&!config.preview)bytes=Buffer.from(require('./homepage-analytics.cjs').homepageAnalytics(bytes.toString()));
   if(name==='passport-preview.js')bytes=Buffer.from(bytes.toString().replace("fetch('/passport-preview-fixture.json'","fetch('passport-preview-fixture.json'"));
   if(!/\.(png|webp)$/.test(name)&&/onrender\.com|github\.com\/fervent7|frontend-v4-review|\/api\/|\b(?:sk|rk)_(?:live|test)_|whsec_|BEGIN [A-Z ]*PRIVATE KEY|localhost:|RADAR_TEST_ACCESS_KEY|HELIUS_API_KEY|postgres(?:ql)?:\/\//i.test(bytes.toString()))
    throw Error('Restricted public file: '+name);

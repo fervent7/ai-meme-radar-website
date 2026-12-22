@@ -118,3 +118,46 @@ test('revision-specific owner review serves only the blocked informational build
   assert.equal(html.split('<body')[1],publicFiles.read(n).split('<body')[1]);
  }
 });
+
+test('production homepage alone may load the existing analytics beacon', t=>{
+ const pub=candidate(t,{DISCOVERY_PROFILE:'public'}), preview=candidate(t,{DISCOVERY_PROFILE:'preview'});
+ for(const page of pages){
+  assert.doesNotMatch(preview.read(page),/cloudflareinsights|data-cf-beacon/);
+  if(page!=='index.html')assert.doesNotMatch(pub.read(page),/cloudflareinsights|data-cf-beacon/);
+ }
+ const html=pub.read('index.html');
+ assert.match(html,/Research Before Risk/);
+ assert.match(html,/connect-src 'self' https:\/\/cloudflareinsights\.com\/cdn-cgi\/rum;/);
+ const code=html.match(/<script id="homepage-analytics" type="module">([^<]+)<\/script>/)[1];
+ function run(overrides={},navigator={},referrer=''){
+  const location={origin:'https://aimemeradar.com',pathname:'/',...overrides};
+  const scripts=[];
+  const document={referrer,createElement:()=>({setAttribute(k,v){this[k]=v}}),
+    head:{appendChild:s=>scripts.push(s)}};
+  require('node:vm').runInNewContext(code,{document,location,navigator});
+  return scripts;
+ }
+ for(const change of [{origin:'https://preview.invalid'},{pathname:'/research.html'},{hash:'#private'},
+                       {search:'?id=private'},{username:'test'},{password:'test'}])assert.deepEqual(run(change),[]);
+ assert.deepEqual(run({},{globalPrivacyControl:true}),[]);
+ assert.deepEqual(run({},{doNotTrack:'1'}),[]);
+ assert.deepEqual(run({}, {}, 'https://example.org/?private'),[]);
+ const scripts=run();
+ assert.equal(scripts.length,1);
+ const [s]=scripts;
+ assert.equal(s.src,'https://static.cloudflareinsights.com/beacon.min.js');
+ assert.equal(s.async,true);
+ assert.equal(s.referrerPolicy,'no-referrer');
+ assert.deepEqual(JSON.parse(s['data-cf-beacon']),{token:'f3976b86ec3249bc81044f8233b8fea9',spa:false});
+});
+
+test('public contacts match the established community channels only',t=>{
+ const {read}=candidate(t,{});
+ const links=new Set();
+ for(const page of pages)for(const [,url] of read(page).matchAll(/href="(https?:[^"]+)"/g)){
+  if(new URL(url).origin!=='https://aimemeradar.com')links.add(url);
+ }
+ assert.deepEqual(links,new Set(['https://t.me/AIMemeRadarCommunity','https://x.com/aimemeradar']));
+ assert.match(read('investors.html'),/Enquiries are unavailable/);
+ assert.doesNotMatch(read('investors.html'),/<form\b|mailto:/);
+});
