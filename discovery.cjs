@@ -38,6 +38,8 @@ function settings(env){
  if(key==='robots')throw Error('Reserved verification filename');
  return {preview,verification,key};
 }
+const escapeAttribute=value=>value.replaceAll('&','&amp;').replaceAll('"','&quot;')
+ .replaceAll('<','&lt;').replaceAll('>','&gt;');
 function metadata(name,html,description,config){
  if(!titles[name]||!description||!/<title>[^<>]+<\/title>/i.test(html))throw Error('Missing discovery metadata for '+name);
  const title=titles[name]+' | AI Meme Radar', url=urlFor(name), image=ORIGIN+'/brand-icon-512.png';
@@ -53,14 +55,14 @@ function metadata(name,html,description,config){
   operatingSystem:'Web browser',isAccessibleForFree:true,description,publisher:org});
  const tags=[
   '<link rel="canonical" href="'+url+'">',
-  '<meta name="description" content="'+description+'">',
+  '<meta name="description" content="'+escapeAttribute(description)+'">',
   ...(config.preview?['<meta name="robots" content="noindex,nofollow">']:config.verification),
   ...Object.entries({'og:title':title,'og:description':description,'og:url':url,'og:site_name':'AI Meme Radar',
    'og:type':['methods.html','developers.html'].includes(name)?'article':'website',
    'og:image':image,'og:image:alt':'AI Meme Radar logo','og:image:width':'512','og:image:height':'512'})
-   .map(([k,v])=>`<meta property="${k}" content="${v}">`),
+   .map(([k,v])=>`<meta property="${k}" content="${escapeAttribute(v)}">`),
   ...Object.entries({card:'summary',site:'@aimemeradar',title,description,image,'image:alt':'AI Meme Radar logo'})
-   .map(([k,v])=>`<meta name="twitter:${k}" content="${v}">`),
+   .map(([k,v])=>`<meta name="twitter:${k}" content="${escapeAttribute(v)}">`),
   '<script type="application/ld+json">'+JSON.stringify({'@context':'https://schema.org','@graph':graph}).replaceAll('<','\\u003c')+'</script>'
  ];
  return html.replace(/<title>[^<>]+<\/title>/i,'<title>'+title+'</title>').replace(/<meta\s+name="description"[^>]*>\s*/ig,'')
