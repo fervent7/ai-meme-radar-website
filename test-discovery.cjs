@@ -4,11 +4,11 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const {build,FILES}=require('./build-informational-release.cjs');
 const {prepare}=require('./indexnow-preview.cjs');
 const {testServer}=require('./website-test-server.cjs');
-function candidate(t,env){
+function candidate(t,env,revision=null){
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'discovery-'));
  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
  const dir=path.join(root,'preview');
- build(dir,{env});
+ build(dir,{env,revision});
  return {dir,read:n=>fs.readFileSync(path.join(dir,n),'utf8')};
 }
 const pages=FILES.filter(n=>n.endsWith('.html'));
@@ -109,12 +109,12 @@ test('revision-specific owner review serves only the blocked informational build
  for(const target of ['old/index.html',revision+'/research.html?address=foo',revision+'/website-test-server.cjs']){
   assert.equal((await fetch(origin+target,{headers})).status,404);
  }
- const publicFiles=candidate(t,{});
+ const publicFiles=candidate(t,{},revision);
  const preview=require('./release-review.cjs').reviewFiles(revision);
  for(const n of pages){
   const html=preview.get(n).toString();
   assert.ok(html.includes('noindex,nofollow'));
   assert.doesNotMatch(html,/Personal BSC Auto-Trader|github\.com\/fervent7|onrender\.com|Open Pool evidence|Open Saved holder evidence/);
-  assert.equal(html.split('<body')[1],publicFiles.read(n).split('<body')[1].replace('Build unversioned','Build bbbbbbbb'));
+  assert.equal(html.split('<body')[1],publicFiles.read(n).split('<body')[1]);
  }
 });
