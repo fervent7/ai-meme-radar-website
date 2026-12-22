@@ -42,6 +42,9 @@ jobs:
         id: calendly
         continue-on-error: true
         run: python check-investor-link.py
+      - name: "Investor calendar outcome • ${{ steps.calendly.outputs.result }}"
+        if: steps.calendly.outcome != 'skipped'
+        run: echo "Read-only scheduling check completed"
       - name: Confirm investor booking page acceptance
         if: steps.calendly.outcome == 'success'
         run: echo "Read-only scheduling controls verified"
