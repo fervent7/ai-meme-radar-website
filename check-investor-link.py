@@ -10,8 +10,8 @@ with sync_playwright() as pw:
     response = page.goto(url, wait_until='domcontentloaded', timeout=25000)
     if not response or response.status != 200:
         raise RuntimeError('Scheduling page inaccessible')
-    page.get_by_text(re.compile(r'^Investor Meeting$', re.I)).first.wait_for(timeout=15000)
-    page.locator('button[data-testid="calendar-day"]:enabled, button[aria-label*="Times available" i]:enabled').first.wait_for(timeout=12000)
+    page.get_by_text(re.compile(r'Investor Meeting', re.I)).first.wait_for(timeout=15000)
+    page.locator('button[data-testid="calendar-day"]:enabled:not([aria-disabled="true"]), button[aria-label*="Times available" i]:enabled:not([aria-disabled="true"])').first.wait_for(timeout=12000)
     final = urlsplit(page.url)
     if (final.scheme, final.netloc, final.path.rstrip('/')) != ('https', 'calendly.com', '/aimemeradar/investor-meeting'):
         raise RuntimeError('Unexpected scheduling destination')
