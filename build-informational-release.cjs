@@ -1,12 +1,12 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
-const PAGES=['index.html','research.html','developers.html','community.html','products.html','intelligence.html',
+const PAGES=['methods.html','index.html','research.html','developers.html','community.html','products.html','intelligence.html',
  'liquidity.html','roadmap.html','investors.html','automation.html','future.html'];
-const ORIGIN='https://aimemeradar.com';
-const urlFor=name=>ORIGIN+(name==='index.html'?'/':'/'+name);
+const {urlFor,settings,metadata,robots}=require('./discovery.cjs');
 const DESCRIPTIONS={
- 'index.html':'AI Meme Radar is a multichain research platform in development. Try the local holder comparison worksheet.',
- 'research.html':'Compare two complete holder observations for the same token and pool using your own inputs.',
+ 'methods.html':'Learn how to verify holder growth, distinguish pool reserves from withdrawals and assess Wallet DNA relationships without assuming common ownership.',
+ 'index.html':'Explore independent multichain blockchain intelligence from AI Meme Radar. Read our research methods and compare token holder counts in your browser.',
+ 'research.html':'Calculate net holder change and percentage growth from two complete owner counts. The free worksheet runs locally and labels supplied figures as unverified.',
  'developers.html':'Read the local holder comparison JSON schema and interpret its scope and evidence fields.',
  'community.html':'Find the official AI Meme Radar community channels for research questions and feedback.',
  'products.html':'Explore the planned AI Meme Radar research tiers and the available local worksheet.',
@@ -75,6 +75,18 @@ const developerDocs = `<section class="page-intro"><h1>Developer documentation</
 <dt><code>net_owner_change</code></dt><dd>Later count minus earlier count. Equal counts produce zero.</dd>
 <dt><code>change_percent</code></dt><dd>Net change divided by the earlier count, times 100. A zero baseline yields JSON <code>null</code>.</dd>
 </dl><p>A comparison carries no Radar verification, PVI or transaction authorization.</p>
+<h2>Example JSON output</h2>
+<p>This synthetic example uses a zero baseline. Preserve the null percentage and original observation times when importing a comparison. The worksheet accepts nonnegative safe integers and requires the second UTC timestamp to be later than the first.</p>
+<pre id="schema-example" tabindex="0" aria-label="Synthetic holder comparison JSON"><code>{
+  "schema": "radar.local-holder-comparison.v1",
+  "evidence_status": "USER_SUPPLIED_UNVERIFIED",
+  "scope": "Example chain and mint",
+  "source": "Example owner counts",
+  "earlier": {"observed_at": "2026-01-01T00:00:00Z", "count": 0},
+  "later": {"observed_at": "2026-01-02T00:00:00Z", "count": 3},
+  "net_owner_change": 3,
+  "change_percent": null
+}</code></pre>
 <p><a href="community.html#support">Give developer feedback →</a></p></section>`;
 
 function publicPage(name, html) {
@@ -104,42 +116,39 @@ function publicPage(name, html) {
  return html;
 }
 
-function publicMetadata(name, html) {
- const title=/<title>([^<>]+)<\/title>/i.exec(html)?.[1];
- if(!title)throw Error('PUBLIC_PAGE_TITLE_REQUIRED: '+name);
- const url=urlFor(name);
- const meta=[
-  `<link rel="canonical" href="${url}">`,
-  `<meta name="description" content="${DESCRIPTIONS[name]}">`,
-  `<meta property="og:title" content="${title.replaceAll('"','&quot;')}">`,
-  `<meta property="og:description" content="${DESCRIPTIONS[name]}">`,
-  `<meta property="og:url" content="${url}">`,
-  '<meta property="og:type" content="website">'
- ].join('\n');
- return html.replace(/<meta\s+name="description"[^>]*>\s*/i,'').replace('</head>',meta+'\n</head>');
-}
-
-function build(output,{source=__dirname,revision=process.env.GITHUB_SHA||null}={}){
+function build(output,{source=__dirname,revision=process.env.GITHUB_SHA||null,env=process.env}={}){
+ const config=settings(env);
+ const files=FILES.filter(n=>!config.preview||n!=='sitemap.xml');
+ if(config.key)files.push(config.key+'.txt');
  const sourceRevision=/^[a-f0-9]{40}$/.test(revision||'')?revision:null;
  const dir=path.resolve(output);fs.mkdirSync(dir,{recursive:false});
  for(const name of FILES){
   if(name==='robots.txt'||name==='sitemap.xml')continue;
-  let bytes=fs.readFileSync(path.join(source,name));
-  if(name.endsWith('.html'))bytes=Buffer.from(publicMetadata(name,publicPage(name,bytes.toString()))
+  let bytes=fs.readFileSync(path.join(source,name==='methods.html'?'developers.html':name));
+  let page;
+  if(name.endsWith('.html')){
+   page=publicPage(name==='methods.html'?'developers.html':name,bytes.toString());
+   if(name==='methods.html')page=replaceSection(page.replace(/ aria-current="page"/g,''),/<main id="main"[^>]*>[\s\S]*?<\/main>/,
+    '<main id="main" class="wrap" tabindex="-1">'+fs.readFileSync(path.join(source,'research-methods.fragment'),'utf8')+'</main>');
+   else if(['index.html','research.html','developers.html','intelligence.html','liquidity.html'].includes(name))
+    page=page.replace('</main>','<p class="wrap page-note"><a href="methods.html">How to verify holder growth, wallet relationships and liquidity</a></p></main>');
+  }
+  if(name.endsWith('.html'))bytes=Buffer.from(metadata(name,page,DESCRIPTIONS[name],config)
     .replace('</head>', `<meta name="radar-source-revision" content="${sourceRevision||'unversioned'}"></head>`)
     .replace('</head>',  `<meta http-equiv="Content-Security-Policy" content="connect-src 'self'; form-action 'none'"></head>`)
      .replace('<p class="platform-status">Public preview · Hosted intelligence is in development.</p>', `<p class="platform-status">Public preview · Hosted intelligence is in development. <a id="preview-revision" href="release-manifest.json">Build ${sourceRevision?.slice(0,8)||'unversioned'}</a></p>`)
     .replace(/\s*<script src="(?:app|config|account-review)\.js" defer><\/script>/g,'').replace(/<a\b[^>]*href="https:\/\/github\.com\/fervent7\/(?:ai-meme-radar|personal-bsc-auto-trader)(?=\/|")[^"]*"[^>]*>[\s\S]*?<\/a>/g,'<span>Backend/private-project evidence requires owner access; public service acceptance remains pending.</span>'));
   fs.writeFileSync(path.join(dir,name),bytes,{flag:'wx'});
  }
- fs.writeFileSync(path.join(dir,'robots.txt'), 'User-agent: *\nDisallow: /api/\nDisallow: /frontend-v4-review/\nSitemap: '+ORIGIN+'/sitemap.xml\n',{flag:'wx'});
+ fs.writeFileSync(path.join(dir,'robots.txt'),robots(config.preview),{flag:'wx'});
+ if(config.key)fs.writeFileSync(path.join(dir,config.key+'.txt'),config.key,{flag:'wx'});
  const entries=PAGES.map(name=>'  <url><loc>'+urlFor(name)+'</loc></url>').join('\n');
- fs.writeFileSync(path.join(dir,'sitemap.xml'),'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+entries+'\n</urlset>\n',{flag:'wx'});
+ if(!config.preview)fs.writeFileSync(path.join(dir,'sitemap.xml'),'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+entries+'\n</urlset>\n',{flag:'wx'});
  const manifest={profile:'INFORMATIONAL_CANDIDATE_NOT_RESEARCH_PRODUCT_LAUNCH',source_revision:sourceRevision,
   deployment_authorized:false,public_deployment_verified:false,live_radar_connection:false,authenticated_history:false,pvi_issuance:false,
   research:'LOCAL_USER_SUPPLIED_HOLDER_COMPARISON',
   enquiries:'OFFICIAL_COMMUNITY_CHANNELS',early_access_registration:false,private_bot_included:false,full_research_launch_gate:'NOT_PASSED',
-  files:Object.fromEntries(FILES.map(name=>[name,crypto.createHash('sha256').update(fs.readFileSync(path.join(dir,name))).digest('hex')]))};
+  discovery:config.preview?"NOINDEX_PREVIEW":"PUBLIC_CANDIDATE",files:Object.fromEntries(files.map(name=>[name,crypto.createHash('sha256').update(fs.readFileSync(path.join(dir,name))).digest('hex')]))};
  fs.writeFileSync(path.join(dir,'release-manifest.json'),JSON.stringify(manifest,null,2)+'\n',{flag:'wx'});
  return manifest;
 }

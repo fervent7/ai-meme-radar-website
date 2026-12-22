@@ -164,3 +164,7 @@ interface in place. Preserve the working public service and release only from
 verified evidence.
 
 **Research Before Risk**
+
+## Parallel work on public discovery
+
+Maintain the [organic discovery and editorial plan](ORGANIC_DISCOVERY.md) alongside core intelligence work. Keep public methods, local tools and documentation in the informational build. Apply crawler exclusions and authentication separately to TEST. Validate metadata, sitemap coverage, accessibility and page weight in website CI. Search ownership and submissions follow public release approval. No search milestone changes holder, liquidity, buyer, monitoring or PVI acceptance requirements.

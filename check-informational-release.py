@@ -9,6 +9,11 @@ import os
 from playwright.sync_api import sync_playwright, expect
 
 root=Path('release-candidate').resolve()
+from xml.etree import ElementTree
+sitemap=ElementTree.parse(root/'sitemap.xml')
+locations=[node.text for node in sitemap.findall('{http://www.sitemaps.org/schemas/sitemap/0.9}url/{http://www.sitemaps.org/schemas/sitemap/0.9}loc')]
+expected={'https://aimemeradar.com/'+('' if p.name=='index.html' else p.name) for p in root.glob('*.html')}
+assert set(locations)==expected and len(locations)==len(expected)
 handler=partial(SimpleHTTPRequestHandler,directory=str(root))
 server=ThreadingHTTPServer(('127.0.0.1',0),handler)
 thread=Thread(target=server.serve_forever,daemon=True);thread.start()
@@ -30,8 +35,17 @@ try:
     ctx.route('**/*',intercept)
     page=ctx.new_page();page.on('pageerror',lambda error:errors.append(str(error)))
     page.on('response', lambda response: failures.append(response.url) if response.status >= 400 else None)
-    for name in ('index.html','research.html','intelligence.html','liquidity.html','roadmap.html','community.html','products.html','investors.html','developers.html','automation.html','future.html'):
+    sizes={}
+    for name in ('methods.html','index.html','research.html','intelligence.html','liquidity.html','roadmap.html','community.html','products.html','investors.html','developers.html','automation.html','future.html'):
      response=page.goto(origin+'/'+name,wait_until='networkidle');assert response.status==200
+     sizes[name]=page.evaluate('performance.getEntriesByType("resource").concat(performance.getEntriesByType("navigation")).reduce((n,r)=>n+r.encodedBodySize,0)')
+     assert 0 < sizes[name] < 512*1024, (name,sizes[name])
+     if name=='methods.html':
+      assert page.locator('article h2[id]').count()==6
+      page.keyboard.press('Tab')
+      expect(page.locator('.skip-link')).to_be_focused()
+      page.keyboard.press('Enter')
+      expect(page.locator('main')).to_be_focused()
      assert page.locator('main h1').count()==1
      assert page.locator('#nav [data-nav-section]').count()==6
      assert page.evaluate('document.documentElement.scrollWidth') <= width, (name, width)
@@ -137,7 +151,7 @@ try:
     assert not external,external
     assert not errors,errors
     assert not failures,failures
-    rows.append({'width':width,'routes':11,'holder_comparison':'PASS','visuals_and_footer':'PASS','touch_emulated':width<500,'external_requests':0,'no_horizontal_overflow':True})
+    rows.append({'width':width,'routes':12,'encoded_resource_bytes':sizes,'holder_comparison':'PASS','visuals_and_footer':'PASS','touch_emulated':width<500,'external_requests':0,'no_horizontal_overflow':True})
     ctx.close()
   finally:browser.close()
 finally:

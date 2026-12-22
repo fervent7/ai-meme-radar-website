@@ -648,3 +648,9 @@ body > .site-footer { display: block; padding: 0; border-top: 1px solid #28465c;
   overflow-wrap:anywhere;
   user-select:all;
 }
+
+.research-methods {max-width:72ch; margin-inline:auto; padding-block:clamp(1rem,4vw,3rem)}
+.research-methods h2 {margin-top:2rem; line-height:1.25; scroll-margin-top:6rem}
+.research-methods p {font-size:1.05rem; line-height:1.7}
+.research-methods a, .page-note a[href="methods.html"] {text-decoration:underline; text-underline-offset:.2em}
+#schema-example {max-width:100%; overflow:auto; padding:1rem; line-height:1.55; background:#0b2239; color:#b5efff; border-radius:.6rem}

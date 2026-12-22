@@ -110,6 +110,7 @@ function testServer({ password, radarKey, request, revision, billing=null, histo
     let url;
     try { url = new URL(req.url, 'http://localhost'); }
     catch { return json(400, { status: 'INVALID_URL' }); }
+    if(url.pathname==='/robots.txt' && ['GET','HEAD'].includes(req.method))return send(200,'text/plain; charset=utf-8',require('./discovery.cjs').deny);
     if(url.pathname==='/api/billing/stripe-webhook')return billing?billing.handle(req,res,url,json):json(503,{status:'SANDBOX_DISABLED',access_granted:false});
     if (url.pathname === '/healthz' && ['GET', 'HEAD'].includes(req.method)) return json(200, { status: 'OK', revision: commit });
     if (!timingSafeEqual(expected, digest(req.headers.authorization || ''))) {
