@@ -51,47 +51,28 @@
    status.textContent='Automatic saved liquidity pool detection completed. Original timestamps and verification states remain authoritative. No fresh scan was started.'+savedNote;
    return;
   }
-  const select=element('select'),label=element('label','Selected pool — ranked by available reported liquidity');select.id='savedPoolSelect';label.htmlFor=select.id;
-  for(const pool of choice.pools){
-   const value=pool.liquidity_usd===null?'Liquidity unknown':'$'+pool.liquidity_usd.toLocaleString('en-US',{maximumFractionDigits:2});
-   const option=element('option',pool.pool_address+' · '+value+' · '+pool.liquidity_basis+(pool.saved_held?' · saved evidence HELD':pool.saved?' · saved':' · indexed only'));
-   option.value=pool.pool_address;select.append(option);
+  // Keep the existing saved-first ranking, but never render a pool selector.
+  // Exact bookmarks remain exact: missing evidence must not silently switch pools.
+  const selected=M.selectEvidencePool(choice,current.preferredPool);
+  if(!selected){
+   status.textContent='The exact requested pool has no returned saved evidence. Another pool was not substituted.';
+   return;
   }
-  if(current.preferredPool){
-   const match=choice.pools.find(x=>M.same(choice.chain,x.pool_address,current.preferredPool));
-   if(!match){status.textContent='The exact requested pool has no returned saved evidence. Another pool was not substituted.';host.replaceChildren();return;}
-   select.value=match.pool_address;
-  }else{
-   const usable=choice.pools.find(pool=>pool.saved&&!pool.saved_held);
-   if(usable)select.value=usable.pool_address;
-  }
-  const detail=element('div');
-  const readOnly=host.dataset?.poolDisplay==='readonly';
-  const indicator=element('output');
-  if(readOnly){
-   select.hidden=true;
-   select.style.display='none';
-   indicator.className='selected-pool-indicator';
-   indicator.setAttribute('aria-label','Selected liquidity pool');
-   host.append(indicator,select,detail);
-  }else host.append(label,select,detail);
-  function show(){
-   const selected=choice.pools.find(x=>M.same(choice.chain,x.pool_address,select.value));if(!selected)return;
-   if(readOnly)indicator.textContent=(current.preferredPool?'Saved link':'Auto-selected')+' · '+choice.chain+' · '+selected.pool_address;
+  const indicator=element('output',(current.preferredPool?'Saved link':'Auto-selected')+' · '+choice.chain+' · '+selected.pool_address);
+  indicator.className='selected-pool-indicator';
+  indicator.setAttribute('aria-label','Selected liquidity pool');
+  host.append(indicator);
    const card=element('article');card.className='research-pool selected-evidence-context';card.dataset.chain=choice.chain;card.dataset.token=current.address;card.dataset.pool=selected.pool_address;
    card.append(element('h3','Selected evidence context'),element('p',choice.chain+' · Token '+current.address+' · Pool '+selected.pool_address),element('p','Available liquidity is provider-reported and may be historical. Unknown is not zero. Saved windows do not establish current holders, buyer growth, security or a passport.'));
    if(selected.observed_at_utc)card.append(element('p','Historical market observation · Original saved metadata time: '+selected.observed_at_utc));
    if(selected.saved_window)card.append(element('p','Returned saved window: '+selected.saved_window.observations+' observations · '+selected.saved_window.first+' → '+selected.saved_window.last+'. This cache window is not the total database history.'));
-   detail.replaceChildren(card);
+   host.append(card);
    if(!selected.saved)card.append(element('p',current.savedOK?'No returned saved observations match this exact pool. An indexed listing is not saved evidence.':'Saved evidence could not be checked for this pool; it is not labelled empty.'));
    if(selected.saved_held){
     const held=element('p','Saved evidence HELD: conflicting or unvalidated records cannot be loaded automatically. Any indexed liquidity shown is a separate provider-reported observation, not clearance.');
     held.className='history-held';held.setAttribute('role','alert');card.append(held);
    }else root.RadarCachedHistory?.mount(card,{auto:!walletOnly&&current.savedOK&&selected.saved,walletOnly,holdersOnly,savedView});
    status.textContent=(selected.saved_held?'Discovery completed; saved evidence HELD for this exact chain and pool.':current.savedOnly?'Saved pools loaded independently of market refresh.':current.marketStatus==='READY'?'Indexed and saved discovery completed for the selected evidence context.':'Saved target discovery completed; indexed discovery remains unavailable.')+(current.savedOK?' Original times remain authoritative.':' Saved evidence remains unavailable.')+savedNote;
-  }
-  select.addEventListener('change',()=>{const query=new URLSearchParams({source:current.savedOnly?'saved':'unified',chain:choice.chain,address:current.address,pool:select.value});root.history.replaceState(null,'',root.location.pathname+'?'+query+(root.location.hash||''));current.preferredPool=select.value;show();});
-  show();
  }
  // A mint is sufficient for owner balances, even when no pool is indexed.
  let ledger;

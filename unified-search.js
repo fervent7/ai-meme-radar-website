@@ -49,6 +49,13 @@
   const selected=scope||(choices.length===1?choices[0]:'');
   return {chains:choices,chain:selected,requires_choice:!scope&&choices.length>1,pools:rows.filter(x=>x.chain===selected)};
  }
+ // Deterministic automatic selection for the legacy and specialized evidence views.
+ // The existing ordering is retained; saved usable identities beat indexed-only contexts.
+ function selectEvidencePool(choice,preferredPool=null){
+  if(choice.requires_choice||!choice.pools.length)return null;
+  if(preferredPool)return choice.pools.find(row=>same(choice.chain,row.pool_address,preferredPool))||null;
+  return choice.pools.find(row=>row.saved&&!row.saved_held)||choice.pools[0];
+ }
  // Saved-only ranking never borrows indexed liquidity or mutates retained targets.
  function automaticSavedPool(rows,chain='',preferredPool=null){
   const choice=choose(rows.filter(row=>row.saved),chain);
@@ -106,7 +113,7 @@
    })();pending.set(key,task);try{return response(await task);}finally{pending.delete(key);}
   };
  }
- const api={CHAINS,canonical,valid,same,amount,merge,choose,automaticSavedPool,createIndexedReader};
+ const api={CHAINS,canonical,valid,same,amount,merge,choose,selectEvidencePool,automaticSavedPool,createIndexedReader};
  if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.RadarUnifiedSearch=api;
 })(typeof window!=='undefined'?window:globalThis);
 

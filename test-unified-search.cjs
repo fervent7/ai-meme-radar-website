@@ -89,3 +89,26 @@ test('empty search falls back once to Solana token pairs and rejects unrelated i
  assert.deepEqual((await (await read(mint)).json()).pairs,[match]);
  assert.equal(calls[1],'https://api.dexscreener.com/token-pairs/v1/solana/'+mint);
 });
+
+test('automatic evidence selection retains exact bookmarked pool and preferred usable saved context',()=>{
+ const rows=M.merge(asset,[pair('bsc',pool,1000),pair('bsc',other,300)],[saved('bsc',other,300)]);
+ const choice=M.choose(rows,'bsc');
+ assert.equal(M.selectEvidencePool(choice).pool_address,other);
+ assert.equal(M.selectEvidencePool(choice,pool).pool_address,pool);
+ assert.equal(M.selectEvidencePool(choice,'0x'+'d'.repeat(40)),null);
+ const ambiguous=M.choose(M.merge(asset,[pair('bsc',pool,100),pair('base',other,200)],[]));
+ assert.equal(M.selectEvidencePool(ambiguous),null);
+ const indexed=M.choose(M.merge(asset,[pair('bsc',pool,1000),pair('bsc',other,300)],[]),'bsc');
+ assert.equal(M.selectEvidencePool(indexed).pool_address,pool);
+});
+test('all research views expose no alternate pool controls and preserve network ambiguity choice',()=>{
+ const fs=require('node:fs');
+ const market=fs.readFileSync(require.resolve('./app.js'),'utf8');
+ const history=fs.readFileSync(require.resolve('./saved-history-search.js'),'utf8');
+ assert.doesNotMatch(market,/View other .*pools|research-other-row/);
+ assert.doesNotMatch(history,/savedPoolSelect/);
+ assert.match(history,/M\.selectEvidencePool\(choice,current\.preferredPool\)/);
+ assert.match(history,/savedChainSelect/);
+ assert.match(market,/section\.append\(pairCard\(pairs\[0\],true\)\)/);
+ assert.match(market,/radarPreviewLink\(chain,address,pairs\[0\]\.pairAddress\)/);
+});
