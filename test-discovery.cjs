@@ -83,3 +83,17 @@ test('developer example preserves scope, timestamps and zero-baseline semantics'
  assert.equal(example.earlier.count,0);
  assert.equal(example.change_percent,null);
 });
+
+test('discovery descriptions escape HTML attributes and preserve structured text',()=>{
+ const {metadata,settings}=require('./discovery.cjs');
+ const description='A & B "evidence" <scope>';
+ const page=metadata('methods.html','<head><title>Methods</title></head>',
+  description,settings({DISCOVERY_PROFILE:'preview'}));
+ const escaped='A &amp; B &quot;evidence&quot; &lt;scope&gt;';
+ for(const prefix of ['name="description"','property="og:description"','name="twitter:description"']){
+  assert.ok(page.includes(prefix+' content="'+escaped+'"'));
+ }
+ const graph=JSON.parse(page.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)[1])['@graph'];
+ assert.equal(graph.find(node=>node['@type']==='Article').description,description);
+ assert.match(page,/noindex,nofollow/);
+});
