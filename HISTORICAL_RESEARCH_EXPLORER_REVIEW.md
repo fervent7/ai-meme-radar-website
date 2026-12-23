@@ -1,0 +1,11 @@
+# Interactive original saved-observation explorer — 30November2026
+
+Parent629f5cdc7e95f377a8f8b93b4b3dbb67af21724e/PR3; prior exact-head46408596168 complete browser/116Node/security/link CI PASSED. No new hosted CAKE request.
+
+Existing authenticated saved-history panels now have a keyboard/touch range explorer and previous/next controls. Selecting a returned observation shows its original market time/source, reported liquidity/volume, saved verified holder count and separate holder lookup clock. Unknowns stay unavailable and genuine zero remains zero. Browsing makes zero new provider/history requests and does not refresh evidence or establish buyer growth/current security/trade permission. Existing bars/table/holder trend remain. Selection is within the exact already-loaded chain/token/pool; switching pools replaces it.
+
+Corrected a real script-order integration defect: cached-history initialized before unified-search and froze its four-chain fallback. Load full14-chain model first; added Arbitrum saved-history browser selection. No expansion of chain verification claims. Gateway/model also allowlist original returned-window bounds with an explicit cache-window-not-total-SQL-history disclosure; unavailable/held metadata is not promoted.
+
+26focused Node checks passed including actual panel selection/no-repeat request and script-order regression. Updated synthetic360/390/1440saved-history tests exercise Home/End keys and exact pool replacement, plus All-network Arbitrum. No new CDN, images, sample production data or external requests introduced. Local browser executable unavailable previously; exact-head CI required before deployment proposal. Screenshot fixtures are SYNTHETIC, not new CAKE/provider acceptance.
+
+Last confirmed hosted TEST pair dc1172565676e4a91c2a2d9e3162365cc85d3497 / bb4d0c88a07e2fd1f0367f70912eb31467c36fc0 remains rollback. Existing gateway ai-meme-radar-research-gateway-test retains npm ci / node website-test-server.cjs and server-only auth/config, Android /research.html. Candidate deployment requires separate owner approval and pinned successful head. No new service, production restart/deploy/merge, paid usage, DB change or live execution. Interface inventory remains7/14; full research launch NOT_READY. Narrower informational release is a separate proposed scope, never equivalent to full research launch.

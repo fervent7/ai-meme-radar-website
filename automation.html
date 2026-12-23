@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080f1f">
+  <meta name="description" content="AI Meme Radar provides multichain token research with source-attributed market and holder evidence.">
+  <title>Automation Studio | AI Meme Radar</title>
+  <link rel="icon" type="image/png" sizes="64x64" href="brand-icon-64.png">
+  <link rel="apple-touch-icon" href="brand-icon-192.png">
+  <link rel="manifest" href="site.webmanifest">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="nav wrap site-nav">
+    <a class="brand" href="index.html">
+      <img class="brand-logo" src="brand-wordmark.webp" width="520" height="215" alt="AI Meme Radar — Intelligence Engine">
+    </a>
+    <button class="menu" id="menu" type="button" aria-controls="nav" aria-expanded="false">Menu</button>
+    <nav id="nav" aria-label="Main navigation">
+        <a data-nav-section="home" href="index.html">Home</a>
+        <a data-nav-section="research" href="research.html">Research</a>
+        <a data-nav-section="automation" href="automation.html" aria-current="page">Automation</a>
+        <a data-nav-section="ecosystem" href="products.html">Ecosystem</a>
+        <a data-nav-section="developers" href="developers.html">Developers</a>
+        <a data-nav-section="investors" href="investors.html">Investors</a>
+      <div class="community-links sidebar-community" role="group" aria-label="Official community channels"><a href="https://x.com/aimemeradar">X</a><a href="https://t.me/AIMemeRadarCommunity">Telegram</a></div>
+    </nav>
+  </header>
+<main id="main" class="wrap automation-studio" tabindex="-1">
+<section class="page-intro"><p class="kicker">AUTOMATION STUDIO · REVIEW DRY-RUN</p><h1>Build a research condition workflow</h1>
+<p>Edit AND conditions and inspect the saved evidence behind each decision. No rule is saved, scheduled or delivered.</p>
+<p>Supported preview networks: Solana, BNB Smart Chain, Base and Ethereum. Other indexed networks are unavailable for this evaluator.</p></section>
+<form id="ruleForm">
+<section class="studio-node"><h2>1 · Select an exact research target</h2>
+<label>Network<select id="ruleChain"><option value="solana">Solana</option><option value="bsc">BNB Smart Chain</option><option value="base">Base</option><option value="ethereum">Ethereum</option></select></label>
+<label>Token address<input id="ruleToken" required maxlength="44" autocomplete="off" spellcheck="false"></label>
+<label>Exact pool address<input id="rulePool" required maxlength="44" autocomplete="off" spellcheck="false"></label></section>
+<section class="studio-node"><h2>2 · All evidence conditions must match</h2><p>Reported market values do not verify holder or buyer evidence. Missing and stale data cannot match.</p>
+<div id="ruleConditions"></div><button id="addCondition" class="outline" type="button">Add AND condition</button>
+<p>Top-owner concentration and ten consecutive organic-volume windows are not supported by this preview; those alert rules remain unavailable here.</p></section>
+<section class="studio-node"><h2>3 · Inspect the saved-evidence dry-run</h2><button id="evaluateRule" class="primary" type="submit">Evaluate saved evidence</button>
+<button type="button" disabled>Enable alert · unavailable</button>
+<p id="ruleStatus" role="status" aria-live="polite">Authenticated evaluation is unavailable until this script and TEST gateway connect.</p><div id="ruleResult" aria-live="polite"></div></section>
+</form>
+<p>This is a research preview, not a notification, security clearance, financial recommendation or trading permit. Durable alert delivery/restart acceptance remains outstanding.</p>
+<a href="research.html">Return to the Research Terminal</a>
+</main>
+<footer class="site-footer">
+    <div class="wrap site-footer-inner">
+      <div class="site-footer-brand">
+        <a href="index.html"><img src="brand-wordmark.webp" width="520" height="215" loading="lazy" alt="AI Meme Radar — Intelligence Engine"></a>
+        <p>Multichain token research with source and freshness in view.</p>
+        <strong>Research Before Risk</strong>
+        <div class="site-footer-social" aria-label="Official community channels" role="group"><a href="https://x.com/aimemeradar">X</a><a href="https://t.me/AIMemeRadarCommunity">Telegram</a></div>
+      </div>
+      <div class="site-footer-groups">
+        <nav aria-label="Footer intelligence"><h2>Intelligence</h2><ul><li><a href="research.html">Research tools</a></li><li><a href="liquidity.html">Liquidity</a></li><li><a href="intelligence.html">Passport example</a></li><li><a href="automation.html">Automation Studio</a></li></ul></nav>
+        <nav aria-label="Footer developers"><h2>Developers</h2><ul><li><a href="developers.html">Documentation</a></li><li><a href="products.html#account-review">Plans and access</a></li></ul></nav>
+        <nav aria-label="Footer company"><h2>Company</h2><ul><li><a href="products.html">Products</a></li><li><a href="investors.html">Investors</a></li><li><a href="community.html#support">Contact and feedback</a></li></ul></nav>
+        <nav aria-label="Footer resources"><h2>Resources</h2><ul><li><a href="community.html">Community</a></li><li><a href="roadmap.html">Roadmap</a></li><li><a href="roadmap.html#wallet-portfolio">Wallet &amp; Portfolio · planned</a></li><li><a href="roadmap.html#automated-trading">Public trading · future</a></li></ul></nav>
+      </div>
+      <p class="site-footer-copyright">© <span id="year"></span> AI Meme Radar</p>
+    </div>
+  </footer>
+<script src="site.js" defer></script><script src="config.js" defer></script><script src="automation.js" defer></script>
+</body></html>

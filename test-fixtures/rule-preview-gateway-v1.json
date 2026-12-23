@@ -1,0 +1,65 @@
+{
+  "fixture_scope": "SYNTHETIC_CONTRACT_ONLY_NOT_CHAIN_EVIDENCE",
+  "rule": {
+    "schema_version": 1,
+    "rule_id": "history-watch",
+    "target": {
+      "chain": "solana",
+      "token_address": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "pool_address": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"
+    },
+    "conditions": [
+      {
+        "metric": "holder_growth_pct",
+        "op": "gte",
+        "threshold": 10,
+        "max_age_seconds": 120
+      },
+      {
+        "metric": "liquidity_usd",
+        "op": "gte",
+        "threshold": 3000,
+        "max_age_seconds": 120
+      }
+    ]
+  },
+  "response": {
+    "schema_version": 1,
+    "rule_id": "history-watch",
+    "scope": "RESEARCH_ONLY",
+    "decision": "MATCHED",
+    "evaluated_at_utc": "2026-11-11T12:00:00+00:00",
+    "conditions": [
+      {
+        "metric": "holder_growth_pct",
+        "op": "gte",
+        "threshold": 10,
+        "value": 20.0,
+        "decision": "MATCHED",
+        "reason": "THRESHOLD_MET",
+        "source": "Helius getTokenAccounts",
+        "observed_at_utc": "2026-11-11T11:59:00+00:00"
+      },
+      {
+        "metric": "liquidity_usd",
+        "op": "gte",
+        "threshold": 3000,
+        "value": 4000,
+        "decision": "MATCHED",
+        "reason": "THRESHOLD_MET",
+        "source": "DexScreener token-pairs API",
+        "observed_at_utc": "2026-11-11T11:59:00+00:00"
+      }
+    ],
+    "reason": "ALL_CONDITIONS_MET",
+    "identity": {
+      "chain": "solana",
+      "token_address": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "pool_address": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"
+    },
+    "input_basis": "SAVED_HISTORY",
+    "notification_enabled": false,
+    "transaction_authorized": false,
+    "security_clearance": false
+  }
+}

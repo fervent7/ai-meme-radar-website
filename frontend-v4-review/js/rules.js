@@ -1,0 +1,1 @@
+'use strict';document.getElementById('rules').addEventListener('submit',e=>{e.preventDefault();document.getElementById('ruleStatus').textContent='Draft reviewed locally. Nothing saved to server; no monitoring or Telegram alerts activated.';});
