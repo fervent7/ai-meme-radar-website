@@ -43,7 +43,7 @@ function mount(container,history,identity){
  const scroll=el('div');scroll.className='evidence-table-scroll';scroll.tabIndex=0;scroll.setAttribute('role','region');scroll.setAttribute('aria-label','Scrollable holder history table');
  const table=el('table');table.className='saved-evidence-table';table.append(el('caption','Distinct holder lookup times · select a row to inspect'));
  const head=el('thead'),hr=el('tr');let sort='time',ascending=true,selected=model.points[0].index;const headers=[];
- for(const [key,text]of [['time','Original holder lookup (UTC)'],['count','Owner addresses']]){const th=el('th');th.scope='col';const b=el('button',text);b.type='button';b.addEventListener('click',()=>{ascending=sort===key?!ascending:true;sort=key;draw();});th.append(b);hr.append(th);headers.push([th,key]);}head.append(hr);const body=el('tbody');table.append(head,body);scroll.append(table);layout.append(figure,scroll);host.append(layout);
+ for(const [key,text]of [['time','Original lookup time'],['count','Owner addresses']]){const th=el('th');th.scope='col';const b=el('button',text);b.type='button';b.addEventListener('click',()=>{ascending=sort===key?!ascending:true;sort=key;draw();});th.append(b);hr.append(th);headers.push([th,key]);}head.append(hr);const body=el('tbody');table.append(head,body);scroll.append(table);layout.append(figure,scroll);host.append(layout);
  const detail=el('p');detail.className='holder-point-detail';detail.setAttribute('role','status');detail.setAttribute('aria-live','polite');host.append(detail);
  function inspect(index,focus){selected=index;draw();if(focus)body.querySelector('[data-holder-point="'+index+'"] button')?.focus({preventScroll:true});}
  function draw(){
@@ -58,7 +58,7 @@ function mount(container,history,identity){
   graph.append(svg('line',{x1:50,y1:210,x2:530,y2:210}),svg('line',{x1:50,y1:35,x2:50,y2:210}),svg('text',{x:5,y:215},'0'),svg('text',{x:50,y:25},'Owner addresses · max '+Math.max(...points.map(p=>p.count))));
   for(const p of points){const x=last===first?280:50+Number(p.at-first)/Number(last-first)*460,c=svg('circle',{cx:x,cy:210-p.count/max*165,r:p.index===selected?7:5});c.append(svg('title',{},p.time+' · '+p.count+' owner addresses'));graph.append(c);}
   graph.append(svg('text',{x:50,y:245},points[0].time.slice(5,16).replace('T',' ')),svg('text',{x:530,y:245,'text-anchor':'end'},points.at(-1).time.slice(5,16).replace('T',' ')));chart.append(graph);
-  caption.textContent='Original holder lookup time (UTC). Points only; gaps are not interpolated. No fixed 1m/5m growth window inferred.';
+  caption.textContent='Original lookup times include their timezone offsets. Points only; gaps are not interpolated. No fixed 1m/5m growth window inferred.';
  }
  mode.addEventListener('change',draw);host.append(el('p','Holder distribution and top-wallet concentration unavailable: this history contains counts, not a reconciled balance distribution. Buyer growth and security remain unverified.'));container.prepend(host);draw();
 }
