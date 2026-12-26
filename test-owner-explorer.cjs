@@ -1,6 +1,6 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict');
-const {tokenUnits,outsidePool,outsideShare,utc}=require('./holder-distribution.js');
+const {tokenUnits,outsidePool,outsideShare,utc,validateSnapshot,finalizedSummary}=require('./holder-distribution.js');
 test('exact mint scale preserves u64 balances, missing precision and UTC',()=>{
  assert.equal(tokenUnits('18446744073709551615',9),'18,446,744,073.709551615');
  assert.equal(tokenUnits('1',6),'0.000001');
@@ -15,4 +15,15 @@ test('only classified pool balances leave the secondary denominator',()=>{
  assert.equal(outsideShare({kind:'unknown',balance_raw:'4477'},denominator),'44.77% (rounded)');
  assert.equal(outsideShare({kind:'liquidity_pool'},denominator),'Excluded pool');
  for(const pool of [undefined,'0','110000'])assert.equal(outsidePool({...data,totals:{liquidity_pool:pool}}),null);
+});
+
+test('largest owner share uses the reconciled total supply for each snapshot',()=>{
+ for(const [largest,other,expected] of [['75','25','75.00%'],['60','40','60.00%']]){
+  const owner_distribution=validateSnapshot({schema_version:1,encoding:'u64-decimal-strings-v1',balances:[
+   {owner:'1'.repeat(32),balance_raw:other},{owner:'So11111111111111111111111111111111111111112',balance_raw:largest}
+  ]},'100',2,'100');
+  const summary=finalizedSummary([{verification:'VERIFIED',slot:10,holder_count:2,owner_distribution}]);
+  assert.equal(parseFloat(summary.largest),parseFloat(expected));
+  assert.equal(summary.supply,'100');
+ }
 });
