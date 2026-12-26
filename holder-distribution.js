@@ -63,7 +63,7 @@ function finalizedSummary(holders){
  return {slot:latest.slot,blockTime:latest.block_time_utc,source:latest.source,count:latest.holder_count,
   baseline,baselineSlot:c?.baseline_slot,delta:c?.net_growth,
   growth:baseline>0?(100*c.net_growth/baseline).toFixed(2)+'%':null,
-  supply:d.total_supply_raw,top:share(d.top_10_balance_raw),pool:share(d.totals?.liquidity_pool),
+  supply:d.total_supply_raw,largest:share(d.owners[0]?.balance_raw),top:share(d.top_10_balance_raw),pool:share(d.totals?.liquidity_pool),
   unknown:share(d.totals?.unknown),ordinary:share(d.ordinary_top_raw),owners:d.owners.length};
 }
 function summaryPanel(history){
@@ -79,7 +79,7 @@ function summaryPanel(history){
  const grid=add('div','');grid.className='holder-metrics';
  for(const [name,value] of [
   ['Positive owners',s.count],['Holder growth',s.delta==null?'Unavailable':(s.delta>0?'+':'')+s.delta+(s.growth?' ('+s.growth+')':'')],
-  ['Raw top 10',s.top],['Liquidity pool',s.pool],['Unclassified',s.unknown],['Ordinary top 10',s.ordinary||'Withheld']]){
+  ['Largest owner',s.largest],['Raw top 10',s.top],['Liquidity pool',s.pool],['Unclassified',s.unknown],['Ordinary top 10',s.ordinary||'Withheld']]){
   const cell=document.createElement('div'),label=document.createElement('span'),number=document.createElement('strong');
   label.textContent=name;number.textContent=value??'Unavailable';cell.append(label,number);grid.append(cell);
  }
