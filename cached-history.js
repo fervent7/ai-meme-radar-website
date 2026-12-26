@@ -729,9 +729,12 @@
         }
       });
       if(auto&&(holderView||terminal)&&window.RadarHolderDistribution)onchainButton.click();
-      if(auto&&!savedView&&!walletOnly&&!holdersOnly&&!terminal&&window.RadarHolderDistribution){
+      if((auto||card.classList?.contains('selected-evidence-context'))&&!savedView&&!walletOnly&&!holdersOnly&&!terminal&&window.RadarHolderDistribution){
         onchainButton.classList?.add('passport-chain-loader');
-        if(['#view-passport','#view-risk'].includes(window.location?.hash))onchainButton.click();
+        const workspace=window.RadarResearchWorkspace;
+        if(workspace?.requestSavedOnchain){
+          workspace.requestSavedOnchain(workspace.viewFromHash(window.location?.hash),card);
+        }else if(['#view-passport','#view-risk'].includes(window.location?.hash))onchainButton.click();
       }
     }
 

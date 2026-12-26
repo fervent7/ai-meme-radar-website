@@ -4,6 +4,14 @@
  const LABELS=['Overview','Wallet DNA','Holders','Liquidity','Risk','Passport'];
  function viewFromHash(hash){const value=String(hash||'').replace(/^#view-/,'');return VIEWS.includes(value)?value:'overview';}
  function visibleFor(view,scopes){return view==='overview'||String(scopes||'').split(' ').includes(view);}
+ // A selected saved context has at most one automatic on-chain load.
+ // The cached-history loader removes its marker when the request starts.
+ function requestSavedOnchain(view,card){
+  if(view==='overview'||!VIEWS.includes(view)||!card)return false;
+  const loader=card.querySelector('.passport-chain-loader');
+  if(!loader||loader.disabled)return false;
+  loader.click();return true;
+ }
  function mount(){
   const doc=root.document,tabs=doc?.getElementById('research-view-tabs'),results=doc?.getElementById('researchResults');
   if(!tabs||!results)return;
@@ -30,7 +38,7 @@
    active=VIEWS.includes(view)?view:'overview';
    for(const button of buttons){const selected=button.dataset.view===active;button.setAttribute('aria-selected',String(selected));button.tabIndex=selected?0:-1;}
    status.textContent=notes[active];
-   if(active==='passport'||active==='risk')evidenceRoot.querySelector('.selected-evidence-context .passport-chain-loader')?.click();
+   requestSavedOnchain(active,evidenceRoot.querySelector('.selected-evidence-context'));
    const sample=doc.getElementById('passport-example-link');sample.hidden=active!=='passport';
    apply();if(focus)doc.getElementById('research-tab-'+active).focus();
   }
@@ -50,6 +58,6 @@
   root.addEventListener('hashchange',()=>select(viewFromHash(root.location.hash)));
   select(active);
  }
- const api={VIEWS,LABELS,viewFromHash,visibleFor,mount};
+ const api={VIEWS,LABELS,viewFromHash,visibleFor,requestSavedOnchain,mount};
  if(typeof module!=='undefined'&&module.exports)module.exports=api;else{root.RadarResearchWorkspace=api;mount();}
 })(typeof window!=='undefined'?window:globalThis);

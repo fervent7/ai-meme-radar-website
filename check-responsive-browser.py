@@ -332,8 +332,21 @@ try:
             assert page.get_by_text('2026-11-12T18:10:46.104810',exact=False).count()
             assert page.locator('.saved-market-rows meter').count()==2
             assert page.locator('.saved-market-rows meter').first.evaluate("(e) => e.getBoundingClientRect().width > 100 && Number(e.value) === 1582.105")
-            page.get_by_role('button', name='Load finalized on-chain evidence').click()
+            # Selecting Wallet DNA loads the existing authenticated journal, not a fresh provider scan.
+            tab_reads=[]
+            page.on('request',lambda request:tab_reads.append(request.url) if '/api/radar/onchain-history?' in request.url else None)
+            page.get_by_role('tab',name='Wallet DNA',exact=True).click()
             page.get_by_text('Saved on-chain evidence loaded.', exact=True).wait_for()
+            expect(page.locator('.wallet-relationships .wallet-relationship-edge')).to_have_count(1)
+            assert len(tab_reads)==1
+            page.get_by_role('tab',name='Passport',exact=True).click()
+            passport=page.locator('.selected-passport')
+            expect(passport).to_be_visible()
+            expect(passport).to_contain_text('Living Token Passport · saved evidence dossier')
+            expect(passport).to_contain_text('INCOMPLETE · PVI NOT ISSUED')
+            expect(passport.locator('.passport-dna')).to_contain_text('1 historical transfer relationships')
+            assert len(tab_reads)==1
+            page.get_by_role('tab',name='Overview',exact=True).click()
             for heading in ('Holder distribution', 'Classified swaps', 'Pool reserve history'):
                 assert page.get_by_role('heading', name=heading, exact=True).is_visible()
             assert page.get_by_text('Top 10 share of total mint supply 98.64%', exact=False).is_visible()
