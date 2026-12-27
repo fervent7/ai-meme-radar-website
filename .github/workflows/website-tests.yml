@@ -1,7 +1,7 @@
 name: Website research evidence tests
 on:
   push:
-    branches: [radar-website-research-test, review/verified-research-terminal, frontend-v3-integration]
+    branches: [radar-website-research-test, review/verified-research-terminal, frontend-v3-integration, review/public-market-scanner-dec27]
   pull_request:
     branches: [radar-website-research-test]
   workflow_dispatch:
