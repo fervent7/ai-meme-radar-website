@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [radar-website-research-test]
   push:
-    branches: [review/verified-research-terminal, frontend-v3-integration, review/public-market-scanner-dec27]
+    branches: [review/verified-research-terminal, frontend-v3-integration, review/public-market-scanner-dec27, review/developer-market-quota-dec27]
 
 permissions:
   contents: read
@@ -43,7 +43,7 @@ jobs:
           npm audit --audit-level=high
           npx --yes eslint@10.15.0 --no-config-lookup \
             --rule 'no-eval:error' --rule 'no-implied-eval:error' --rule 'no-new-func:error' \
-            app.js cached-history.js site.js market-identity.js radar-history.cjs website-test-server.cjs token-scan.cjs token-scan.js terminal-evidence.js
+            app.js cached-history.js site.js market-identity.js radar-history.cjs website-test-server.cjs token-scan.cjs token-scan.js terminal-evidence.js developer-market.cjs stripe-sandbox.cjs
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'

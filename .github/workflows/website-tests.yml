@@ -1,7 +1,7 @@
 name: Website research evidence tests
 on:
   push:
-    branches: [radar-website-research-test, review/verified-research-terminal, frontend-v3-integration, review/public-market-scanner-dec27]
+    branches: [radar-website-research-test, review/verified-research-terminal, frontend-v3-integration, review/public-market-scanner-dec27, review/developer-market-quota-dec27]
   pull_request:
     branches: [radar-website-research-test]
   workflow_dispatch:
@@ -19,7 +19,7 @@ jobs:
       - name: Install pinned server dependencies without lifecycle scripts
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Check JavaScript syntax
-        run: node --check site.js && node --check app.js && node --check market-identity.js && node --check cached-history.js && node --check website-test-server.cjs
+        run: node --check site.js && node --check app.js && node --check market-identity.js && node --check cached-history.js && node --check website-test-server.cjs && node --check developer-market.cjs && node --check stripe-sandbox.cjs
       - name: Run identity and token evidence checks
         run: node --test test-*.cjs
   responsive-browser:
