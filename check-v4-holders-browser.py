@@ -212,6 +212,25 @@ try:
                 assert page.evaluate("document.documentElement.scrollWidth === innerWidth")
                 if width in (390, 1440):
                     page.screenshot(path=output / f"v4-saved-{view}-{width}.png", full_page=True)
+            if width == 390:
+                # The authentic selected-context workflow must render its on-chain
+                # fixture even when the independent market endpoint has no saved rows.
+                empty_market = lambda route: route.fulfill(status=200, json={'status':'EMPTY'})
+                page.route('**/api/radar/history?*', empty_market)
+                requests.clear()
+                page.goto(origin + '/frontend-v4-review/pages/passport.html')
+                page.get_by_label("Token address").fill(MINT_ADDRESS)
+                page.get_by_role("button", name="Find saved pools").click()
+                expect(page.get_by_text("No saved observations for this pool.",exact=False)).to_be_visible()
+                dossier=page.get_by_role("region",name="Selected token passport evidence")
+                expect(dossier).to_be_visible()
+                expect(dossier).to_contain_text("No saved market observations are available for this exact pool")
+                expect(dossier.locator(".finalized-holders")).to_contain_text("-1 (-3.85%)")
+                expect(dossier).to_contain_text("INCOMPLETE · PVI NOT ISSUED")
+                expect(page.get_by_label("Passport saved observation")).to_have_count(0)
+                api_calls=[path for path in requests if path.startswith("/api/")]
+                assert set(api_calls)=={"/api/radar/history-pools","/api/radar/history","/api/radar/onchain-history","/api/radar/holder-history"} and len(api_calls)==4, api_calls
+                page.unroute('**/api/radar/history?*', empty_market)
             requests.clear()
             page.goto(origin + WALLET_ROUTE)
             page.get_by_label("Token address").fill(WALLET_MINT)

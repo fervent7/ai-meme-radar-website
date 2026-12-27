@@ -117,6 +117,7 @@
       create('strong','INCOMPLETE · PVI NOT ISSUED'),
       create('p',identity.chain+' · Token '+identity.token+' · Pool '+identity.pool),
       create('p','Original saved records for this exact selection. Research freshness deadlines are not PVI expiry. Independent attestation, trusted revocation checks and current security clearance are unavailable. No trading permission.'));
+    const observations=history.observations;
     const inventory=history.evidence_inventory;
     const sourceDetails=create('div');sourceDetails.className='passport-reading';
     sourceDetails.setAttribute('role','status');sourceDetails.setAttribute('aria-live','polite');
@@ -154,7 +155,7 @@
         if(buys.length)sourceDetails.append(create('p',new Set(buys.map(x=>x.initiating_signer)).size+' historical BUY signers in incomplete saved swaps.'));
         sourceDetails.append(create('p','Verified five-minute buyer coverage and buyer growth unavailable. Trade counts cannot identify distinct wallets.'));
       }else{
-        const sample=history.observations.find(x=>x.market_source==='DexScreener token-pairs API'&&Number.isFinite(x[name]));
+        const sample=observations.find(x=>x.market_source==='DexScreener token-pairs API'&&Number.isFinite(x[name]));
         sourceDetails.append(create('strong',sample?'Historical · REPORTED · '+(name.endsWith('_usd')?formatUsd(sample[name]):String(sample[name])):'Historical value unavailable'));
         if(sample)sourceDetails.append(create('p',sample.observed_at_utc+' · '+sample.market_source));
         if(name==='liquidity_usd')sourceDetails.append(create('p','Classified liquidity events · Unverified. Reported USD changes do not establish deposits or withdrawals.'));
@@ -178,9 +179,13 @@
     }
     section.bindEvidence=(summary,chain)=>{ledger=summary;chainEvidence=chain;inspect(active);};
     inspect(0);
+    if(!observations.length){
+      section.append(create('p','No saved market observations are available for this exact pool. On-chain evidence is assessed independently.'));
+      return section;
+    }
     const label=create('label','Original saved evidence timeline');
     const select=create('select');select.setAttribute('aria-label','Passport saved observation');
-    const samples=history.observations.slice().reverse(),detail=create('dl');
+    const samples=observations.slice().reverse(),detail=create('dl');
     for(let i=0;i<samples.length;i++){const option=create('option',samples[i].observed_at_utc);option.value=String(i);select.append(option);}
     select.value=String(samples.length-1);
     const show=()=>{const row=samples[Number(select.value)];if(!row)return;detail.replaceChildren();
@@ -538,7 +543,7 @@
     const terminal=window.location?.pathname?.endsWith('/frontend-v4-review/pages/terminal.html');
     let finalized=null;
     if (savedView === 'passport') {
-      panel.append(selectedPassport({}, { chain, token, pool }));
+      panel.append(selectedPassport({observations:[]}, { chain, token, pool }));
     }
     function bindPassport(){
       const evidence=(chain==='solana'&&window.RadarMintHistory?.(token))||finalized;
@@ -572,6 +577,14 @@
         else target.querySelector('.passport-reading').after(context);
       }
       if(passport&&summary&&savedView==='passport')onchainPanel?.querySelector('.finalized-holders')?.remove();
+    }
+    // Clear invalid/absent market observations without discarding separately
+    // validated on-chain evidence. Auth failures still clear the entire panel.
+    function clearMarketHistory(){
+      if(savedView==='passport'){
+        panel.replaceChildren(selectedPassport({observations:[]}, {chain,token,pool}));
+        bindPassport();
+      }else panel.replaceChildren();
     }
     if(chain==='solana'&&window.RadarMintHistory&&!window.RadarMintHistory(token)){
       window.addEventListener?.('radar:mint-loaded',event=>{
@@ -795,12 +808,12 @@
         if (response.status === 503) {
           const failure = await response.json().catch(() => null);
           if(failure?.status==='SAVED_HISTORY_UNAVAILABLE'){
-            panel.replaceChildren();status.className='history-held';status.setAttribute('role','alert');
+            clearMarketHistory();status.className='history-held';status.setAttribute('role','alert');
             status.textContent='Saved history could not be restored. Previously displayed observations are withheld. Retry saved history later; no market refresh was started.';
             return;
           }
           if (failure?.status === 'EVIDENCE_HELD') {
-            panel.replaceChildren();
+            clearMarketHistory();
             status.className = 'history-held';
             status.setAttribute('role', 'alert');
             status.textContent = failure.reason === 'HOLDER_TIME_AFTER_RECORD_TOLERANCE'
@@ -819,7 +832,7 @@
         if (!response.ok) throw Error('History unavailable');
         const history = await response.json();
         if (history.status === 'EMPTY') {
-          if (savedView !== 'passport') panel.replaceChildren();
+          clearMarketHistory();
           status.textContent = 'No saved observations for this pool. Chain: ' + chain +
             ' · Token: ' + token + ' · Pool: ' + pool +
             '. An indexed market listing does not establish saved research history.';
