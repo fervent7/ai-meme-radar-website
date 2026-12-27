@@ -37,7 +37,9 @@ function createPublicMarketGateway({endpoint,key,request=fetch,clock=Date.now}){
   if(chain!=='solana')address=address.toLowerCase();const id=chain+':'+address,now=clock();
   for(const [k,v]of cache)if(v.until<=now)cache.delete(k);
   attempts=attempts.filter(t=>now-t<3600000);
-  const old=cache.get(id);if(old&&old.out.code===200&&fresh(old.out.data))return json(200,{...old.out.data,response_mode:'CACHED'});
+  const old=cache.get(id);
+  if(old?.out.code===404)return json(404,old.out.data);
+  if(old?.out.code===200&&fresh(old.out.data))return json(200,{...old.out.data,response_mode:'CACHED'});
   if(!pending.has(id)){
    const remaining=Math.max(next-now,attempts.length>=60?attempts[0]+3600000-now:0);
    if(remaining>0||pending.size||cache.size>=128)return json(429,{status:'RETRY_LATER'},{'Retry-After':String(Math.max(1,Math.ceil(remaining/1000),pending.size?30:0))});
@@ -54,7 +56,7 @@ function createPublicMarketGateway({endpoint,key,request=fetch,clock=Date.now}){
     }catch{return result(signal.aborted?504:503,{status:signal.aborted?'MARKET_TIMEOUT':'MARKET_UNAVAILABLE'});}
    })());
   }
-  try{const out=await pending.get(id);if(out.code===200)cache.set(id,{out,until:clock()+30000});return json(out.code,out.data,out.headers);}
+  try{const out=await pending.get(id);if(out.code===200||out.code===404)cache.set(id,{out,until:clock()+30000});return json(out.code,out.data,out.headers);}
   finally{pending.delete(id);}
  };
 }
