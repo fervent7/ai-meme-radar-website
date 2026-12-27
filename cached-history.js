@@ -537,6 +537,9 @@
     const holderView=holdersOnly||savedView==='passport'||savedView==='risk';
     const terminal=window.location?.pathname?.endsWith('/frontend-v4-review/pages/terminal.html');
     let finalized=null;
+    if (savedView === 'passport') {
+      panel.append(selectedPassport({}, { chain, token, pool }));
+    }
     function bindPassport(){
       const evidence=(chain==='solana'&&window.RadarMintHistory?.(token))||finalized;
       const summary=evidence&&window.RadarHolderDistribution?.finalizedSummary(evidence.holders);
@@ -728,7 +731,7 @@
           onchainButton.disabled = false;
         }
       });
-      if(auto&&(holderView||terminal)&&window.RadarHolderDistribution)onchainButton.click();
+      if((savedView==='passport'||(auto&&(holderView||terminal)))&&window.RadarHolderDistribution)onchainButton.click();
       if((auto||card.classList?.contains('selected-evidence-context'))&&!savedView&&!walletOnly&&!holdersOnly&&!terminal&&window.RadarHolderDistribution){
         onchainButton.classList?.add('passport-chain-loader');
         const workspace=window.RadarResearchWorkspace;
@@ -816,7 +819,7 @@
         if (!response.ok) throw Error('History unavailable');
         const history = await response.json();
         if (history.status === 'EMPTY') {
-          panel.replaceChildren();
+          if (savedView !== 'passport') panel.replaceChildren();
           status.textContent = 'No saved observations for this pool. Chain: ' + chain +
             ' · Token: ' + token + ' · Pool: ' + pool +
             '. An indexed market listing does not establish saved research history.';
