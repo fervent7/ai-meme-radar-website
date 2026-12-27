@@ -1,0 +1,30 @@
+name: Main scanner regression
+on:
+  pull_request:
+    paths:
+      - app.js
+      - index.html
+      - styles.css
+      - test-auto-pool.cjs
+      - check-auto-pool-browser.py
+      - .github/workflows/main-scanner-regression.yml
+  push:
+    branches:
+      - review/main-scanner-auto-pool-dec27
+permissions:
+  contents: read
+jobs:
+  scanner:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: node --check app.js && node test-auto-pool.cjs
+      - run: python -m pip install playwright==1.51.0
+      - run: python -m playwright install --with-deps chromium
+      - run: python check-auto-pool-browser.py
