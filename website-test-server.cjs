@@ -11,8 +11,10 @@ const { createSnapshotLoader } = require('./radar-snapshot.cjs');
 const {createHistoryTransport}=require('./history-transport.cjs');
 const {createRulePreview}=require('./rule-preview.cjs');
 const {createTokenScan}=require('./token-scan.cjs');
+const {createPublicMarketGateway}=require('./public-market-gateway.cjs');
 
 const ASSETS = new Map([
+  ['/public-scanner.html','public-scanner.html'], ['/public-scanner.js','public-scanner.js'], ['/public-scanner.css','public-scanner.css'],
   ['/account-review.js','account-review.js'], ['/platform-network.js','platform-network.js'],
   ['/saved-risk-inspector.js','saved-risk-inspector.js'],
   ['/reserve-history-workspace.js','reserve-history-workspace.js'],['/holder-distribution.js','holder-distribution.js'],['/future.html','future.html'],['/future-workspace.js','future-workspace.js'],['/developers.html','developers.html'],['/developer-portal.js','developer-portal.js'],
@@ -80,7 +82,7 @@ const TEST_HEADERS = {
   'Referrer-Policy': 'no-referrer'
 };
 
-function testServer({ password, radarKey, request, revision, billing=null, historyCacheMs=3000 }) {
+function testServer({ password, radarKey, request, revision, billing=null, historyCacheMs=3000, publicMarketGateway=null }) {
   if (!password || !radarKey || password === radarKey) throw Error('Set distinct website and Radar test credentials');
   const loadSnapshot = createSnapshotLoader({ request });
   const scanToken = createTokenScan({key:radarKey,request});
@@ -136,6 +138,8 @@ function testServer({ password, radarKey, request, revision, billing=null, histo
         if (url.search) return json(400, { status: 'INVALID_TARGET' });
         return json(200, await releaseManifest());
       }
+      // Remains behind TEST reviewer auth; never exposes the engine key to browsers.
+      if(url.pathname==='/api/public/market')return publicMarketGateway?publicMarketGateway(req,res,url,json):json(503,{status:'MARKET_UNAVAILABLE'});
       if(url.pathname==='/api/radar/token-scan')return scanToken(req,res,url,json);
       if(url.pathname==='/api/radar/rules/evaluate')return rulePreview(req,res,url,json);
       if(url.pathname.startsWith('/api/billing/'))return billing?billing.handle(req,res,url,json):json(503,{status:'SANDBOX_ACCOUNT_ADAPTER_UNAVAILABLE',access_granted:false});
@@ -189,7 +193,19 @@ function testServer({ password, radarKey, request, revision, billing=null, histo
 }
 
 if (require.main === module) {
+  let publicMarketGateway=null;
+  if(process.env.RADAR_PUBLIC_MARKET_GATEWAY_ENABLED==='1'){
+    // Explicit isolated authenticated review only. No change to public/main hosting.
+    const expectedService=process.env.RADAR_PUBLIC_MARKET_GATEWAY_SERVICE_NAME;
+    const key=process.env.RADAR_PUBLIC_MARKET_GATEWAY_KEY;
+    if(!expectedService||expectedService!==process.env.RENDER_SERVICE_NAME||
+       !['ai-meme-radar-research-gateway-test','ai-meme-radar-website-review-test'].includes(expectedService)||
+       key===process.env.RADAR_TEST_ACCESS_KEY||key===process.env.RADAR_WEBSITE_TEST_PASSWORD)
+      throw Error('INVALID_PUBLIC_MARKET_REVIEW_SCOPE');
+    publicMarketGateway=createPublicMarketGateway({endpoint:process.env.RADAR_PUBLIC_MARKET_ENDPOINT,key});
+  }
   const server = testServer({
+    publicMarketGateway,
     password: process.env.RADAR_WEBSITE_TEST_PASSWORD,
     radarKey: process.env.RADAR_TEST_ACCESS_KEY,
     revision: process.env.RENDER_GIT_COMMIT
