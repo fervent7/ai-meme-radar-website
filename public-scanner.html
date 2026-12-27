@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Free Research Scanner | AI Meme Radar</title>
+<link rel="stylesheet" href="/public-scanner.css"><script src="/public-scanner.js" defer></script></head>
+<body><header><a href="/"><img src="/brand-wordmark.webp" alt="AI Meme Radar"></a><span>Research Before Risk</span></header>
+<main><section><p class="eyebrow">MARKET RESEARCH · REVIEW</p><h1>Research Scanner</h1>
+<p>Find an indexed liquidity pool using a token address. Market values are provider-reported; unavailable data is not zero.</p>
+<form id="scan"><label for="chain">Network</label><select id="chain" name="chain"><option value="solana">Solana</option><option value="bsc">BNB Chain</option><option value="base">Base</option><option value="ethereum">Ethereum</option></select>
+<label for="address">Token address</label><input id="address" name="address" required maxlength="44" autocomplete="off" spellcheck="false" placeholder="Enter token address">
+<button type="submit">Research token</button></form>
+<p id="status" role="status" aria-live="polite"></p></section>
+<section id="result" hidden><h2 id="token"></h2><p id="identity" class="address"></p><p id="source"></p>
+<dl><div><dt>Reported liquidity</dt><dd id="liquidity"></dd></div><div><dt>Reported 5m volume</dt><dd id="volume"></dd></div><div><dt>Token price</dt><dd id="price"></dd></div><div><dt>5m buy / sell transactions</dt><dd id="trades"></dd></div></dl>
+<p>Transaction counts are not unique wallets. This market-only lookup does not establish current holders, Wallet DNA, token security or trading permission.</p></section>
+</main></body></html>
