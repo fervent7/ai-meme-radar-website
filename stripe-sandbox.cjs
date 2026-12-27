@@ -240,6 +240,9 @@ function createSandboxBilling({env,store,resolveUser,clock=()=>Math.floor(Date.n
    try{const session=await task;return json(200,{test_mode:true,url:session.url});}finally{pending.delete(key);}
   }catch{return json(503,{status:'SANDBOX_UNAVAILABLE',access_granted:false});}
  }
- return{handle,recordUsage:(...args)=>store.recordUsage(...args)};
+ return{handle,recordUsage:(...args)=>store.recordUsage(...args),
+  admitDeveloperMarket:secret=>developerLimit
+   ?store.admitDeveloperRequest(secret,clock(),developerLimit,developerPlans)
+   :{status:'DEVELOPER_FIXTURE_DISABLED'}};
 }
 module.exports={createSandboxBilling,configuration,TIERS};

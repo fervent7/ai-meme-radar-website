@@ -12,6 +12,7 @@ const {createHistoryTransport}=require('./history-transport.cjs');
 const {createRulePreview}=require('./rule-preview.cjs');
 const {createTokenScan}=require('./token-scan.cjs');
 const {createPublicMarketGateway}=require('./public-market-gateway.cjs');
+const {createDeveloperMarket}=require('./developer-market.cjs');
 
 const ASSETS = new Map([
   ['/public-scanner.html','public-scanner.html'], ['/public-scanner.js','public-scanner.js'], ['/public-scanner.css','public-scanner.css'],
@@ -86,6 +87,7 @@ function testServer({ password, radarKey, request, revision, billing=null, histo
   if (!password || !radarKey || password === radarKey) throw Error('Set distinct website and Radar test credentials');
   const loadSnapshot = createSnapshotLoader({ request });
   const scanToken = createTokenScan({key:radarKey,request});
+  const developerMarket=createDeveloperMarket({billing,gateway:publicMarketGateway});
   const rulePreview=createRulePreview({key:radarKey,request});
   const ledgerRequest=createHistoryTransport({request,cacheMs:historyCacheMs,log:entry=>console.info(JSON.stringify(entry))});
   const historyRequest=createHistoryTransport({request,cacheMs:historyCacheMs,log:entry=>console.info(JSON.stringify(entry))});
@@ -139,6 +141,7 @@ function testServer({ password, radarKey, request, revision, billing=null, histo
         return json(200, await releaseManifest());
       }
       // Remains behind TEST reviewer auth; never exposes the engine key to browsers.
+      if(url.pathname==='/api/billing/developer-market')return developerMarket(req,res,url,json);
       if(url.pathname==='/api/public/market')return publicMarketGateway?publicMarketGateway(req,res,url,json):json(503,{status:'MARKET_UNAVAILABLE'});
       if(url.pathname==='/api/radar/token-scan')return scanToken(req,res,url,json);
       if(url.pathname==='/api/radar/rules/evaluate')return rulePreview(req,res,url,json);
