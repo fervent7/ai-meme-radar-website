@@ -3,7 +3,8 @@
 // retains its own global provider budget and response validation.
 const M=require('./unified-search.js');
 function createDeveloperMarket({billing,gateway}){
- return async function(req,res,url,json){
+ return async function(req,res,url,respond){
+  const json=(code,data,headers)=>respond(code,data,{...headers,'Cache-Control':'private, no-store'});
   if(req.method!=='GET')return json(405,{status:'METHOD_NOT_ALLOWED'});
   const chain=url.searchParams.get('chain'),address=url.searchParams.get('address');
   if(url.searchParams.size!==2||url.searchParams.getAll('chain').length!==1||
