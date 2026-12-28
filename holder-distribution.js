@@ -59,11 +59,13 @@ function finalizedSummary(holders){
  if(!latest||rows[1]?.slot===latest.slot||latest.owner_distribution?.status!=='SAVED_RECONCILED')return null;
  const d=latest.owner_distribution,c=latest.comparison;
  const share=n=>n==null?null:percent(n,d.total_supply_raw);
+ const largestOrdinary=d.owners.find(o=>o.kind==='ordinary');
  const baseline=c?latest.holder_count-c.net_growth:null;
  return {slot:latest.slot,blockTime:latest.block_time_utc,source:latest.source,count:latest.holder_count,
   baseline,baselineSlot:c?.baseline_slot,delta:c?.net_growth,
   growth:baseline>0?(100*c.net_growth/baseline).toFixed(2)+'%':null,
-  supply:d.total_supply_raw,largest:share(d.owners[0]?.balance_raw),top:share(d.top_10_balance_raw),pool:share(d.totals?.liquidity_pool),
+  authorities:d.authorities,largestOrdinary:share(largestOrdinary?.balance_raw),
+  developer:share(d.totals?.developer),supply:d.total_supply_raw,largest:share(d.owners[0]?.balance_raw),top:share(d.top_10_balance_raw),pool:share(d.totals?.liquidity_pool),
   unknown:share(d.totals?.unknown),ordinary:share(d.ordinary_top_raw),owners:d.owners.length};
 }
 function summaryPanel(history){
@@ -71,7 +73,7 @@ function summaryPanel(history){
  const panel=document.createElement('section');
  panel.className='finalized-holders';
  panel.setAttribute('aria-label','Finalized holder intelligence');
- panel.setAttribute('data-research-views','holders passport wallet-dna overview');
+ panel.setAttribute('data-research-views','holders passport wallet-dna overview risk');
  function add(tag,value){const el=document.createElement(tag);el.textContent=value;panel.append(el);return el;}
  add('h5','Finalized holder intelligence');
  if(!s){add('p','No unambiguous reconciled distribution for the latest saved slot.');return panel;}
@@ -79,9 +81,24 @@ function summaryPanel(history){
  const grid=add('div','');grid.className='holder-metrics';
  for(const [name,value] of [
   ['Positive owners',s.count],['Holder growth',s.delta==null?'Unavailable':(s.delta>0?'+':'')+s.delta+(s.growth?' ('+s.growth+')':'')],
-  ['Largest owner',s.largest],['Raw top 10',s.top],['Liquidity pool',s.pool],['Unclassified',s.unknown],['Ordinary top 10',s.ordinary||'Withheld']]){
+  ['Largest owner',s.largest],['Largest classified ordinary wallet',s.largestOrdinary],['Attributed developer share',s.developer],['Raw top 10',s.top],['Liquidity pool',s.pool],['Unclassified',s.unknown],['Ordinary top 10',s.ordinary||'Withheld']]){
   const cell=document.createElement('div'),label=document.createElement('span'),number=document.createElement('strong');
   label.textContent=name;number.textContent=value??'Unavailable';cell.append(label,number);grid.append(cell);
+ }
+ if(s.authorities){
+  const controls=add('details','');
+  const label=document.createElement('summary');
+  const state=k=>!Object.hasOwn(s.authorities,k)?'unknown':s.authorities[k]===null?'revoked':'present';
+  label.textContent='SPL controls at this slot · Mint authority '+state('mintAuthority')+' · Freeze authority '+state('freezeAuthority');
+  controls.append(label);
+  for(const [field,address] of Object.entries(s.authorities)){
+   if(!address)continue;
+   const line=document.createElement('p');line.style.overflowWrap='anywhere';
+   line.textContent=(field==='mintAuthority'?'Mint':'Freeze')+' authority · '+address;controls.append(line);
+  }
+  const note=document.createElement('p');
+  note.textContent='Historical mint permissions. Authority addresses do not identify a developer or establish sellability.';
+  controls.append(note);
  }
  if(s.baseline!==null)add('p','Baseline '+s.baseline+' owners at slot '+s.baselineSlot+' → '+s.count+' at slot '+s.slot+'. Net change between snapshots.');
  add('p','Total mint supply · '+s.supply+' raw units. Saved evidence only. No live clearance or PVI issuance.');
@@ -136,7 +153,7 @@ function mount(container,history){
   source.textContent='Slot '+sample.slot+' · Original block '+utc(sample.block_time_utc)+' · Recorded '+utc(sample.observed_at_utc)+' · '+sample.source+' · '+rows.length+' positive owners · Total mint supply '+data.total_supply_raw+' raw units. Sum and top-10 reconciled within this saved record; source assertion only.';
   const denominator=outsidePool(data);
   source.append(el('span',denominator?' Non-pool supply = '+denominator+' raw units after removing only verified pool balances. Unknown owners remain included.':' Non-pool share withheld without a verified positive pool exclusion and remainder.'));
-  if(data.mint_decimals!==undefined)source.append(el('span',' Token precision · '+data.mint_decimals+' decimals verified from CPMM state and SPL vault.'));
+  if(data.mint_decimals!==undefined)source.append(el('span',' Token precision · '+data.mint_decimals+(data.precision_source==='FINALIZED_SPL_MINT'?' decimals from the finalized SPL mint.':' decimals verified from CPMM state and SPL vault.')));
   if(jump.dataset.snapshot!==select.value){
    jump.replaceChildren();
    rows.forEach((row,i)=>{const option=el('option','#'+(i+1)+' · '+row.owner.slice(0,7)+'…'+row.owner.slice(-6));option.value=String(i);jump.append(option);});

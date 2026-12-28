@@ -60,6 +60,8 @@ const server=testServer({
           .replaceAll(sample.token_address, address).replaceAll(sample.pool_address, pool));
         const holder=structuredClone(require('./test-fixtures/owner-balance-gateway-v1.json').holder_observations[0]);
         holder.token_address=address;
+        holder.payload.mint_facts={source:'FINALIZED_SPL_MINT',slot:holder.payload.slot,mint:address,
+          supply_raw:holder.payload.total_supply_raw,decimals:6,mintAuthority:null,freezeAuthority:pool};
         holder.payload.snapshot_comparison={baseline_slot:93,baseline_holders:26,net_growth:-1,blockhash:pool};
         payload.holder_observations=[holder];
         if(url.pathname==='/api/research/holder-history')return Response.json({chain,token_address:address,holder_observations:[holder]});
@@ -113,7 +115,7 @@ try:
                 page.locator("#research-tab-"+tab).click()
                 expect(page.locator("#mintLedger .holder-metrics")).to_be_visible()
                 expect(page.locator("#mintLedger")).to_contain_text("-1 (-3.85%)")
-            page.locator("#mintLedger summary").click()
+            page.locator("#mintLedger summary").filter(has_text="Inspect ").click()
             expect(page.locator("#mintLedger tbody tr").first).to_be_visible()
             page.locator("#address").fill("")
             expect(page.locator("#mintLedger")).to_have_count(0)
@@ -140,6 +142,7 @@ try:
             page.get_by_role("button", name="Find saved pools").click()
             expect(page.locator('.selected-pool-indicator')).to_contain_text(POOL)
             expect(page.locator("#mintLedger .finalized-holders")).to_contain_text("-1 (-3.85%)")
+            expect(page.locator("#mintLedger .finalized-holders summary")).to_contain_text("Mint authority revoked · Freeze authority present")
             expect(page.locator("#mintLedger .holder-distribution-workspace tbody tr")).to_have_count(20)
             expect(page.locator("#mintLedger .distribution-owner-detail")).to_contain_text("9007199254740993")
             chart = page.locator(".saved-holder-workspace")

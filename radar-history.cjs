@@ -295,6 +295,20 @@ function projectOnchain(data, target) {
          o.accounts.some(a=>a.account===scale.vault&&a.balance_raw===o.balance_raw))){
       distribution.mint_decimals=scale.decimals;
     }
+    const facts=value.mint_facts;
+    if(distribution.status==='SAVED_RECONCILED'&&facts?.source==='FINALIZED_SPL_MINT'&&
+       facts.slot===value.slot&&facts.mint===target.address&&facts.supply_raw===value.total_supply_raw&&
+       Number.isInteger(facts.decimals)&&facts.decimals>=0&&facts.decimals<=255){
+      if(distribution.mint_decimals!==undefined&&distribution.mint_decimals!==facts.decimals)
+        throw Error('Conflicting mint precision');
+      distribution.mint_decimals=facts.decimals;
+      distribution.precision_source='FINALIZED_SPL_MINT';
+      distribution.authorities={};
+      for(const field of ['mintAuthority','freezeAuthority']){
+        if(Object.hasOwn(facts,field)&&(facts[field]===null||ownerAddress(facts[field])))
+          distribution.authorities[field]=facts[field];
+      }
+    }
     return { ...(comparison ? {comparison:{baseline_slot:comparison.baseline_slot,
       net_growth:comparison.net_growth}} : {}), holder_count: value.holder_count, method_version: value.method_version,
       owner_distribution:distribution,

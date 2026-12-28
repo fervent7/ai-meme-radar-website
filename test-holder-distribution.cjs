@@ -85,3 +85,21 @@ test('saved discovery distinguishes cold-start timeouts from upstream cooldown',
  assert.equal((await lookup({})).status,'BACKEND_TIMEOUT');
  assert.deepEqual(await lookup({'Retry-After':'45'}),{status:'RETRY_LATER',retry_after_seconds:45});
 });
+
+test('SPL controls require the same mint, supply and slot independent of market indexing',async()=>{
+ const data=structuredClone(fixture),p=data.holder_observations[0].payload;
+ const facts={source:'FINALIZED_SPL_MINT',mint:target.address,supply_raw:p.total_supply_raw,
+              slot:p.slot,decimals:6,mintAuthority:null,freezeAuthority:target.pool,other:'ignored'};
+ p.mint_facts=facts;
+ const project=async()=> (await run(data)).holders[0].owner_distribution;
+ const d=await project();
+ assert.equal(d.mint_decimals,6);
+ assert.deepEqual(d.authorities,{mintAuthority:null,freezeAuthority:target.pool});
+ for(const change of [{slot:p.slot+1},{mint:target.pool},{supply_raw:'1'},{decimals:true},{source:'label'}]){
+   p.mint_facts={...facts,...change};
+   assert.equal((await project()).authorities,undefined);
+ }
+ p.mint_facts={...facts,freezeAuthority:'invalid'};
+ delete p.mint_facts.mintAuthority;
+ assert.deepEqual((await project()).authorities,{});
+});
