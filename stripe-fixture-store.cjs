@@ -111,16 +111,19 @@ class FixtureStore{
    this.db.exec('COMMIT');return result;
   }catch(error){this.db.exec('ROLLBACK');throw error;}
  }
- admitDeveloperRequest(secret,now,limit,allowed){
+ admitDeveloperRequest(secret,now,limit,allowed,ceilings=new Map()){
   if(typeof secret!=='string'||!/^rdr_test_[A-Za-z0-9_-]{43}$/.test(secret))return {status:'KEY_REQUIRED'};
   this.db.exec('BEGIN IMMEDIATE');
   try{
    const row=this.db.prepare('SELECT uid FROM developer_keys WHERE digest=?').get(keyDigest(secret));
    let result={status:'KEY_REQUIRED'};
    if(row){
-    if(!allowed.has(this.access(row.uid,now))){
+    const plan=this.access(row.uid,now);
+    if(!allowed.has(plan)){
      result={status:'ENTITLEMENT_REQUIRED'};
     }else{
+     limit=Math.min(limit,ceilings.get(plan)??limit);
+     if(!Number.isSafeInteger(limit)||limit<1)throw Error("INVALID_QUOTA");
      const minute=Math.floor(now/60);
      this.db.prepare('DELETE FROM developer_usage WHERE minute<?').run(minute-1440);
      const used=this.db.prepare('SELECT units FROM developer_usage WHERE uid=? AND minute=?').get(row.uid,minute)?.units??0;

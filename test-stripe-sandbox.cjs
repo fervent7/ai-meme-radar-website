@@ -464,3 +464,23 @@ test('sandbox entitlement rejects mismatched invoice customer and live invoice e
   assert.equal(f.store.access('alice',f.state.now),'free');
  }
 });
+
+test('sandbox annual and monthly starter caps persist through restart',async t=>{
+ for(const annual of [false,true]){
+  const env={...proposedEnv(),RADAR_TEST_DEVELOPER_REQUESTS_PER_MINUTE:'3',
+   RADAR_TEST_DEVELOPER_STARTER_REQUESTS_PER_MINUTE:'1'};
+  const f=await fixture(t,env);
+  const priceId=env['STRIPE_TEST_PRICE_DEVELOPER_STARTER_'+(annual?'ANNUAL':'MONTHLY')];
+  const p=price(priceId);
+  f.state.sub.items.data[0].price={...p,unit_amount:annual?49000:4900,currency:'usd',
+    recurring:{...p.recurring,interval:annual?'year':'month'}};
+  assert.equal((await f.event('evt_capPaid','customer.subscription.updated')).status,200);
+  const result=await fetch(f.origin+'/api/billing/developer-keys',{method:'POST',headers:f.headers,body:JSON.stringify({action:'create'})});
+  assert.equal(result.status,201);
+  const {key}=await result.json();
+  const hit=()=>fetch(f.origin+'/api/billing/developer-probe',{headers:{authorization:f.headers.authorization,'x-radar-developer-key':key}});
+  assert.equal((await hit()).status,200);
+  f.restart();
+  assert.equal((await hit()).status,429);
+ }
+});

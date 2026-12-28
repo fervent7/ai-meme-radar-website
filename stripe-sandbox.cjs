@@ -55,6 +55,15 @@ function createSandboxBilling({env,store,resolveUser,clock=()=>Math.floor(Date.n
  const developerPlans=new Set(Object.keys(config.priceBook).filter(key=>TIERS[config.priceBook[key].tier].includes('developer_api')));
  const quota=env.RADAR_TEST_DEVELOPER_REQUESTS_PER_MINUTE;
  const developerLimit=quota!==undefined&&/^[1-9][0-9]{0,2}$/.test(quota)?Number(quota):0;
+ // Optional tier ceilings only narrow the existing global TEST quota.
+ const ceilings=new Map();
+ for(const plan of developerPlans){
+  const tier=config.priceBook[plan].tier.toUpperCase();
+  const cap=env['RADAR_TEST_'+tier+'_REQUESTS_PER_MINUTE'];
+  if(cap===undefined)continue;
+  if(!/^[1-9][0-9]{0,2}$/.test(cap)||Number(cap)>developerLimit)throw Error('INVALID_TIER_CEILING');
+  ceilings.set(plan,Number(cap));
+ }
  const stripe=new Stripe(config.key,{maxNetworkRetries:0,timeout:5000,...(httpClient?{httpClient}:{})}); // SDK default version; no guessed API override.
  if(Stripe.PACKAGE_VERSION!=='23.2.0')throw Error('SDK_VERSION_NOT_VALIDATED');
  let queue=Promise.resolve();const pending=new Map(),last=new Map();
@@ -153,7 +162,7 @@ function createSandboxBilling({env,store,resolveUser,clock=()=>Math.floor(Date.n
    if(url.pathname==='/api/billing/developer-probe'){
     if(req.method!=='GET')return json(405,{status:'METHOD_NOT_ALLOWED'});
     if(!developerLimit)return json(503,{status:'DEVELOPER_FIXTURE_DISABLED'});
-    const result=store.admitDeveloperRequest(req.headers['x-radar-developer-key'],clock(),developerLimit,developerPlans);
+    const result=store.admitDeveloperRequest(req.headers['x-radar-developer-key'],clock(),developerLimit,developerPlans,ceilings);
     const code={ADMITTED:200,KEY_REQUIRED:401,ENTITLEMENT_REQUIRED:403,RETRY_LATER:429}[result.status];
     return json(code,{test_mode:true,scope:'SYNTHETIC_PROBE_ONLY',...result},
      result.retry_after?{'Retry-After':String(result.retry_after)}:undefined);
@@ -242,7 +251,7 @@ function createSandboxBilling({env,store,resolveUser,clock=()=>Math.floor(Date.n
  }
  return{handle,recordUsage:(...args)=>store.recordUsage(...args),
   admitDeveloperMarket:secret=>developerLimit
-   ?store.admitDeveloperRequest(secret,clock(),developerLimit,developerPlans)
+   ?store.admitDeveloperRequest(secret,clock(),developerLimit,developerPlans,ceilings)
    :{status:'DEVELOPER_FIXTURE_DISABLED'}};
 }
 module.exports={createSandboxBilling,configuration,TIERS};
