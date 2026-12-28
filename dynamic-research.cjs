@@ -63,7 +63,7 @@ function project(d,q){
  if(q.chain!=='solana'&&d.status==='CONTRACT'&&integer(d.block)&&/^0x[0-9a-f]{64}$/i.test(d.block_hash)&&
     integer(d.decimals)&&d.decimals<=255&&typeof d.source==='string'&&/^[a-z0-9.-]{3,70}$/.test(d.source)){
   Object.assign(result,{block:d.block,hash:d.block_hash,source:d.source,decimals:d.decimals});
-  if(d.pool&&d.pool===q.pool&&d.reserves?.block_number===d.block&&d.reserves.protocol==='uniswap-v2'&&
+  if(d.pool&&(d.pool===q.pool||(q.phase==='latest'&&d.cached===true&&M.valid(q.chain,d.pool)))&&d.reserves?.block_number===d.block&&d.reserves.protocol==='uniswap-v2'&&
     [d.reserves.token0_address,d.reserves.token1_address].includes(q.address)){
    result.pool=d.pool;
    for(const [name,field,key,types] of [['liquidity','events','kind',['DEPOSIT','WITHDRAWAL']],['swaps','swaps','direction',['BUY','SELL','COMPLEX']]]){

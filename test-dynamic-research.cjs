@@ -24,6 +24,9 @@ test('EVM event projection rejects repeated indices and does not substitute othe
  const sample={...body,...evm,block:3,block_hash:event.transaction_hash,decimals:6,status:'CONTRACT',source:'fixture',
   reserves:{block_number:3,protocol:'uniswap-v2',token0_address:evm.address},liquidity:{block_number:3,events:[event]}};
  assert.equal(project(sample,evm).DEPOSIT,1);
+ const latest=target({chain:evm.chain,address:evm.address,phase:'latest'});
+ assert.equal(project({...sample,cached:true},latest).DEPOSIT,1);
+ assert.equal(project(sample,latest).DEPOSIT,undefined);
  assert.equal(project(sample,{...evm,pool:evm.address}).DEPOSIT,undefined);
  sample.liquidity.events.push(event);assert.throws(()=>project(sample,evm));
 });

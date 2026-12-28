@@ -96,15 +96,38 @@ module.exports.schedule=async function(server,e){
  if(e.RENDER_SERVICE_NAME!=='ai-meme-radar-research-gateway-test'||e.RADAR_DYNAMIC_RESEARCH!=='1'||
    !/^[0-9a-f]{40}$/.test(e.RENDER_GIT_COMMIT)||e.SCHEDULE_TEST_REVISION!==e.RENDER_GIT_COMMIT||
    !(remaining>0&&remaining<1800))return;
+ const resume=e.SCHEDULE_TEST_RESUME;
+ if(resume&&!M.valid('solana',resume))return;
+ let mint;
+ if(resume){
+  // Resume an admitted test after a restart. No live discovery or new job while waiting.
+  mint={address:resume};
+  const origin='http://127.0.0.1:'+server.address().port;
+  for(let n=0;n<12;n++){
+   if(Date.now()/1000>=Number(e.SCHEDULE_TEST_UNTIL))return;
+   const reply=await fetch(origin+'/api/radar/intelligence',{method:'POST',redirect:'error',
+    headers:{'X-Radar-Research':'1','Content-Type':'application/json',
+     Authorization:'Basic '+Buffer.from('reviewer:'+e.RADAR_WEBSITE_TEST_PASSWORD).toString('base64')},
+    body:JSON.stringify({chain:'solana',address:resume,phase:'latest'}),signal:AbortSignal.timeout(49000)});
+   const d=await reply.json();
+   if(reply.ok&&d.address===resume&&d.status==='FINALIZED'&&d.cached&&d.scheduled){
+    console.info('SCHEDULE_TEST recovered',d.address,d.slot,d.count);
+    break;
+   }
+   if(n===11)return console.warn('SCHEDULE_TEST recovery pending');
+   await new Promise(resolve=>setTimeout(resolve,30000));
+  }
+ }else{
  const response=await fetch('https://api-v3.raydium.io/pools/info/list?poolType=standard&poolSortField=volume24h&sortType=desc&pageSize=100&page=11',
    {signal:AbortSignal.timeout(12000),redirect:'error'});
  const rows=(await response.json()).data.data;
  const native='So11111111111111111111111111111111111111112';
- const mint=rows.filter(p=>p.programId==='CPMMoo8L3F4NbTegBCKVNunggL7H1ZpdTHKxQB5qKP1C'&&
+ mint=rows.filter(p=>p.programId==='CPMMoo8L3F4NbTegBCKVNunggL7H1ZpdTHKxQB5qKP1C'&&
    p.tvl>=1000&&p.day?.volume>0&&[p.mintA.address,p.mintB.address].includes(native))
    .sort((a,b)=>a.tvl-b.tvl).map(p=>[p.mintA,p.mintB].find(m=>m.address!==native))
    .find(m=>m?.programId==='TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA'&&M.valid('solana',m.address));
  if(!mint)return console.warn('SCHEDULE_TEST no candidate');
+ }
  let browser;
  try{
   const chromium=(await import('@sparticuz/chromium')).default;
