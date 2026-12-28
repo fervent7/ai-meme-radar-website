@@ -39,3 +39,9 @@ test('matched samples are neither complete windows nor address identities',()=>{
  assert.throws(()=>project({...d,coverage:{...d.coverage,complete:true}},activity));
  assert.throws(()=>target({address:'0x'+'aa'.repeat(20),chain:'base',phase:'activity'}));
 });
+test('partial coverage exposes missing amounts without leaking page contents or a count',()=>{
+ const data={...body,status:'PARTIAL',coverage:{first_page:1,last_page:3,accounts_read:3000,next_page:4,missing_amount:19},private_pages:[{records:['secret']}]};
+ const out=project(data,q);
+ assert.equal(out.missing,19);assert.equal(out.count,undefined);assert.equal(out.private_pages,undefined);
+ data.coverage.missing_amount=3001;assert.throws(()=>project(data,q));
+});

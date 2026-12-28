@@ -20,7 +20,9 @@ function project(d,q){
  if(d.status==='PARTIAL'&&q.chain==='solana'){
   const {first_page:a,last_page:b,accounts_read:n,next_page:c}=d.coverage;
   if(![a,b,n].every(integer)||a<1||b<a||b>6||b-a>2||n>1000*(b-a+1)||(c!==null&&(c!==b+1||c>6)))throw Error('COVERAGE');
-  return {...result,first:a,last:b,accounts:n,more:c!==null};
+  const missing=d.coverage.missing_amount;
+  if(missing!==undefined&&(!integer(missing)||missing>n))throw Error('MISSING_AMOUNTS');
+  return {...result,first:a,last:b,accounts:n,missing:missing??null,more:c!==null};
  }
  if(typeof d.supply!=='string'||!/^\d{1,78}$/.test(d.supply)||BigInt(d.supply)>=2n**256n||
     typeof d.observed!=='string'||!/(Z|\+00:00)$/.test(d.observed)||!Number.isFinite(Date.parse(d.observed))||

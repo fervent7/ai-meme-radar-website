@@ -26,7 +26,7 @@ async function exercise(browser,origin,password,inputs,follow=false){
     const box=page.locator('#dynamicResearch');
     const text=await box.innerText();
     if(!await box.isVisible())throw Error();
-    console.info('DYNAMIC_TEST result',chain,address,result.status,result.slot||result.block||'-',result.count??'-',result.cached?'cache':'request',result.accounts??'-');
+    console.info('DYNAMIC_TEST result',chain,address,result.status,result.slot||result.block||'-',result.count??'-',result.cached?'cache':'request',result.accounts??'-',result.missing??'-');
     if(result.status==='FINALIZED'){
      stage='holders';
      if(!text.includes(String(result.slot)))throw Error();
@@ -53,7 +53,7 @@ async function exercise(browser,origin,password,inputs,follow=false){
       await box.getByText('Finalized slot '+data.slot,{exact:false}).first().waitFor({timeout:15000});
       console.info('DYNAMIC_TEST subsequent',address,data.slot,data.count,data.observed);
      }else if(data.status==='PARTIAL'&&data.first===result.last+1){
-      console.info('DYNAMIC_TEST continuation',data.first,data.last,data.accounts);
+      console.info('DYNAMIC_TEST continuation',data.first,data.last,data.accounts,data.missing);
      }else throw Error();
     }
    }catch{console.warn('DYNAMIC_TEST held',chain,stage);}
