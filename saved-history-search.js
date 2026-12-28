@@ -89,11 +89,11 @@
    if(!isCurrent()||options.signal.aborted)throw Error('Cancelled');
   }
  }
- async function lookupMint(address,chain){
+ async function lookupMint(address,chain,dynamic=false){
   clearLedger();
   const D=root.RadarHolderDistribution;
   if(!root.RADAR_CACHED_HISTORY_ENABLED||!D?.ownerAddress(address)||(chain&&chain!=='solana')||
-     host.dataset?.researchScope==='monitor'||(savedView&&!['passport','risk','liquidity'].includes(savedView)))return;
+     host.dataset?.researchScope==='monitor'||(savedView&&!['passport','risk'].includes(savedView)&&!(dynamic&&savedView==='liquidity')))return;
   const control=ledger=new AbortController();
   control.address=address;
   const box=element('section');box.id='mintLedger';

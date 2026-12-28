@@ -11,8 +11,10 @@
  for(const [key,name] of [['','Choose a network'],['ethereum','Ethereum'],['bsc','BNB Chain'],['base','Base']]){
   const option=node('option',name);option.value=key;choose.append(option);
  }
+ const activity=node('div');
+ activity.id='dynamicActivity';
  const pause=node('button','Pause observations');pause.type='button';pause.className='btn';
- box.append(title,market,choose,chainInfo,progress,pause);form.after(box);
+ box.append(title,market,choose,chainInfo,activity,progress,pause);form.after(box);
  const legacy=doc.getElementById('scanToken');
  const scan=node('button','Research token');
  if(legacy){
@@ -24,27 +26,56 @@
  field.removeAttribute('pattern');field.placeholder='Token mint or contract address';
  const currency=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumSignificantDigits:7});
  const price=v=>typeof v==='number'?currency.format(v):'unavailable';
- const time=t=>new Date(t).toISOString().replace('T',' ').replace('.000Z',' UTC').replace(/Z$/,' UTC');
- let epoch=0,timer,control,paused=false,round=0,last='';
+ const time=t=>{
+  const age=Math.floor((Date.now()-Date.parse(t))/60000);
+  return new Date(t).toISOString().replace('T',' ').replace('.000Z',' UTC').replace(/Z$/,' UTC')+
+   (age>=5?' · Historical ('+age+' min old)':' · '+Math.max(0,age)+' min old at retrieval');
+ };
+ let epoch=0,timer,sampleTimer,control,paused=false,round=0,last='';
  function cancel(){
-  epoch++;clearTimeout(timer);control?.abort();box.hidden=true;last='';
+  epoch++;clearTimeout(timer);clearTimeout(sampleTimer);control?.abort();box.hidden=true;last='';
  }
  function later(fn,ms){clearTimeout(timer);timer=setTimeout(fn,ms);}
- pause.onclick=()=>{paused=true;clearTimeout(timer);progress.textContent='Automatic follow-up paused.';pause.hidden=true;};
+ pause.onclick=()=>{paused=true;clearTimeout(timer);clearTimeout(sampleTimer);progress.textContent='Automatic follow-up paused.';pause.hidden=true;};
  async function start(manual=false){
   const address=field.value.trim(),sol=D.ownerAddress(address);
   if(!sol&&!M.valid('ethereum',address)){cancel();return;}
   const network=sol?'solana':choose.value||'auto';
   const key=network+':'+address;
   if(last===key&&control&&!control.signal.aborted&&!manual)return;
-  cancel();last=key;
+  cancel();last=key;activity.replaceChildren();delete activity.dataset.state;delete chainInfo.dataset.state;
   const n=epoch,active=()=>n===epoch&&field.value.trim()===address;
   const signal=(control=new AbortController()).signal;
   box.hidden=false;choose.hidden=network!=='auto'&&!choose.value;pause.hidden=paused;
   title.textContent='Token research · '+address;
   market.textContent='Checking indexed pools…';chainInfo.textContent=sol?'Reading finalized mint evidence…':'Resolving contract network…';
   progress.textContent='Partial evidence · PVI not issued · Security clearance unavailable';
-  if(sol)root.RadarMintLookup?.(address,'solana');
+  if(sol)root.RadarMintLookup?.(address,'solana',true);
+  async function sample(holder){
+   if(!active()||paused)return;
+   if(doc.hidden){sampleTimer=setTimeout(()=>sample(holder),30000);return;}
+   try{
+    const response=await fetch('/api/radar/intelligence',{method:'POST',cache:'no-store',signal,
+     headers:{'X-Radar-Research':'1','Content-Type':'application/json'},body:JSON.stringify({chain:'solana',address,phase:'activity'})});
+    const d=await response.json();
+    if(!active())return;
+    if(d.status!=='SAMPLED'||d.slot!==holder.slot||d.pool!==holder.pool||d.supply!==holder.supply||d.address!==address)throw Error();
+    const details=node('details');
+    details.append(node('summary','Wallet DNA and liquidity · Partial transaction sample · Slot '+d.slot));
+    const completed=d.matched?d.buyers+' buying owners · '+d.sellers+' selling owners':'No independently matched swaps in the sample';
+    details.append(node('p',completed+' · '+d.unresolved+' unresolved · Five-minute coverage and buyer growth unverified.'));
+    for(const e of d.events)details.append(node('p',e.kind+' · Slot '+e.slot+' · '+e.signature));
+    if(!d.events.length)details.append(node('p','No verified liquidity event in this sample. Activity outside the sample is unknown.'));
+    const history=root.RadarMintHistory(address);
+    const owners=history?.holders.find(h=>h.slot===d.slot)?.owner_distribution?.owners||[];
+    for(const edge of d.links){
+     const rows=owners.filter(r=>edge.members.includes(r.owner));
+     if(rows.length!==2||rows.some(r=>r.kind==='liquidity_pool')||rows.reduce((v,r)=>v+BigInt(r.balance_raw),0n)!==BigInt(edge.balance_raw))continue;
+     details.append(node('p','Transfer relationship · '+edge.members.join(' ↔ ')+' · Combined supply '+D.percent(edge.balance_raw,d.supply)+' · Common control unverified · '+edge.reference));
+    }
+    activity.replaceChildren(details);activity.dataset.state='SAMPLED';
+   }catch{if(active()){activity.textContent='Transaction sample unavailable. No zero activity inferred.';activity.dataset.state='HELD';}}
+  }
   async function collect(chain,pool){
    chainInfo.textContent=chain+' · Checking finalized blockchain evidence…';
    try{
@@ -58,7 +89,11 @@
     if(d.status==='FINALIZED'){
      chainInfo.textContent=prefix+'Solana · '+d.count+' positive owners · Finalized slot '+d.slot+' · '+time(d.observed)+' · Supply '+d.supply+' raw'+
       (d.pool?' · Verified CPMM '+d.pool:' · Pool attribution unverified');
-     await root.RadarMintLookup?.(address,'solana');
+     await root.RadarMintLookup?.(address,'solana',true);
+     if(active()&&!paused&&d.pool){
+      activity.textContent='A bounded transaction sample will follow while this view remains open.';
+      sampleTimer=setTimeout(()=>sample(d),65000);
+     }
     }else if(d.status==='CONTRACT'){
      const events=d.pool?' · Factory-verified pool '+d.pool+' · Single-block buys / sells '+(d.BUY??'—')+' / '+(d.SELL??'—')+' · Deposits / withdrawals '+(d.DEPOSIT??'—')+' / '+(d.WITHDRAWAL??'—'):' · Pool not verified';
      chainInfo.textContent=prefix+chain+' · Finalized block '+d.block+' · '+time(d.observed)+' · '+d.source+' · Supply '+d.supply+' raw · '+d.decimals+' decimals'+events+' · Holder coverage unavailable';

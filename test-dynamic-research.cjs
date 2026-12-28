@@ -27,3 +27,15 @@ test('EVM event projection rejects repeated indices and does not substitute othe
  assert.equal(project(sample,{...evm,pool:evm.address}).DEPOSIT,undefined);
  sample.liquidity.events.push(event);assert.throws(()=>project(sample,evm));
 });
+test('matched samples are neither complete windows nor address identities',()=>{
+ const activity=target({...q,phase:'activity'});
+ const d={...body,status:'SAMPLED',pool:'G1aTxqFyW17qnet9J4THEuziimELEvPgnibNurHd9PJo',
+  coverage:{matched:2,unresolved:1,sampled_buying_owners:1,sampled_selling_owners:1,complete:false,buyer_growth_verified:false,anchor_slot:15},
+  links:[],events:[],private_records:['never']};
+ const sample=project(d,activity);
+ assert.equal(sample.buyers,1);assert.equal(sample.private_records,undefined);
+ assert.throws(()=>project(d,q));
+ assert.throws(()=>project({...d,slot:14},activity));
+ assert.throws(()=>project({...d,coverage:{...d.coverage,complete:true}},activity));
+ assert.throws(()=>target({address:'0x'+'aa'.repeat(20),chain:'base',phase:'activity'}));
+});

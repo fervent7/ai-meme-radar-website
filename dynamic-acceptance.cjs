@@ -1,7 +1,7 @@
 'use strict';
 // Temporary browser inputs only. They are never used by the research services.
 const M=require('./unified-search.js');
-async function exercise(browser,origin,password,inputs){
+async function exercise(browser,origin,password,inputs,follow=false){
  const ctx=await browser.newContext({httpCredentials:{origin,username:'reviewer',password}});
  try{
   await ctx.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
@@ -34,8 +34,27 @@ async function exercise(browser,origin,password,inputs){
      const summary=await page.evaluate(m=>window.RadarHolderDistribution.finalizedSummary(window.RadarMintHistory(m).holders),address);
      if(summary.slot!==result.slot||summary.owners!==result.count||summary.supply!==result.supply)throw Error();
      console.info('DYNAMIC_TEST reconciled',summary.slot,summary.count,summary.top,summary.pool||'unverified',summary.blockTime);
+     if(follow&&result.pool){
+      stage='sample';
+      await page.locator('#dynamicActivity[data-state]').waitFor({timeout:118000});
+      const sample=await requests[1]?.json();
+      console.info('DYNAMIC_TEST activity',sample?.status,sample?.matched,sample?.unresolved,sample?.events?.length,sample?.links?.length);
+     }
     }else if(result.status==='CONTRACT'&&text.includes(result.supply)&&text.includes(String(result.block))){
      console.info('DYNAMIC_TEST contract',chain,result.block,result.decimals,result.source,result.observed);
+    }
+    if(follow&&chain==='solana'&&['PARTIAL','FINALIZED'].includes(result.status)){
+     stage='follow';
+     const next=await page.waitForResponse(r=>r.url()===origin+'/api/radar/intelligence'&&r.status()===200&&
+      !r.request().postDataJSON().phase,{timeout:370000});
+     const data=await next.json();
+     if(data.address!==address||data.cached||data.status!==result.status)throw Error();
+     if(data.status==='FINALIZED'&&data.slot>result.slot){
+      await box.getByText('Finalized slot '+data.slot,{exact:false}).first().waitFor({timeout:15000});
+      console.info('DYNAMIC_TEST subsequent',address,data.slot,data.count,data.observed);
+     }else if(data.status==='PARTIAL'&&data.first===result.last+1){
+      console.info('DYNAMIC_TEST continuation',data.first,data.last,data.accounts);
+     }else throw Error();
     }
    }catch{console.warn('DYNAMIC_TEST held',chain,stage);}
    finally{await page.close();}
@@ -55,7 +74,7 @@ async function run(server,e){
   chromium.setGraphicsMode=false;
   browser=await require('playwright-core').chromium.launch({executablePath:await chromium.executablePath(),
    args:chromium.args.filter(a=>a!=='--single-process'),env:{HOME:'/tmp',PATH:e.PATH,LD_LIBRARY_PATH:e.LD_LIBRARY_PATH||''}});
-  await exercise(browser,'http://127.0.0.1:'+server.address().port,e.RADAR_WEBSITE_TEST_PASSWORD,inputs);
+  await Promise.all(inputs.map(input=>exercise(browser,'http://127.0.0.1:'+server.address().port,e.RADAR_WEBSITE_TEST_PASSWORD,[input],true)));
  }finally{await browser?.close();}
 }
 module.exports={run,exercise};
