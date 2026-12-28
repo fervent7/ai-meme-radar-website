@@ -24,7 +24,7 @@
   const notice=doc.getElementById('freshScanStatus');
   if(notice)notice.textContent='Address entry starts bounded research. The additional scan uses the legacy market and risk service. Saved History reads existing records.';
  }
- scan.id='researchAddress';scan.type='button';scan.className='btn btn-primary';form.insertBefore(scan,legacy||doc.getElementById('savedHistorySearch'));
+ scan.id='researchAddress';scan.type='submit';scan.className='btn btn-primary';form.insertBefore(scan,legacy||doc.getElementById('savedHistorySearch'));
  field.removeAttribute('pattern');field.placeholder='Token mint or contract address';
  const currency=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumSignificantDigits:7});
  const price=v=>typeof v==='number'?currency.format(v):'unavailable';
@@ -161,5 +161,13 @@
   if(!D.ownerAddress(field.value.trim())&&!M.valid('ethereum',field.value.trim()))return;
   event.preventDefault();event.stopImmediatePropagation();paused=false;round=0;start(true);
  },true);
- form.addEventListener('submit',()=>{clearTimeout(timer);paused=true;},true);
+ form.addEventListener('submit',event=>{
+  if(event.submitter?.id==='savedHistorySearch'){
+   clearTimeout(timer);paused=true;
+   return;
+  }
+  event.preventDefault();event.stopImmediatePropagation();
+  if(!D.ownerAddress(field.value.trim())&&!M.valid('ethereum',field.value.trim()))return;
+  paused=false;round=0;start(true);
+ },true);
 })(window);
