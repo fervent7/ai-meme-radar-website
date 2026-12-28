@@ -13,10 +13,11 @@
  }
  const passport=node('div');
  passport.className='dynamic-passport';
+ const movements=node('div');
  const activity=node('div');
  activity.id='dynamicActivity';
  const pause=node('button','Pause observations');pause.type='button';pause.className='btn';
- box.append(title,market,choose,chainInfo,passport,activity,progress,pause);form.after(box);
+ box.append(title,market,choose,chainInfo,passport,movements,activity,progress,pause);form.after(box);
  const legacy=doc.getElementById('scanToken');
  const scan=node('button','Research token');
  if(legacy){
@@ -60,7 +61,7 @@
   const network=sol?'solana':choose.value||'auto';
   const key=network+':'+address;
   if(last===key&&control&&!control.signal.aborted&&!manual)return;
-  cancel();last=key;passport.replaceChildren();activity.replaceChildren();delete activity.dataset.state;delete chainInfo.dataset.state;
+  cancel();last=key;movements.replaceChildren();passport.replaceChildren();activity.replaceChildren();delete activity.dataset.state;delete chainInfo.dataset.state;
   const n=epoch,active=()=>n===epoch&&field.value.trim()===address;
   const signal=(control=new AbortController()).signal;
   box.hidden=false;choose.hidden=!choose.value;pause.hidden=paused;
@@ -68,6 +69,40 @@
   market.textContent='Checking indexed pools…';chainInfo.textContent=sol?'Reading finalized mint evidence…':'Resolving contract network…';
   progress.textContent='Partial evidence · PVI not issued · Security clearance unavailable';
   if(sol)root.RadarMintLookup?.(address,'solana',true);
+  function explorer(parent,signature,stamp){
+   const link=node('a',time(stamp)+' · View transaction ↗');
+   link.href='https://solscan.io/tx/'+signature;link.target='_blank';link.rel='noopener noreferrer';
+   parent.append(link);
+  }
+  function showMovements(d){
+   if(d.vaults){
+    const panel=node('details');
+    panel.append(node('summary','Finalized pool reserves · Slot '+d.slot));
+    for(const [i,v] of d.vaults.entries()){
+     panel.append(node('p',v.mint+' · '+D.tokenUnits(v.reserve_raw,v.decimals)+' · Vault '+v.address));
+     if(d.prior){
+      const delta=BigInt(v.reserve_raw)-BigInt(d.prior.vaults[i].reserve_raw);
+      panel.append(node('p','Change since '+time(d.prior.observed)+' · '+delta+' raw units'));
+     }
+    }
+    panel.append(node('p','Reserve changes can reflect swaps or other activity. Deposits and withdrawals require separate transaction evidence.'));
+    movements.append(panel);
+   }
+   const history=root.RadarMintHistory?.(address);
+   if(!history)return;
+   const diff=D.balanceChanges(history.holders);
+   if(!diff||diff.end!==d.slot)return;
+   const panel=node('details');
+   panel.append(node('summary',diff.rows.length+' owner balances changed · Slots '+diff.start+' → '+diff.end),
+    node('p','Supply change · '+diff.supplyChange+' raw units. Largest 20 movements, including infrastructure. Balance changes alone cannot identify buyers or sellers.'));
+   for(const r of diff.rows.slice(0,20)){
+    const row=node('p',r.address+' · '+(r.delta>0n?'+':'')+r.delta+' raw ');
+    const copy=node('button','Copy address');copy.type='button';copy.className='btn';
+    copy.onclick=async()=>{try{await navigator.clipboard.writeText(r.address);copy.textContent='Copied';}catch{copy.textContent='Select address to copy';}};
+    row.append(copy);panel.append(row);
+   }
+   movements.append(panel);
+  }
   async function sample(holder){
    if(!active()||paused)return;
    if(doc.hidden){sampleTimer=setTimeout(()=>sample(holder),30000);return;}
@@ -81,7 +116,27 @@
     details.append(node('summary','Wallet DNA and liquidity · Partial transaction sample · Slot '+d.slot));
     const completed=d.matched?d.buyers+' buying owners · '+d.sellers+' selling owners':'No independently matched swaps in the sample';
     details.append(node('p',completed+' · '+d.unresolved+' unresolved · Five-minute coverage and buyer growth unverified.'));
-    for(const e of d.events)details.append(node('p',e.kind+' · Slot '+e.slot+' · '+e.signature));
+    if(d.trades?.length){
+     const buys=d.trades.filter(t=>t.direction==='BUY'),sells=d.trades.length-buys.length;
+     details.append(node('p','Sample buys / sells · '+buys.length+' / '+sells+' · Ratio '+(sells?(buys.length/sells).toFixed(2):'undefined')+
+      ' · Repeat buying wallets '+[...new Set(buys.map(t=>t.owner))].filter(o=>buys.filter(t=>t.owner===o).length>1).length));
+     for(const t of d.trades){
+      details.append(node('p',t.direction+' · '+t.owner+' · '+t.token_amount_raw+' raw token units · Slot '+t.slot));
+      explorer(details,t.signature,t.chain_time_utc);
+     }
+    }
+    for(const e of d.events){
+     details.append(node('p',e.kind+' · Slot '+e.slot+' · '+e.signature));
+     if(e.vaults){
+      for(const v of e.vaults)details.append(node('p',v.mint+' · '+v.amount_raw+' raw units'));
+      explorer(details,e.signature,e.observed);
+     }
+    }
+    for(const f of d.flows||[]){
+     details.append(node('p',f.source_owner+' → '+f.destination_owner+' · '+f.amount_raw+' raw units · Common ownership unverified'));
+     explorer(details,f.signature,new Date(f.timestamp*1000).toISOString());
+    }
+    if(d.flows_truncated)details.append(node('p','First 64 movements shown.'));
     if(!d.events.length)details.append(node('p','No verified liquidity event in this sample. Activity outside the sample is unknown.'));
     const history=root.RadarMintHistory(address);
     const owners=history?.holders.find(h=>h.slot===d.slot)?.owner_distribution?.owners||[];
@@ -128,7 +183,9 @@
      chainInfo.textContent=prefix+'Solana · '+d.count+' positive owners · Finalized slot '+d.slot+' · '+time(d.observed)+' · Supply '+d.supply+' raw'+
       (d.pool?' · Verified CPMM '+d.pool:' · Pool attribution unverified');
      await root.RadarMintLookup?.(address,'solana',true);
+     if(active())showMovements(d);
      if(active()&&!paused&&d.pool){
+      if(d.cached)void sample({...d,scheduled:true});
       activity.textContent=scheduled?'Server transaction check scheduled · Results pending.':'A bounded transaction sample will follow while this view remains open.';
       sampleTimer=setTimeout(()=>sample(d),scheduled?125000:65000);
      }

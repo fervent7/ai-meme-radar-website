@@ -16,10 +16,12 @@ async function fixture(t,billingEnv=env){
   if(u.pathname.startsWith('/v1/prices/'))body=Object.assign(price(u.pathname.split('/').at(-1)),state.priceOverride||{});
   else if(u.pathname==='/v1/checkout/sessions'){
    if(state.loseCheckoutReply)throw Error('Fixture checkout response lost');
-   body={id:['cs','test','fixture'].join('_'),livemode:false,url:'https://checkout.stripe.com/c/pay/fixture'};
+   const data=new URLSearchParams(init.body);
+   body={mode:'subscription',customer:data.get('customer'),client_reference_id:data.get('client_reference_id'),
+    metadata:{radar_checkout_intent:data.get('metadata[radar_checkout_intent]')},id:['cs','test','fixture'].join('_'),livemode:false,url:'https://checkout.stripe.com/c/pay/fixture',...state.checkoutOverride};
   }
   else if(u.pathname==='/v1/checkout/sessions/cs_test_fixture')body=state.session;
-  else if(u.pathname==='/v1/billing_portal/sessions')body={id:'bps_fixture',url:'https://billing.stripe.com/p/session/fixture'};
+  else if(u.pathname==='/v1/billing_portal/sessions')body={id:'bps_fixture',customer:new URLSearchParams(init.body).get('customer'),livemode:false,return_url:billingEnv.STRIPE_TEST_RETURN_ORIGIN+'/research.html',...state.portalOverride,url:'https://billing.stripe.com/p/session/fixture'};
   else if(u.pathname.startsWith('/v1/subscriptions/')){
    body=structuredClone(state.sub);
    const beforeReply=state.beforeSubscriptionReply;
@@ -513,4 +515,14 @@ test('signed plan transitions retain consumed quota across upgrade, downgrade, w
  assert.equal(await probe(),200);assert.equal(await probe(),429);
  await change('PROFESSIONAL',3900,'evt_nonDeveloper');
  assert.equal(await probe(),403);
+});
+test('a provider URL cannot override a sandbox customer or checkout intent mismatch',async t=>{
+ const f=await fixture(t);
+ f.state.portalOverride={customer:'cus_fixtureBob'};
+ f.state.checkoutOverride={metadata:{radar_checkout_intent:'wrong'}};
+ for(const [route,body] of [['portal',{}],['checkout',{plan:'pro'}]]){
+  f.state.now+=31;
+  const res=await fetch(f.origin+'/api/billing/'+route,{method:'POST',headers:f.headers,body:JSON.stringify(body)});
+  assert.equal(res.status,503);assert.equal((await res.json()).url,undefined);
+ }
 });

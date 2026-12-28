@@ -229,7 +229,12 @@ function createSandboxBilling({env,store,resolveUser,clock=()=>Math.floor(Date.n
    if(hold)return json(429,{status:hold});
    const task=(async()=>{
     let session;
-    if(url.pathname.endsWith('/portal'))session=await stripe.billingPortal.sessions.create({customer:cus,return_url:config.origin+'/research.html'},{idempotencyKey:key});
+    if(url.pathname.endsWith('/portal')){
+     const return_url=config.origin+'/research.html';
+     session=await stripe.billingPortal.sessions.create({customer:cus,return_url},{idempotencyKey:key});
+     if(session.livemode!==false||session.customer!==cus||session.return_url!==return_url||
+        !/^bps_[A-Za-z0-9]+$/.test(session.id||''))throw Error('PORTAL_SCOPE');
+    }
     else{
      const intent=store.intent(uid);
      if(intent&&intent.intent!==key)throw Error('CHECKOUT_INTENT_HELD');
@@ -239,7 +244,9 @@ function createSandboxBilling({env,store,resolveUser,clock=()=>Math.floor(Date.n
      store.reserveIntent(uid,key,plan,clock());
      const metadata={radar_user_id:uid,radar_checkout_intent:key};
      session=await stripe.checkout.sessions.create({ui_mode:'hosted_page',mode:'subscription',billing_address_collection:'auto',phone_number_collection:{enabled:false},automatic_tax:{enabled:false},allow_promotion_codes:false,payment_method_collection:'always',submit_type:'auto',name_collection:{individual:{enabled:true,optional:true}},origin_context:'web',integration_identifier:'hosted_web_0001',...(cus?{customer:cus}:{}),metadata:{radar_checkout_intent:key},client_reference_id:uid,subscription_data:{metadata},line_items:[{price:config.prices[plan],quantity:1}],success_url:config.origin+'/research.html?billing=returned',cancel_url:config.origin+'/research.html?billing=cancelled'},{idempotencyKey:key});
-     if(session.livemode!==false||!session.id?.startsWith('cs_'+'test_'))throw Error('TEST_SESSION_REQUIRED');
+     if(session.livemode!==false||session.mode!=='subscription'||session.client_reference_id!==uid||
+        (session.customer||null)!==(cus||null)||session.metadata?.radar_checkout_intent!==key||
+        !session.id?.startsWith('cs_'+'test_'))throw Error('TEST_SESSION_REQUIRED');
     }
     const dest=new URL(session.url),host=url.pathname.endsWith('/portal')?'billing.stripe.com':'checkout.stripe.com';
     if(dest.protocol!=='https:'||dest.hostname!==host||dest.username||dest.password||dest.port)throw Error('UNTRUSTED_STRIPE_URL');

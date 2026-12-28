@@ -68,6 +68,25 @@ function finalizedSummary(holders){
   developer:share(d.totals?.developer),supply:d.total_supply_raw,largest:share(d.owners[0]?.balance_raw),top:share(d.top_10_balance_raw),pool:share(d.totals?.liquidity_pool),
   unknown:share(d.totals?.unknown),ordinary:share(d.ordinary_top_raw),owners:d.owners.length};
 }
+function balanceChanges(holders){
+ const [a,b]=holders.filter(r=>r.verification==='VERIFIED'&&r.owner_distribution?.status==='SAVED_RECONCILED')
+  .sort((x,y)=>y.slot-x.slot);
+ if(!b||a.slot<=b.slot||!a.source||a.source!==b.source)return null;
+ const decode=r=>{
+  const d=r.owner_distribution;
+  const m=new Map(d.owners.map(o=>[o.owner,raw(o.balance_raw)]));
+  if(m.size!==d.owners.length||m.size!==r.holder_count||
+     [...m.values()].reduce((v,n)=>v+n,0n)!==raw(d.total_supply_raw))throw Error('UNRECONCILED');
+  return m;
+ };
+ const before=decode(b),after=decode(a),rows=[];
+ for(const address of new Set([...before.keys(),...after.keys()])){
+  const delta=(after.get(address)||0n)-(before.get(address)||0n);
+  if(delta)rows.push({address,delta,absolute:delta<0n?-delta:delta});
+ }
+ rows.sort((a,b)=>a.absolute===b.absolute?0:a.absolute>b.absolute?-1:1);
+ return {start:b.slot,end:a.slot,rows,supplyChange:raw(a.owner_distribution.total_supply_raw)-raw(b.owner_distribution.total_supply_raw)};
+}
 function summaryPanel(history){
  const s=finalizedSummary(history.holders);
  const panel=document.createElement('section');
@@ -201,5 +220,5 @@ function mount(container,history){
  jump.addEventListener('change',()=>{selected=Number(jump.value);page=Math.floor(selected/20);draw();body.querySelector('[data-owner-index="'+selected+'"]')?.focus();});
  previous.addEventListener('click',()=>{page--;selected=page*20;draw();});next.addEventListener('click',()=>{page++;selected=page*20;draw();});select.addEventListener('change',()=>{page=0;selected=0;draw();});container.append(host);draw();
 }
-const api={tokenUnits,outsidePool,outsideShare,utc,finalizedSummary,summaryPanel,ownerAddress,validateSnapshot,classifyDistribution,percent,walletShares,mount};if(typeof module==='object'&&module.exports)module.exports=api;else root.RadarHolderDistribution=api;
+const api={balanceChanges,tokenUnits,outsidePool,outsideShare,utc,finalizedSummary,summaryPanel,ownerAddress,validateSnapshot,classifyDistribution,percent,walletShares,mount};if(typeof module==='object'&&module.exports)module.exports=api;else root.RadarHolderDistribution=api;
 })(typeof window==='object'?window:globalThis);

@@ -58,3 +58,35 @@ test('scheduled refresh preserves read-only intent, coverage and rejects cross-s
  assert.equal(project(partial,q).distinct_accounts,5998);
  partial.index_stats.conflicts=3;assert.throws(()=>project(partial,q));
 });
+test('continued traversal beyond six pages keeps bounded batches and no holder claim',()=>{
+ const d={...body,status:'PARTIAL',coverage:{first_page:7,last_page:9,accounts_read:3000,next_page:10},
+ index_stats:{distinct_accounts:8912,duplicates:88,conflicts:1}};
+ assert.equal(project(d,q).more,true);
+ assert.equal(project(d,q).count,undefined);
+ d.coverage.last_page=10;
+ assert.throws(()=>project(d,q));
+});
+test('matched trade rows reconcile wallet cardinality independently from signatures',()=>{
+ const activity=target({...q,phase:'activity'});
+ const owner='11111111111111111111111111111111';
+ const trade={signature:'a'.repeat(88),slot:14,owner,direction:'BUY',token_amount_raw:'99',
+  quote_mint:owner,quote_amount_raw:'1',chain_time_utc:body.observed};
+ const d={...body,status:'SAMPLED',pool:'G1aTxqFyW17qnet9J4THEuziimELEvPgnibNurHd9PJo',
+  coverage:{matched:2,unresolved:0,sampled_buying_owners:1,sampled_selling_owners:0,complete:false,buyer_growth_verified:false,anchor_slot:15},
+  links:[],events:[],trades:[trade,{...trade,signature:'b'.repeat(88)}]};
+ const sample=project(d,activity);
+ assert.equal(sample.trades.length,2);assert.equal(sample.buyers,1);
+ d.coverage.sampled_buying_owners=2;assert.throws(()=>project(d,activity));
+ d.coverage.sampled_buying_owners=1;d.trades[1]=trade;assert.throws(()=>project(d,activity));
+});
+test('balance movement includes entries and exits and rejects supply mismatches',()=>{
+ const {balanceChanges}=require('./holder-distribution.js');
+ const row=(slot,owner)=>({verification:'VERIFIED',slot,source:'fixture',holder_count:1,
+  owner_distribution:{status:'SAVED_RECONCILED',owners:[{owner,balance_raw:'9007199254740993'}],total_supply_raw:'9007199254740993'}});
+ const history=[row(4,'a'),row(8,'b')];
+ const change=balanceChanges(history);
+ assert.equal(change.supplyChange,0n);
+ assert.equal(change.rows[0].delta,-9007199254740993n);
+ assert.equal(change.rows[1].delta,9007199254740993n);
+ history[0].owner_distribution.total_supply_raw='4';assert.throws(()=>balanceChanges(history));
+});

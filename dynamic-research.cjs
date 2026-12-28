@@ -11,6 +11,20 @@ function target(data){
     (pool!==undefined&&(chain==='solana'||typeof pool!=='string'||!M.valid(chain,pool))))throw Error('TARGET');
  return {chain,...(phase?{phase}:{}),address:chain==='solana'?address:address.toLowerCase(),...(pool?{pool:pool.toLowerCase()}:{})};
 }
+const raw=v=>typeof v==='string'&&/^\d{1,20}$/.test(v)&&BigInt(v)<2n**64n;
+function vaultPair(rows,mint,balances){
+ if(!Array.isArray(rows)||rows.length!==2||rows[0].address===rows[1].address||
+    rows[0].mint===rows[1].mint||!rows.some(r=>r.mint===mint))throw Error('PAIR');
+ return rows.map(({address,mint,decimals,reserve_raw,amount_raw})=>{
+  if(!ownerAddress(address)||!ownerAddress(mint))throw Error('VAULT');
+  if(!balances){
+   if(!raw(amount_raw)||!BigInt(amount_raw))throw Error('AMOUNT');
+   return {address,mint,amount_raw};
+  }
+  if(!integer(decimals)||decimals>255||!raw(reserve_raw))throw Error('RESERVE');
+  return {address,mint,decimals,reserve_raw};
+ });
+}
 function project(d,q){
  if(d.chain!==q.chain||d.address!==q.address||d.transaction_authorized!==false||d.notification_enabled!==false||
     d.security_clearance!==false||d.pvi_status!=='NOT_ISSUED')throw Error('SCOPE');
@@ -19,12 +33,12 @@ function project(d,q){
  if(['activity','latest_activity'].includes(q.phase)&&d.status!=='SAMPLED')throw Error('ACTIVITY');
  if(d.status==='PARTIAL'&&q.chain==='solana'){
   const {first_page:a,last_page:b,accounts_read:n,next_page:c}=d.coverage;
-  if(![a,b,n].every(integer)||a<1||b<a||b>6||b-a>2||n>1000*(b-a+1)||(c!==null&&(c!==b+1||c>6)))throw Error('COVERAGE');
+  if(![a,b,n].every(integer)||a<1||b<a||b-a>2||n>1000*(b-a+1)||(c!==null&&(!integer(c)||c!==b+1)))throw Error('COVERAGE');
   const missing=d.coverage.missing_amount;
   if(missing!==undefined&&(!integer(missing)||missing>n))throw Error('MISSING_AMOUNTS');
   if(d.index_stats){
    const {distinct_accounts,duplicates,conflicts}=d.index_stats;
-   if(![distinct_accounts,duplicates,conflicts].every(integer)||distinct_accounts+duplicates>6000||
+   if(![distinct_accounts,duplicates,conflicts].every(integer)||distinct_accounts+duplicates>1000*b||
       distinct_accounts+duplicates<n||conflicts>distinct_accounts||conflicts>duplicates)throw Error('INDEX_SCOPE');
    Object.assign(result,{distinct_accounts,duplicates,conflicts});
   }
@@ -43,10 +57,41 @@ function project(d,q){
     throw Error('SAMPLE');
   const signature=s=>typeof s==='string'&&/^[1-9A-HJ-NP-Za-km-z]{64,88}$/.test(s);
   const seen=new Set();
-  const events=d.events.map(({signature:s,kind,slot})=>{
+  const anchored=(slot,stamp)=>integer(slot)&&slot>0&&slot<=d.slot&&typeof stamp==='string'&&
+   /(Z|\+00:00)$/.test(stamp)&&Date.parse(stamp)<=Date.parse(d.observed);
+  const events=d.events.map(({signature:s,kind,slot,observed,owner,vaults})=>{
    if(!signature(s)||seen.has(s)||!['DEPOSIT','WITHDRAW'].includes(kind)||!integer(slot)||slot<1||slot>d.slot)throw Error('EVENT');
-   seen.add(s);return {signature:s,kind,slot};
+   seen.add(s);
+   if(vaults===undefined)return {signature:s,kind,slot};
+   if(!anchored(slot,observed)||!ownerAddress(owner))throw Error('LIQUIDITY');
+   return {signature:s,kind,slot,observed,owner,vaults:vaultPair(vaults,q.address,false)};
   });
+  if(d.trades!==undefined){
+   if(!Array.isArray(d.trades)||d.trades.length!==c.matched)throw Error('TRADES');
+   result.trades=d.trades.map(({signature:s,owner,direction,slot,chain_time_utc,token_amount_raw,quote_mint,quote_amount_raw})=>{
+    if(!signature(s)||seen.has(s)||!anchored(slot,chain_time_utc)||!ownerAddress(owner)||
+       !['BUY','SELL'].includes(direction)||!ownerAddress(quote_mint)||quote_mint===q.address||
+       ![token_amount_raw,quote_amount_raw].every(v=>raw(v)&&BigInt(v)>0n))throw Error('TRADE');
+    seen.add(s);
+    return {signature:s,owner,direction,slot,chain_time_utc,token_amount_raw,quote_mint,quote_amount_raw};
+   });
+   const distinct=side=>new Set(result.trades.filter(t=>t.direction===side).map(t=>t.owner)).size;
+   if(distinct('BUY')!==c.sampled_buying_owners||distinct('SELL')!==c.sampled_selling_owners)throw Error('OWNERS');
+  }
+  if(d.flows!==undefined){
+   if(!Array.isArray(d.flows)||d.flows.length>64)throw Error('FLOWS');
+   const keys=new Set();
+   result.flows=d.flows.map(({signature:s,source_owner,destination_owner,slot,timestamp,amount_raw,outer_index,inner_index})=>{
+    const key=[s,outer_index,inner_index].join(':');
+    if(!signature(s)||keys.has(key)||!integer(timestamp)||!timestamp||timestamp*1000>Date.parse(d.observed)||
+       !integer(slot)||slot<1||slot>d.slot||!integer(outer_index)||(inner_index!==null&&!integer(inner_index))||
+       !ownerAddress(source_owner)||!ownerAddress(destination_owner)||source_owner===destination_owner||
+       !raw(amount_raw)||!BigInt(amount_raw))throw Error('FLOW');
+    keys.add(key);
+    return {signature:s,source_owner,destination_owner,slot,timestamp,amount_raw};
+   });
+   result.flows_truncated=d.flows_truncated===true;
+  }
   const links=d.links.map(({members,reference,balance_raw})=>{
    if(!Array.isArray(members)||members.length!==2||members[0]===members[1]||!members.every(ownerAddress)||
       !signature(reference)||typeof balance_raw!=='string'||!/^\d{1,20}$/.test(balance_raw)||
@@ -58,6 +103,17 @@ function project(d,q){
  }
  if(q.chain==='solana'&&d.status==='FINALIZED'&&integer(d.slot)&&d.slot>0&&integer(d.count)&&d.count>0&&d.count<=2000&&
     BigInt(d.supply)>0n&&BigInt(d.supply)<2n**64n&&(!d.pool||ownerAddress(d.pool))){
+  if(d.reserves&&d.pool){
+   const {current,previous,previous_time,previous_slot}=d.reserves;
+   result.vaults=vaultPair(current,q.address,true);
+   if(previous){
+    const old=vaultPair(previous,q.address,true);
+    if(!integer(previous_slot)||previous_slot<=0||previous_slot>=d.slot||
+       !/(Z|\+00:00)$/.test(previous_time)||!(Date.parse(previous_time)<=Date.parse(d.observed))||
+       old.some((v,i)=>['address','mint','decimals'].some(k=>v[k]!==result.vaults[i][k])))throw Error('HISTORY');
+    result.prior={vaults:old,slot:previous_slot,observed:previous_time};
+   }
+  }
   return {...result,slot:d.slot,count:d.count,pool:d.pool||null};
  }
  if(q.chain!=='solana'&&d.status==='CONTRACT'&&integer(d.block)&&/^0x[0-9a-f]{64}$/i.test(d.block_hash)&&
