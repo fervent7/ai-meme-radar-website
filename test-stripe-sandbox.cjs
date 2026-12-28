@@ -484,3 +484,33 @@ test('sandbox annual and monthly starter caps persist through restart',async t=>
   assert.equal((await hit()).status,429);
  }
 });
+
+test('signed plan transitions retain consumed quota across upgrade, downgrade, webhook replay and restart',async t=>{
+ const env={...proposedEnv(),RADAR_TEST_DEVELOPER_REQUESTS_PER_MINUTE:'4',
+  RADAR_TEST_DEVELOPER_STARTER_REQUESTS_PER_MINUTE:'1',RADAR_TEST_DEVELOPER_PRO_REQUESTS_PER_MINUTE:'3'};
+ const f=await fixture(t,env);
+ f.state.now+=60-f.state.now%60;
+ async function change(tier,amount,id){
+  const pid=env['STRIPE_TEST_PRICE_'+tier+'_MONTHLY'];
+  f.state.sub.items.data[0].price={...price(pid),currency:'usd',unit_amount:amount};
+  f.state.now++;
+  const event=()=>f.event(id,'customer.subscription.updated');
+  assert.equal((await event()).status,200);
+  assert.equal((await event()).status,200);
+  assert.equal(f.store.access('alice',f.state.now),tier.toLowerCase()+'_monthly');
+ }
+ await change('DEVELOPER_STARTER',4900,'evt_initial');
+ const {key}=await (await fetch(f.origin+'/api/billing/developer-keys',{method:'POST',headers:f.headers,body:JSON.stringify({action:'create'})})).json();
+ const probe=async()=> (await fetch(f.origin+'/api/billing/developer-probe',{headers:{authorization:f.headers.authorization,'x-radar-developer-key':key}})).status;
+ assert.equal(await probe(),200);assert.equal(await probe(),429);
+ await change('DEVELOPER_PRO',9900,'evt_upgrade');
+ f.restart();
+ assert.equal(await probe(),200);assert.equal(await probe(),200);assert.equal(await probe(),429);
+ await change('DEVELOPER_STARTER',4900,'evt_downgrade');
+ f.restart();
+ assert.equal(await probe(),429);
+ f.state.now+=60;
+ assert.equal(await probe(),200);assert.equal(await probe(),429);
+ await change('PROFESSIONAL',3900,'evt_nonDeveloper');
+ assert.equal(await probe(),403);
+});

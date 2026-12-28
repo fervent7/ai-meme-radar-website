@@ -109,7 +109,7 @@
     return movement;
   }
 
-  function selectedPassport(history, identity, {pvi=false} = {}) {
+  function selectedPassport(history, identity, {pvi=false,report=null} = {}) {
     const section=create('section');section.className='selected-passport';
     section.setAttribute('data-research-views','passport');
     section.setAttribute('aria-label',pvi?'Selected PVI evidence inputs':'Selected token passport evidence');
@@ -155,6 +155,14 @@
         if(buys.length)sourceDetails.append(create('p',new Set(buys.map(x=>x.initiating_signer)).size+' historical BUY signers in incomplete saved swaps.'));
         sourceDetails.append(create('p','Verified five-minute buyer coverage and buyer growth unavailable. Trade counts cannot identify distinct wallets.'));
       }else{
+        if(report&&report.identity.chain===identity.chain&&report.identity.token===identity.token&&report.identity.pool===identity.pool&&Number.isFinite(report.market[name])){
+          const stamp=Date.parse(report.observed_at_utc);
+          const fresh=Date.now()>=stamp&&Date.now()-stamp<120000;
+          sourceDetails.append(create('strong',(fresh?'Provider report':'Historical provider report')+' · '+(name.endsWith('_usd')?formatUsd(report.market[name]):String(report.market[name]))),
+           create('p',report.source+' · '+report.observed_at_utc+' · Not a verified blockchain measurement.'));
+          if(name==='liquidity_usd')sourceDetails.append(create('p','Reported liquidity changes cannot classify deposits or withdrawals.'));
+          return;
+        }
         const sample=observations.find(x=>x.market_source==='DexScreener token-pairs API'&&Number.isFinite(x[name]));
         sourceDetails.append(create('strong',sample?'Historical · REPORTED · '+(name.endsWith('_usd')?formatUsd(sample[name]):String(sample[name])):'Historical value unavailable'));
         if(sample)sourceDetails.append(create('p',sample.observed_at_utc+' · '+sample.market_source));
@@ -176,6 +184,10 @@
         if(deadlines.length)setTimeout(expire,Math.min(...deadlines)-now+1);
       }
       schedule();
+    }
+    if(report){
+      const remaining=Date.parse(report.observed_at_utc)+120000-Date.now();
+      if(remaining>0)setTimeout(()=>{if(section.isConnected)inspect(active);},remaining+1);
     }
     section.bindEvidence=(summary,chain)=>{ledger=summary;chainEvidence=chain;inspect(active);};
     inspect(0);
@@ -869,5 +881,9 @@
     if(auto)button.click();
   }
 
-  window.RadarCachedHistory = { mount };
+  window.RadarCachedHistory = { mount, demandPassport(identity,summary,report){
+    const dossier=selectedPassport({observations:[]},identity,{report});
+    dossier.bindEvidence(summary,null);
+    return dossier;
+  } };
 })();

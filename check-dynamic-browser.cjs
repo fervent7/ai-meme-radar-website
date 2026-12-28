@@ -1,0 +1,30 @@
+'use strict';
+// Local fixtures only. Provider acceptance uses the separately gated TEST probe.
+const mod=n=>require('./'+n);
+const mint='So11111111111111111111111111111111111111112';
+const s=mod('website-test-server.cjs').testServer({password:'fixture',radarKey:'other',dynamic:true,
+ publicMarketGateway:(req,res,url,json)=>json(200,{identity:{chain:'solana',token:mint,pool:'fixture'},token:{name:'Example',symbol:'S'},source:'fixture',observed_at_utc:new Date().toISOString(),market:{liquidity_usd:88},status:'OBSERVED'}),
+ request:async(url,o)=>String(url).includes('intelligence')?Response.json({...JSON.parse(o.body),status:'PARTIAL',coverage:{first_page:1,last_page:3,accounts_read:3000,next_page:4},pvi_status:'NOT_ISSUED',transaction_authorized:false,notification_enabled:false,security_clearance:false}):Response.json({status:'UNAVAILABLE'},{status:503})});
+s.listen(0,'127.0.0.1',async()=>{
+ const b=await mod('node_modules/playwright-core').chromium.launch({executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE||'/usr/bin/chromium'});
+ try{
+ for(const width of [390,1440]){
+ const page=await b.newPage({viewport:{width,height:900},httpCredentials:{username:'reviewer',password:'fixture'}});
+ page.setDefaultTimeout(7500);
+ page.on('pageerror',e=>{console.error(e.message.slice(0,100));process.exitCode=1;});
+ for(const view of ['terminal','passport','holders','wallet','risk','liquidity']){
+ await page.goto('http://127.0.0.1:'+s.address().port+'/frontend-v4-review/pages/'+view+'.html');
+ await page.fill('#address',mint);
+ await page.locator('#dynamicResearch [data-state=PARTIAL]').waitFor();
+ if(['terminal','passport'].includes(view)){
+ await page.locator('#dynamicResearch .selected-passport').waitFor({state:'attached'});
+ if(await page.locator('#dynamicResearch .selected-passport [data-metric]').count()!==7)throw Error('metric count');
+ if(!(await page.locator('#dynamicResearch .passport-reading').textContent()).includes('88'))throw Error('report');
+ }
+ if(!await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))throw Error(view+' overflows at '+width);
+ console.log('Fixture passed',view,width);
+ }
+ await page.close();
+ }
+ }finally{await b.close();s.close();}
+});

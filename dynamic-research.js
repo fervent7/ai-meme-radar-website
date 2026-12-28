@@ -11,10 +11,12 @@
  for(const [key,name] of [['','Choose a network'],['ethereum','Ethereum'],['bsc','BNB Chain'],['base','Base']]){
   const option=node('option',name);option.value=key;choose.append(option);
  }
+ const passport=node('div');
+ passport.className='dynamic-passport';
  const activity=node('div');
  activity.id='dynamicActivity';
  const pause=node('button','Pause observations');pause.type='button';pause.className='btn';
- box.append(title,market,choose,chainInfo,activity,progress,pause);form.after(box);
+ box.append(title,market,choose,chainInfo,passport,activity,progress,pause);form.after(box);
  const legacy=doc.getElementById('scanToken');
  const scan=node('button','Research token');
  if(legacy){
@@ -43,7 +45,7 @@
   const network=sol?'solana':choose.value||'auto';
   const key=network+':'+address;
   if(last===key&&control&&!control.signal.aborted&&!manual)return;
-  cancel();last=key;activity.replaceChildren();delete activity.dataset.state;delete chainInfo.dataset.state;
+  cancel();last=key;passport.replaceChildren();activity.replaceChildren();delete activity.dataset.state;delete chainInfo.dataset.state;
   const n=epoch,active=()=>n===epoch&&field.value.trim()===address;
   const signal=(control=new AbortController()).signal;
   box.hidden=false;choose.hidden=network!=='auto'&&!choose.value;pause.hidden=paused;
@@ -103,12 +105,12 @@
    }catch{if(active())chainInfo.textContent='On-chain refresh unavailable. Saved observations retain their original timestamps.';}
   }
   const parallel=sol?collect('solana'):null;
-  let found;
+  let found,report;
   try{
    const r=await fetch('/api/public/market?'+new URLSearchParams({chain:network,address}),{headers:{'X-Radar-Public-Market':'1'},cache:'no-store',signal});
    const d=await r.json();if(!active())return;
    if(!r.ok||d.status!=='OBSERVED'||!M.same(d.identity.chain,d.identity.token,address))throw Error();
-   found=d.identity;
+   found=d.identity;report=d;
    if(!sol&&legacy)doc.getElementById('freshScanChain').value=found.chain;
    title.textContent=d.token.name+' · '+d.token.symbol+' · '+found.chain;
    market.textContent='Provider-reported primary pool '+found.pool+' · '+d.source+' · '+time(d.observed_at_utc)+
@@ -121,7 +123,21 @@
   else{
    choose.hidden=false;chainInfo.textContent='Network unresolved. Choose a blockchain to check the contract independently.';return;
   }
-  if(!active()||paused||round>=2)return;
+  if(!active())return;
+  const scope=doc.getElementById('savedHistoryResults')?.dataset.researchScope;
+  if((scope==='passport'||legacy)&&root.RadarCachedHistory?.demandPassport){
+   const history=sol&&root.RadarMintHistory?.(address);
+   const summary=history?D.finalizedSummary(history.holders):null;
+   const identity=found||{chain:network,token:address,pool:'unavailable'};
+   const panel=root.RadarCachedHistory.demandPassport(identity,summary,report);
+   if(scope==='passport')passport.append(panel);
+   else{
+    const compact=node('details');
+    compact.append(node('summary','Living Token Passport · Evidence details'),panel);
+    passport.append(compact);
+   }
+  }
+  if(paused||round>=2)return;
   progress.textContent='Partial evidence · PVI not issued · Next observation in five minutes while visible ('+(2-round)+' remaining)';
   function follow(){
    if(!active()||paused)return;

@@ -67,14 +67,18 @@ async function run(server,e){
    !/^[0-9a-f]{40}$/.test(e.RENDER_GIT_COMMIT)||e.DYNAMIC_TEST_REVISION!==e.RENDER_GIT_COMMIT||
    !(remaining>0&&remaining<1800))return;
  const inputs=(e.DYNAMIC_TEST_INPUTS||'').split(',').map(p=>p.split(':'));
- if(inputs.length>2||inputs.some(p=>p.length!==2||!['solana','ethereum','base','bsc'].includes(p[0])||!M.valid(...p)))return;
+ if(inputs.length>3||inputs.some(p=>p.length!==2||!['solana','ethereum','base','bsc'].includes(p[0])||!M.valid(...p)))return;
  let browser;
  try{
   const chromium=(await import('@sparticuz/chromium')).default;
   chromium.setGraphicsMode=false;
   browser=await require('playwright-core').chromium.launch({executablePath:await chromium.executablePath(),
    args:chromium.args.filter(a=>a!=='--single-process'),env:{HOME:'/tmp',PATH:e.PATH,LD_LIBRARY_PATH:e.LD_LIBRARY_PATH||''}});
-  await Promise.all(inputs.map(input=>exercise(browser,'http://127.0.0.1:'+server.address().port,e.RADAR_WEBSITE_TEST_PASSWORD,[input],true)));
+  await Promise.all(inputs.map(async(input,i)=>{
+   if(i===2)await new Promise(resolve=>setTimeout(resolve,90000));
+   if(Number(e.DYNAMIC_TEST_UNTIL)>Date.now()/1000)
+    await exercise(browser,'http://127.0.0.1:'+server.address().port,e.RADAR_WEBSITE_TEST_PASSWORD,[input],true);
+  }));
  }finally{await browser?.close();}
 }
 module.exports={run,exercise};
