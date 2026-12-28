@@ -15,6 +15,7 @@ const {createPublicMarketGateway}=require('./public-market-gateway.cjs');
 const {createDeveloperMarket}=require('./developer-market.cjs');
 
 const ASSETS = new Map([
+  ['/dynamic-research.js','dynamic-research.js'],
   ['/scanner-review/index.html','scanner-review/index.html'],
   ['/scanner-review/styles.css','scanner-review/styles.css'],
   ['/scanner-review/app.js','scanner-review/app.js'],
@@ -86,9 +87,10 @@ const TEST_HEADERS = {
   'Referrer-Policy': 'no-referrer'
 };
 
-function testServer({ password, radarKey, request, revision, billing=null, historyCacheMs=3000, publicMarketGateway=null }) {
+function testServer({ password, radarKey, request, revision, billing=null, historyCacheMs=3000, dynamic=false, publicMarketGateway=null }) {
   if (!password || !radarKey || password === radarKey) throw Error('Set distinct website and Radar test credentials');
   const loadSnapshot = createSnapshotLoader({ request });
+  const intelligence=dynamic?require('./dynamic-research.cjs').createDynamic(radarKey,request):null;
   const scanToken = createTokenScan({key:radarKey,request});
   const developerMarket=createDeveloperMarket({billing,gateway:publicMarketGateway});
   const rulePreview=createRulePreview({key:radarKey,request});
@@ -146,6 +148,7 @@ function testServer({ password, radarKey, request, revision, billing=null, histo
       // Remains behind TEST reviewer auth; never exposes the engine key to browsers.
       if(url.pathname==='/api/billing/developer-market')return developerMarket(req,res,url,json);
       if(url.pathname==='/api/public/market')return publicMarketGateway?publicMarketGateway(req,res,url,json):json(503,{status:'MARKET_UNAVAILABLE'});
+      if(url.pathname==='/api/radar/intelligence'&&intelligence)return intelligence(req,res,url,json);
       if(url.pathname==='/api/radar/token-scan')return scanToken(req,res,url,json);
       if(url.pathname==='/api/radar/rules/evaluate')return rulePreview(req,res,url,json);
       if(url.pathname.startsWith('/api/billing/'))return billing?billing.handle(req,res,url,json):json(503,{status:'SANDBOX_ACCOUNT_ADAPTER_UNAVAILABLE',access_granted:false});
@@ -188,6 +191,8 @@ function testServer({ password, radarKey, request, revision, billing=null, histo
       const file = ASSETS.get(url.pathname);
       if (!file) return json(404, { status: 'NOT_FOUND' });
       let body = await readFile(join(__dirname, file));
+      if(dynamic&&/^frontend-v4-review\/pages\/(terminal|wallet|holders|liquidity|risk|passport)\.html$/.test(file))
+        body=body.toString().replace('</body>','<script defer src="/dynamic-research.js"></script></body>');
       if (file === 'config.js') {
         body = body + '\nwindow.RADAR_CACHED_HISTORY_ENABLED = true;\nwindow.RADAR_READONLY_SNAPSHOT_ENABLED = true;\nwindow.RADAR_ACCOUNT_REVIEW_ENABLED = '+String(billing!==null)+';\n';
       }
@@ -211,6 +216,7 @@ if (require.main === module) {
     publicMarketGateway=createPublicMarketGateway({endpoint:process.env.RADAR_PUBLIC_MARKET_ENDPOINT,key});
   }
   const server = testServer({
+    dynamic:process.env.RADAR_DYNAMIC_RESEARCH==='1'&&process.env.RENDER_SERVICE_NAME==='ai-meme-radar-research-gateway-test',
     publicMarketGateway,
     password: process.env.RADAR_WEBSITE_TEST_PASSWORD,
     radarKey: process.env.RADAR_TEST_ACCESS_KEY,
@@ -219,6 +225,7 @@ if (require.main === module) {
   server.listen(Number(process.env.PORT) || 10000, '0.0.0.0',()=>{
     require('./holder-acceptance.cjs').run(server,process.env);
     require('./scanner-acceptance.cjs').run(server,process.env).catch(()=>console.warn('SCANNER_TEST HELD'));
+    require('./dynamic-acceptance.cjs').run(server,process.env).catch(()=>console.warn('DYNAMIC_TEST failed'));
     if(process.env.RENDER_SERVICE_NAME==='ai-meme-radar-website-review-test'){
       require('./release-review.cjs').probe(server,process.env.RENDER_GIT_COMMIT,process.env.RADAR_WEBSITE_TEST_PASSWORD)
         .catch(()=>console.warn('RELEASE_REVIEW_HELD'));

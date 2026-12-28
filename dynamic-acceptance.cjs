@@ -1,0 +1,61 @@
+'use strict';
+// Temporary browser inputs only. They are never used by the research services.
+const M=require('./unified-search.js');
+async function exercise(browser,origin,password,inputs){
+ const ctx=await browser.newContext({httpCredentials:{origin,username:'reviewer',password}});
+ try{
+  await ctx.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+  for(const [chain,address] of inputs){
+   let stage='open';
+   const page=await ctx.newPage();
+   try{
+    await page.goto(origin+'/frontend-v4-review/pages/terminal.html');
+    stage='address';
+    const requests=[];
+    page.on('response',r=>{if(r.url()===origin+'/api/radar/intelligence'&&r.status()!==401)requests.push(r);});
+    await page.locator('#address').fill(address);
+    stage='automatic';
+    await page.locator('#dynamicResearch [data-state]').or(page.getByText('Network unresolved.',{exact:false})).first().waitFor({state:'visible',timeout:85000});
+    if(!requests.length&&chain!=='solana'){
+     stage='ambiguity';
+     await page.locator('#dynamicResearch select').selectOption(chain);
+     await page.waitForSelector('#dynamicResearch [data-state]',{timeout:85000});
+    }
+    const result=await requests[0].json();
+    if(result.chain!==chain||!M.same(chain,address,result.address))throw Error();
+    const box=page.locator('#dynamicResearch');
+    const text=await box.innerText();
+    if(!await box.isVisible())throw Error();
+    console.info('DYNAMIC_TEST result',chain,address,result.status,result.slot||result.block||'-',result.count??'-',result.cached?'cache':'request',result.accounts??'-');
+    if(result.status==='FINALIZED'){
+     stage='holders';
+     if(!text.includes(String(result.slot)))throw Error();
+     await page.locator('#mintLedger .finalized-holders').waitFor({state:'attached',timeout:24000});
+     const summary=await page.evaluate(m=>window.RadarHolderDistribution.finalizedSummary(window.RadarMintHistory(m).holders),address);
+     if(summary.slot!==result.slot||summary.owners!==result.count||summary.supply!==result.supply)throw Error();
+     console.info('DYNAMIC_TEST reconciled',summary.slot,summary.count,summary.top,summary.pool||'unverified',summary.blockTime);
+    }else if(result.status==='CONTRACT'&&text.includes(result.supply)&&text.includes(String(result.block))){
+     console.info('DYNAMIC_TEST contract',chain,result.block,result.decimals,result.source,result.observed);
+    }
+   }catch{console.warn('DYNAMIC_TEST held',chain,stage);}
+   finally{await page.close();}
+  }
+ }finally{await ctx.close();}
+}
+async function run(server,e){
+ const remaining=Number(e.DYNAMIC_TEST_UNTIL)-Date.now()/1000;
+ if(e.RENDER_SERVICE_NAME!=='ai-meme-radar-research-gateway-test'||e.RADAR_DYNAMIC_RESEARCH!=='1'||
+   !/^[0-9a-f]{40}$/.test(e.RENDER_GIT_COMMIT)||e.DYNAMIC_TEST_REVISION!==e.RENDER_GIT_COMMIT||
+   !(remaining>0&&remaining<1800))return;
+ const inputs=(e.DYNAMIC_TEST_INPUTS||'').split(',').map(p=>p.split(':'));
+ if(inputs.length>2||inputs.some(p=>p.length!==2||!['solana','ethereum','base','bsc'].includes(p[0])||!M.valid(...p)))return;
+ let browser;
+ try{
+  const chromium=(await import('@sparticuz/chromium')).default;
+  chromium.setGraphicsMode=false;
+  browser=await require('playwright-core').chromium.launch({executablePath:await chromium.executablePath(),
+   args:chromium.args.filter(a=>a!=='--single-process'),env:{HOME:'/tmp',PATH:e.PATH,LD_LIBRARY_PATH:e.LD_LIBRARY_PATH||''}});
+  await exercise(browser,'http://127.0.0.1:'+server.address().port,e.RADAR_WEBSITE_TEST_PASSWORD,inputs);
+ }finally{await browser?.close();}
+}
+module.exports={run,exercise};

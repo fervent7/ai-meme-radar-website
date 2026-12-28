@@ -9,7 +9,7 @@ function ownerAddress(value){
 function raw(value){if(typeof value!=='string'||!/^\d{1,20}$/.test(value)||BigInt(value)>0xffffffffffffffffn)throw Error('INVALID_DISTRIBUTION_AMOUNT');return BigInt(value);}
 function validateSnapshot(snapshot,supplyRaw,count,topRaw){
  if(snapshot==null)return {status:'UNAVAILABLE',reason:'Legacy record or owner set exceeds the bounded distribution contract.'};
- if(snapshot.schema_version!==1||snapshot.encoding!=='u64-decimal-strings-v1'||!Array.isArray(snapshot.balances)||snapshot.balances.length<1||snapshot.balances.length>256||snapshot.balances.length!==count)throw Error('INVALID_DISTRIBUTION_SCOPE');
+ if(![1,2].includes(snapshot.schema_version)||snapshot.encoding!=='u64-decimal-strings-v1'||!Array.isArray(snapshot.balances)||snapshot.balances.length<1||snapshot.balances.length>(snapshot.schema_version===2?2000:256)||snapshot.balances.length!==count)throw Error('INVALID_DISTRIBUTION_SCOPE');
  const supply=raw(supplyRaw),top=raw(topRaw),seen=new Set();let sum=0n;
  const owners=snapshot.balances.map(row=>{if(!ownerAddress(row?.owner)||seen.has(row.owner))throw Error('INVALID_DISTRIBUTION_OWNER');seen.add(row.owner);const amount=raw(row.balance_raw);if(amount<=0n)throw Error('INVALID_DISTRIBUTION_BALANCE');sum+=amount;return {owner:row.owner,balance_raw:row.balance_raw};}).sort((a,b)=>{const x=raw(a.balance_raw),y=raw(b.balance_raw);return x>y?-1:x<y?1:a.owner<b.owner?-1:a.owner>b.owner?1:0;});
  if(supply<=0n||sum!==supply||owners.slice(0,10).reduce((n,x)=>n+raw(x.balance_raw),0n)!==top)throw Error('DISTRIBUTION_RECONCILIATION_FAILED');
@@ -33,7 +33,7 @@ function classifyDistribution(data,proof,slot){
       r.references.some(x=>typeof x!=='string'||!x.trim()||x.length>200)))invalid();
   let sum=0n;
   const accounts=r.accounts.map(a=>{
-   if(!ownerAddress(a.account)||seen.has(a.account)||seen.size>=1000||raw(a.balance_raw)<=0n)invalid();
+   if(!ownerAddress(a.account)||seen.has(a.account)||seen.size>=2000||raw(a.balance_raw)<=0n)invalid();
    seen.add(a.account);sum+=raw(a.balance_raw);
    return {account:a.account,balance_raw:a.balance_raw};
   });

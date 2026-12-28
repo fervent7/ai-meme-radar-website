@@ -93,11 +93,11 @@
   clearLedger();
   const D=root.RadarHolderDistribution;
   if(!root.RADAR_CACHED_HISTORY_ENABLED||!D?.ownerAddress(address)||(chain&&chain!=='solana')||
-     host.dataset?.researchScope==='monitor'||(savedView&&!['passport','risk'].includes(savedView)))return;
+     host.dataset?.researchScope==='monitor'||(savedView&&!['passport','risk','liquidity'].includes(savedView)))return;
   const control=ledger=new AbortController();
   control.address=address;
   const box=element('section');box.id='mintLedger';
-  box.setAttribute('data-research-views','overview holders wallet-dna passport risk');
+  box.setAttribute('data-research-views','overview holders wallet-dna passport risk liquidity');
   const message=element('p','Reading finalized mint evidence…');
   box.append(element('h3','Holder intelligence · Solana'),element('p',address),
    element('p','Research executed · '+D.utc(new Date())),message);

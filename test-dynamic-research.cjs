@@ -1,0 +1,29 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const {target,project}=require('./dynamic-research.cjs');
+const q={chain:'solana',address:'So11111111111111111111111111111111111111112'};
+const body={...q,status:'FINALIZED',slot:15,supply:'12000000000000000000',count:1100,
+ observed:'2026-01-01T10:00:00Z',security_clearance:false,pvi_status:'NOT_ISSUED',transaction_authorized:false,notification_enabled:false};
+test('dynamic gateway binds slot, safety and exact mint without exporting private fields',()=>{
+ assert.deepEqual(target(q),q);
+ const out=project({...body,private_pages:[{}]},q);
+ assert.equal(out.count,1100);assert.equal(out.supply,body.supply);assert.equal(out.private_pages,undefined);
+ for(const patch of [{slot:0},{address:'other'},{pvi_status:'ISSUED'},{transaction_authorized:true},{count:2001},{supply:1},{observed:'future'}])
+  assert.throws(()=>project({...body,...patch},q));
+ for(const patch of [{url:'https://example.net'},{chain:'polygon'},{pool:q.address},{address:'bad'}])assert.throws(()=>target({...q,...patch}));
+});
+test('partial pages are never promoted to token counts',()=>{
+ const partial={...body,status:'PARTIAL',coverage:{first_page:1,last_page:3,accounts_read:3000,next_page:4}};
+ const out=project(partial,q);
+ assert.equal(out.count,undefined);assert.equal(out.more,true);
+ assert.throws(()=>project({...partial,coverage:{...partial.coverage,next_page:2}},q));
+});
+test('EVM event projection rejects repeated indices and does not substitute other pools',()=>{
+ const evm=target({chain:'base',address:'0x'+'aa'.repeat(20),pool:'0x'+'bb'.repeat(20)});
+ const event={transaction_hash:'0x'+'cc'.repeat(32),log_index:1,kind:'DEPOSIT'};
+ const sample={...body,...evm,block:3,block_hash:event.transaction_hash,decimals:6,status:'CONTRACT',source:'fixture',
+  reserves:{block_number:3,protocol:'uniswap-v2',token0_address:evm.address},liquidity:{block_number:3,events:[event]}};
+ assert.equal(project(sample,evm).DEPOSIT,1);
+ assert.equal(project(sample,{...evm,pool:evm.address}).DEPOSIT,undefined);
+ sample.liquidity.events.push(event);assert.throws(()=>project(sample,evm));
+});
