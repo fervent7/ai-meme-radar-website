@@ -45,3 +45,13 @@ test('partial coverage exposes missing amounts without leaking page contents or 
  assert.equal(out.missing,19);assert.equal(out.count,undefined);assert.equal(out.private_pages,undefined);
  data.coverage.missing_amount=3001;assert.throws(()=>project(data,q));
 });
+test('scheduled refresh preserves read-only intent, coverage and rejects cross-scope phases',()=>{
+ assert.equal(target({...q,phase:'latest'}).phase,'latest');
+ assert.equal(target({...q,phase:'latest_activity'}).phase,'latest_activity');
+ assert.throws(()=>target({...q,phase:'latest',pool:q.address}));
+ assert.equal(project({...body,scheduled:true},q).scheduled,true);
+ const partial={...body,status:'PARTIAL',coverage:{first_page:4,last_page:6,accounts_read:3000,next_page:null},
+  index_stats:{distinct_accounts:5998,duplicates:2,conflicts:1}};
+ assert.equal(project(partial,q).distinct_accounts,5998);
+ partial.index_stats.conflicts=3;assert.throws(()=>project(partial,q));
+});

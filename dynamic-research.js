@@ -38,8 +38,9 @@
   epoch++;clearTimeout(timer);clearTimeout(sampleTimer);control?.abort();box.hidden=true;last='';
  }
  function later(fn,ms){clearTimeout(timer);timer=setTimeout(fn,ms);}
- pause.onclick=()=>{paused=true;clearTimeout(timer);clearTimeout(sampleTimer);progress.textContent='Automatic follow-up paused.';pause.hidden=true;};
- async function start(manual=false){
+ pause.onclick=()=>{paused=true;clearTimeout(timer);clearTimeout(sampleTimer);progress.textContent=chainInfo.dataset.scheduled==='true'?'Display refresh paused. The bounded server job remains active.':'Automatic follow-up paused.';pause.hidden=true;};
+ async function start(manual=false,readOnly=false){
+  let scheduled=false;
   const address=field.value.trim(),sol=D.ownerAddress(address);
   if(!sol&&!M.valid('ethereum',address)){cancel();return;}
   const network=sol?'solana':choose.value||'auto';
@@ -58,7 +59,7 @@
    if(doc.hidden){sampleTimer=setTimeout(()=>sample(holder),30000);return;}
    try{
     const response=await fetch('/api/radar/intelligence',{method:'POST',cache:'no-store',signal,
-     headers:{'X-Radar-Research':'1','Content-Type':'application/json'},body:JSON.stringify({chain:'solana',address,phase:'activity'})});
+     headers:{'X-Radar-Research':'1','Content-Type':'application/json'},body:JSON.stringify({chain:'solana',address,phase:holder.scheduled?'latest_activity':'activity'})});
     const d=await response.json();
     if(!active())return;
     if(d.status!=='SAMPLED'||d.slot!==holder.slot||d.pool!==holder.pool||d.supply!==holder.supply||d.address!==address)throw Error();
@@ -82,11 +83,13 @@
    chainInfo.textContent=chain+' · Checking finalized blockchain evidence…';
    try{
     const response=await fetch('/api/radar/intelligence',{method:'POST',cache:'no-store',signal,
-     headers:{'X-Radar-Research':'1','Content-Type':'application/json'},body:JSON.stringify({chain,address,...(pool?{pool}:{})})});
+     headers:{'X-Radar-Research':'1','Content-Type':'application/json'},body:JSON.stringify({chain,address,...(readOnly?{phase:'latest'}:pool?{pool}:{})})});
     const d=await response.json();
     if(!active())return;
     if(!response.ok||d.chain!==chain||!M.same(chain,d.address,address))throw Error();
+    scheduled=d.scheduled===true;
     chainInfo.dataset.state=d.status;
+    chainInfo.dataset.scheduled=String(scheduled);
     const prefix=d.cached?'Saved observation · ':'';
     if(d.status==='FINALIZED'){
      chainInfo.textContent=prefix+'Solana · '+d.count+' positive owners · Finalized slot '+d.slot+' · '+time(d.observed)+' · Supply '+d.supply+' raw'+
@@ -94,7 +97,7 @@
      await root.RadarMintLookup?.(address,'solana',true);
      if(active()&&!paused&&d.pool){
       activity.textContent='A bounded transaction sample will follow while this view remains open.';
-      sampleTimer=setTimeout(()=>sample(d),65000);
+      sampleTimer=setTimeout(()=>sample(d),scheduled?125000:65000);
      }
     }else if(d.status==='CONTRACT'){
      const events=d.pool?' · Factory-verified pool '+d.pool+' · Single-block buys / sells '+(d.BUY??'—')+' / '+(d.SELL??'—')+' · Deposits / withdrawals '+(d.DEPOSIT??'—')+' / '+(d.WITHDRAWAL??'—'):' · Pool not verified';
@@ -102,6 +105,7 @@
     }else if(d.status==='PARTIAL'){
      chainInfo.textContent='Partial index coverage · Pages '+d.first+'–'+d.last+' · '+d.accounts+' account records returned'+
       (d.missing===null?'':' · '+d.missing+' balances withheld for missing amounts')+
+      (d.distinct_accounts===undefined?'':' · Indexed traversal: '+d.distinct_accounts+' distinct accounts, '+d.duplicates+' repeats, '+d.conflicts+' conflicts')+
       ' · Finalized holder count unavailable'+(d.more?' · More pages pending':'');
     }else chainInfo.textContent=chain+' · '+({HELD:'Evidence did not reconcile or provider unavailable',UNAVAILABLE:'Provider unavailable',RETRY_LATER:'Request budget or cooldown active',LIMIT_EXCEEDED:'Account coverage exceeds current budget',SAVED:'Saved ledger only'}[d.status]||'Evidence unavailable')+'.';
    }catch{if(active())chainInfo.textContent='On-chain refresh unavailable. Saved observations retain their original timestamps.';}
@@ -139,14 +143,16 @@
     passport.append(compact);
    }
   }
-  if(paused||round>=2)return;
+  if(paused||round>=2||readOnly&&!scheduled)return;
+  pause.textContent=scheduled?'Pause display refresh':'Pause observations';
   progress.textContent='Partial evidence · PVI not issued · Next observation in five minutes while visible ('+(2-round)+' remaining)';
+  if(scheduled)progress.textContent='Server follow-up scheduled · Up to two checks within 20 minutes, subject to TEST capacity. Closing this page stops display refresh only. PVI not issued.';
   function follow(){
    if(!active()||paused)return;
    if(doc.hidden){later(follow,30000);return;}
-   round++;start(true);
+   round++;start(true,scheduled);
   }
-  later(follow,305000);
+  later(follow,scheduled?355000:305000);
  }
  function reset(){cancel();paused=false;round=0;choose.value='';delete chainInfo.dataset.state;}
  field.addEventListener('input',()=>{reset();later(()=>start(),700);});

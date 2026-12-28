@@ -226,6 +226,7 @@ if (require.main === module) {
     require('./holder-acceptance.cjs').run(server,process.env);
     require('./scanner-acceptance.cjs').run(server,process.env).catch(()=>console.warn('SCANNER_TEST HELD'));
     require('./dynamic-acceptance.cjs').run(server,process.env).catch(()=>console.warn('DYNAMIC_TEST failed'));
+    require('./dynamic-acceptance.cjs').schedule(server,process.env).catch(()=>console.warn('SCHEDULE_TEST held'));
     if(process.env.RENDER_SERVICE_NAME==='ai-meme-radar-website-review-test'){
       require('./release-review.cjs').probe(server,process.env.RENDER_GIT_COMMIT,process.env.RADAR_WEBSITE_TEST_PASSWORD)
         .catch(()=>console.warn('RELEASE_REVIEW_HELD'));

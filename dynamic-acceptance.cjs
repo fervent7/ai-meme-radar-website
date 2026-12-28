@@ -1,7 +1,7 @@
 'use strict';
 // Temporary browser inputs only. They are never used by the research services.
 const M=require('./unified-search.js');
-async function exercise(browser,origin,password,inputs,follow=false){
+async function exercise(browser,origin,password,inputs,follow=false,view="terminal",scheduled=false){
  const ctx=await browser.newContext({httpCredentials:{origin,username:'reviewer',password}});
  try{
   await ctx.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
@@ -9,7 +9,7 @@ async function exercise(browser,origin,password,inputs,follow=false){
    let stage='open';
    const page=await ctx.newPage();
    try{
-    await page.goto(origin+'/frontend-v4-review/pages/terminal.html');
+    await page.goto(origin+'/frontend-v4-review/pages/'+view+'.html');
     stage='address';
     const requests=[];
     page.on('response',r=>{if(r.url()===origin+'/api/radar/intelligence'&&r.status()!==401)requests.push(r);});
@@ -34,6 +34,13 @@ async function exercise(browser,origin,password,inputs,follow=false){
      const summary=await page.evaluate(m=>window.RadarHolderDistribution.finalizedSummary(window.RadarMintHistory(m).holders),address);
      if(summary.slot!==result.slot||summary.owners!==result.count||summary.supply!==result.supply)throw Error();
      console.info('DYNAMIC_TEST reconciled',summary.slot,summary.count,summary.top,summary.pool||'unverified',summary.blockTime);
+     if(scheduled){
+      const metrics=await box.locator('.selected-passport [data-metric]').count();
+      if(!result.scheduled||!await box.locator('[data-scheduled=true]').count()||
+         (view==='passport'&&metrics!==7))throw Error();
+      console.info('SCHEDULE_TEST verified',view,address,result.slot,result.count,metrics);
+      return true;
+     }
      if(follow&&result.pool){
       stage='sample';
       await page.locator('#dynamicActivity[data-state]').waitFor({timeout:118000});
@@ -82,3 +89,33 @@ async function run(server,e){
  }finally{await browser?.close();}
 }
 module.exports={run,exercise};
+
+module.exports.schedule=async function(server,e){
+ const remaining=Number(e.SCHEDULE_TEST_UNTIL)-Date.now()/1000;
+ if(e.RENDER_SERVICE_NAME!=='ai-meme-radar-research-gateway-test'||e.RADAR_DYNAMIC_RESEARCH!=='1'||
+   !/^[0-9a-f]{40}$/.test(e.RENDER_GIT_COMMIT)||e.SCHEDULE_TEST_REVISION!==e.RENDER_GIT_COMMIT||
+   !(remaining>0&&remaining<1800))return;
+ const response=await fetch('https://api-v3.raydium.io/pools/info/list?poolType=standard&poolSortField=volume24h&sortType=desc&pageSize=100&page=10',
+   {signal:AbortSignal.timeout(12000),redirect:'error'});
+ const rows=(await response.json()).data.data;
+ const native='So11111111111111111111111111111111111111112';
+ const mint=rows.filter(p=>p.programId==='CPMMoo8L3F4NbTegBCKVNunggL7H1ZpdTHKxQB5qKP1C'&&
+   p.tvl>=1000&&p.day?.volume>0&&[p.mintA.address,p.mintB.address].includes(native))
+   .sort((a,b)=>a.tvl-b.tvl).map(p=>[p.mintA,p.mintB].find(m=>m.address!==native))
+   .find(m=>m?.programId==='TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA'&&M.valid('solana',m.address));
+ if(!mint)return console.warn('SCHEDULE_TEST no candidate');
+ let browser;
+ try{
+  const chromium=(await import('@sparticuz/chromium')).default;
+  chromium.setGraphicsMode=false;
+  browser=await require('playwright-core').chromium.launch({executablePath:await chromium.executablePath(),
+   args:chromium.args.filter(a=>a!=='--single-process'),env:{HOME:'/tmp',PATH:e.PATH,LD_LIBRARY_PATH:e.LD_LIBRARY_PATH||''}});
+
+  for(const view of ['terminal','passport','holders','wallet','risk','liquidity']){
+   if(Date.now()/1000>=Number(e.SCHEDULE_TEST_UNTIL))break;
+   const ok=await exercise(browser,'http://127.0.0.1:'+server.address().port,e.RADAR_WEBSITE_TEST_PASSWORD,
+    [['solana',mint.address]],false,view,true);
+   if(!ok&&view==='terminal')break;
+  }
+ }finally{await browser?.close();console.info('SCHEDULE_TEST browser closed');}
+};

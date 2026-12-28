@@ -5,7 +5,7 @@ const endpoint='https://ai-meme-radar-verify-test.onrender.com/api/research/inte
 const integer=x=>Number.isSafeInteger(x)&&x>=0;
 function target(data){
  const {chain,address,pool,phase}=data;
- if(phase!==undefined&&(phase!=='activity'||chain!=='solana'||pool!==undefined))throw Error('PHASE');
+ if(phase!==undefined&&(!['latest','activity','latest_activity'].includes(phase)||(phase!=='latest'&&chain!=='solana')||pool!==undefined))throw Error('PHASE');
  if(!['solana','ethereum','base','bsc'].includes(chain)||typeof address!=='string'||!M.valid(chain,address)||
     (chain==='solana'&&!ownerAddress(address))||Object.keys(data).some(k=>!['chain','address','pool','phase'].includes(k))||
     (pool!==undefined&&(chain==='solana'||typeof pool!=='string'||!M.valid(chain,pool))))throw Error('TARGET');
@@ -14,21 +14,27 @@ function target(data){
 function project(d,q){
  if(d.chain!==q.chain||d.address!==q.address||d.transaction_authorized!==false||d.notification_enabled!==false||
     d.security_clearance!==false||d.pvi_status!=='NOT_ISSUED')throw Error('SCOPE');
- const result={chain:q.chain,address:q.address,status:d.status,cached:d.cached===true,pvi_status:'NOT_ISSUED'};
+ const result={chain:q.chain,address:q.address,status:d.status,cached:d.cached===true,scheduled:d.scheduled===true,pvi_status:'NOT_ISSUED'};
  if(['RETRY_LATER','UNAVAILABLE','LIMIT_EXCEEDED','HELD','SAVED'].includes(d.status))return result;
- if(q.phase==='activity'&&d.status!=='SAMPLED')throw Error('ACTIVITY');
+ if(['activity','latest_activity'].includes(q.phase)&&d.status!=='SAMPLED')throw Error('ACTIVITY');
  if(d.status==='PARTIAL'&&q.chain==='solana'){
   const {first_page:a,last_page:b,accounts_read:n,next_page:c}=d.coverage;
   if(![a,b,n].every(integer)||a<1||b<a||b>6||b-a>2||n>1000*(b-a+1)||(c!==null&&(c!==b+1||c>6)))throw Error('COVERAGE');
   const missing=d.coverage.missing_amount;
   if(missing!==undefined&&(!integer(missing)||missing>n))throw Error('MISSING_AMOUNTS');
+  if(d.index_stats){
+   const {distinct_accounts,duplicates,conflicts}=d.index_stats;
+   if(![distinct_accounts,duplicates,conflicts].every(integer)||distinct_accounts+duplicates>6000||
+      distinct_accounts+duplicates<n||conflicts>distinct_accounts||conflicts>duplicates)throw Error('INDEX_SCOPE');
+   Object.assign(result,{distinct_accounts,duplicates,conflicts});
+  }
   return {...result,first:a,last:b,accounts:n,missing:missing??null,more:c!==null};
  }
  if(typeof d.supply!=='string'||!/^\d{1,78}$/.test(d.supply)||BigInt(d.supply)>=2n**256n||
     typeof d.observed!=='string'||!/(Z|\+00:00)$/.test(d.observed)||!Number.isFinite(Date.parse(d.observed))||
     Date.parse(d.observed)>Date.now()+30000)throw Error('ANCHOR');
  Object.assign(result,{supply:d.supply,observed:d.observed});
- if(q.phase==='activity'&&d.status==='SAMPLED'&&integer(d.slot)&&d.slot>0&&ownerAddress(d.pool)){
+ if(['activity','latest_activity'].includes(q.phase)&&d.status==='SAMPLED'&&integer(d.slot)&&d.slot>0&&ownerAddress(d.pool)){
   const c=d.coverage;
   if(c.anchor_slot!==d.slot||c.complete!==false||c.buyer_growth_verified!==false||
      ![c.matched,c.sampled_buying_owners,c.sampled_selling_owners,c.unresolved].every(integer)||
