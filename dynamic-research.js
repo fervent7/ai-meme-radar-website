@@ -96,7 +96,7 @@
       (d.pool?' · Verified CPMM '+d.pool:' · Pool attribution unverified');
      await root.RadarMintLookup?.(address,'solana',true);
      if(active()&&!paused&&d.pool){
-      activity.textContent='A bounded transaction sample will follow while this view remains open.';
+      activity.textContent=scheduled?'Server transaction check scheduled · Results pending.':'A bounded transaction sample will follow while this view remains open.';
       sampleTimer=setTimeout(()=>sample(d),scheduled?125000:65000);
      }
     }else if(d.status==='CONTRACT'){

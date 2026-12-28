@@ -27,6 +27,7 @@ async function exercise(browser,origin,password,inputs,follow=false,view="termin
     const text=await box.innerText();
     if(!await box.isVisible())throw Error();
     console.info('DYNAMIC_TEST result',chain,address,result.status,result.slot||result.block||'-',result.count??'-',result.cached?'cache':'request',result.accounts??'-',result.missing??'-');
+    if(scheduled&&view==='terminal')console.info('SCHEDULE_TEST admission',address,result.status,result.scheduled);
     if(result.status==='FINALIZED'){
      stage='holders';
      if(!text.includes(String(result.slot)))throw Error();
@@ -95,7 +96,7 @@ module.exports.schedule=async function(server,e){
  if(e.RENDER_SERVICE_NAME!=='ai-meme-radar-research-gateway-test'||e.RADAR_DYNAMIC_RESEARCH!=='1'||
    !/^[0-9a-f]{40}$/.test(e.RENDER_GIT_COMMIT)||e.SCHEDULE_TEST_REVISION!==e.RENDER_GIT_COMMIT||
    !(remaining>0&&remaining<1800))return;
- const response=await fetch('https://api-v3.raydium.io/pools/info/list?poolType=standard&poolSortField=volume24h&sortType=desc&pageSize=100&page=10',
+ const response=await fetch('https://api-v3.raydium.io/pools/info/list?poolType=standard&poolSortField=volume24h&sortType=desc&pageSize=100&page=11',
    {signal:AbortSignal.timeout(12000),redirect:'error'});
  const rows=(await response.json()).data.data;
  const native='So11111111111111111111111111111111111111112';
@@ -118,4 +119,17 @@ module.exports.schedule=async function(server,e){
    if(!ok&&view==='terminal')break;
   }
  }finally{await browser?.close();console.info('SCHEDULE_TEST browser closed');}
+ // Read stored evidence only, without an active browser or a new provider job.
+ const origin='http://127.0.0.1:'+server.address().port;
+ for(const [phase,delay] of [['latest_activity',125000],['latest',240000]]){
+  await new Promise(resolve=>setTimeout(resolve,delay));
+  if(Date.now()/1000>=Number(e.SCHEDULE_TEST_UNTIL))break;
+  const r=await fetch(origin+'/api/radar/intelligence',{method:'POST',redirect:'error',
+   headers:{'X-Radar-Research':'1','Content-Type':'application/json',
+    Authorization:'Basic '+Buffer.from('reviewer:'+e.RADAR_WEBSITE_TEST_PASSWORD).toString('base64')},
+   body:JSON.stringify({chain:'solana',address:mint.address,phase}),signal:AbortSignal.timeout(49000)});
+  const d=await r.json();
+  if(!r.ok||d.address!==mint.address||d.chain!=='solana')throw Error();
+  console.info('SCHEDULE_TEST read',phase,d.status,d.slot,d.count,d.matched,d.events?.length,d.links?.length);
+ }
 };
