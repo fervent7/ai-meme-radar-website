@@ -38,7 +38,51 @@ async function run(server,e){
     args:chromium.args.filter(a=>a!=='--single-process'),env:{HOME:'/tmp',PATH:e.PATH,LD_LIBRARY_PATH:e.LD_LIBRARY_PATH||''}});
   stage='render';
   await check(browser,origin,e.RADAR_WEBSITE_TEST_PASSWORD);
+  if(e.LEDGER_TEST_REVISION===e.RENDER_GIT_COMMIT)await verifyLedgers(browser,origin,e.RADAR_WEBSITE_TEST_PASSWORD);
  }catch{console.warn('SCANNER_TEST HELD',stage);}
  finally{if(browser)await browser.close();}
 }
 module.exports={run,check};
+
+async function verifyLedgers(browser,origin,password){
+ const {finalizedSummary}=require('./holder-distribution.js');
+ const context=await browser.newContext({httpCredentials:{origin,username:'reviewer',password}});
+ try{
+  await context.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+  for(const address of ['8nMK6kk3cZzcZwz6eMP3W5bqRHnEeBPnmspPf9CXimVt','22oDtUuTerJC5sbiYD8UQngsJaGe9pgiMxX3RA3mjJCh']){
+   const page=await context.newPage();
+   let stage='open';
+   try{
+    await page.goto(origin+'/frontend-v4-review/pages/holders.html');
+    await page.getByLabel('Token address').fill(address);
+    stage='ledger';
+    const pending=page.waitForResponse(r=>r.url().includes('/api/radar/holder-history?')&&r.url().includes(address)&&r.status()!==401);
+    await page.getByRole('button',{name:'Find saved pools'}).click();
+    const response=await pending;
+    const history=await response.json();
+    const s=history.token_address===address&&finalizedSummary(history.holders||[]);
+    if(!s){console.warn('SCANNER_TEST ledger held',address,response.status());continue;}
+    const owners=history.holders.find(h=>h.slot===s.slot).owner_distribution.owners;
+    console.info('SCANNER_TEST ledger',address,s.slot,s.baseline,s.count,s.top,s.pool,s.blockTime);
+    stage='pagination';
+    const grid=page.locator('#mintLedger .holder-distribution-workspace');
+    const next=grid.getByRole('button',{name:'Next owners'});
+    await grid.locator('tbody tr').first().waitFor({state:'attached',timeout:6000});
+    let seen=0;
+    for(let i=0;i<13;i++){
+     const rows=await grid.locator('tbody tr').allTextContents();
+     if(!rows.length||rows.length>20)throw Error();
+     for(const row of rows){
+      const o=owners[seen++];
+      if(!row.includes(o.owner)||!row.includes(o.balance_raw))throw Error();
+     }
+     if(await next.isDisabled())break;
+     await next.click();
+    }
+    if(seen!==s.count||seen!==owners.length)throw Error();
+    console.info('SCANNER_TEST pagination PASS',s.slot,seen);
+   }catch{console.warn('SCANNER_TEST ledger HELD',address,stage);}
+   finally{await page.close();}
+  }
+ }finally{await context.close();}
+}
