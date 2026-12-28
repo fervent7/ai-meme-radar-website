@@ -90,3 +90,14 @@ test('balance movement includes entries and exits and rejects supply mismatches'
  assert.equal(change.rows[1].delta,9007199254740993n);
  history[0].owner_distribution.total_supply_raw='4';assert.throws(()=>balanceChanges(history));
 });
+test('partial EVM balances require the same block, distinct transfer participants and exact supply bounds',()=>{
+ const evm=target({chain:'base',address:'0x'+'aa'.repeat(20)}),hash='0x'+'cc'.repeat(32);
+ const owner='0x'+'11'.repeat(20);
+ const row={...body,...evm,block:3,block_hash:hash,decimals:6,status:'CONTRACT',source:'fixture',
+  holder_sample:{coverage:'ONE_BLOCK_PARTIAL',block_hash:hash,balances:[{owner,balance_raw:body.supply}],
+   transfers:[{index:4,transaction:hash,sender:owner,recipient:evm.address,amount:'1'}]}};
+ const p=project(row,evm);assert.equal(p.balances[0].balance_raw,body.supply);assert.equal(p.count,undefined);
+ for(const change of [{block_hash:'0x'+'bb'.repeat(32)},{balances:[{owner,balance_raw:'12000000000000000001'}]},
+   {balances:[{owner:'0x'+'22'.repeat(20),balance_raw:'1'}]},{transfers:[]}])
+  assert.throws(()=>project({...row,holder_sample:{...row.holder_sample,...change}},evm));
+});

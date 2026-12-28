@@ -45,14 +45,24 @@ async function exercise(browser,origin,password,inputs,follow=false,view="termin
       console.info('SCHEDULE_TEST verified',view,address,result.slot,result.count,metrics);
       return true;
      }
-     if(follow&&result.pool){
+     stage='passport';
+     const controls=box.locator('.selected-passport [data-metric]');
+     await controls.first().waitFor({state:'attached',timeout:45000});
+     if(await controls.count()!==7)throw Error();
+     for(const button of await controls.all()){
+      await button.evaluate(b=>b.click());
+      if(await button.getAttribute('aria-pressed')!=='true')throw Error();
+     }
+     console.info('SUBMIT_TEST dossier',summary.slot,summary.baseline,summary.delta,summary.growth,
+       summary.largest,summary.pool,summary.unknown,result.vaults?.length,7);
+     if(result.pool){
       stage='sample';
-      await page.locator('#dynamicActivity[data-state]').waitFor({timeout:118000});
-      const sample=await requests[1]?.json();
+      await page.locator('#dynamicActivity[data-state=SAMPLED]').waitFor({state:'attached',timeout:185000});
+      const sample=await requests.at(-1)?.json();
       console.info('DYNAMIC_TEST activity',sample?.status,sample?.matched,sample?.unresolved,sample?.events?.length,sample?.links?.length);
      }
     }else if(result.status==='CONTRACT'&&text.includes(result.supply)&&text.includes(String(result.block))){
-     console.info('DYNAMIC_TEST contract',chain,result.block,result.decimals,result.source,result.observed);
+     console.info('DYNAMIC_TEST contract',chain,result.block,result.decimals,result.source,result.observed,result.transfers?.length,result.balances?.length);
     }
     if(follow&&chain==='solana'&&['PARTIAL','FINALIZED'].includes(result.status)){
      stage='follow';

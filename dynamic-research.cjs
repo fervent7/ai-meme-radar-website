@@ -119,7 +119,31 @@ function project(d,q){
  if(q.chain!=='solana'&&d.status==='CONTRACT'&&integer(d.block)&&/^0x[0-9a-f]{64}$/i.test(d.block_hash)&&
     integer(d.decimals)&&d.decimals<=255&&typeof d.source==='string'&&/^[a-z0-9.-]{3,70}$/.test(d.source)){
   Object.assign(result,{block:d.block,hash:d.block_hash,source:d.source,decimals:d.decimals});
-  if(d.pool&&(d.pool===q.pool||(q.phase==='latest'&&d.cached===true&&M.valid(q.chain,d.pool)))&&d.reserves?.block_number===d.block&&d.reserves.protocol==='uniswap-v2'&&
+  if(d.holder_sample){
+   const {coverage,block_hash,balances,transfers}=d.holder_sample;
+   const addr=v=>typeof v==='string'&&/^0x[0-9a-f]{40}$/.test(v);
+   const uint=v=>typeof v==='string'&&/^\d{1,78}$/.test(v)&&BigInt(v)<2n**256n;
+   if(coverage!=='ONE_BLOCK_PARTIAL'||block_hash!==d.block_hash||
+      !Array.isArray(balances)||balances.length>2||!Array.isArray(transfers)||transfers.length>512)
+    throw Error('EVM_COVERAGE');
+   const seen=new Set(),participants=new Set(),owners=new Set();
+   result.transfers=transfers.map(({transaction,index,sender,recipient,amount})=>{
+    if(!/^0x[a-f0-9]{64}$/.test(transaction)||!integer(index)||seen.has(index)||!addr(sender)||!addr(recipient)||!uint(amount))
+     throw Error('EVM_LOG');
+    seen.add(index);
+    if(BigInt(amount)>0n){participants.add(sender);participants.add(recipient);}
+    return {transaction,index,sender,recipient,amount};
+   });
+   let total=0n;
+   result.balances=balances.map(({owner,balance_raw})=>{
+    if(!participants.has(owner)||!BigInt(owner)||owners.has(owner)||!uint(balance_raw))throw Error('EVM_OWNER');
+    owners.add(owner);total+=BigInt(balance_raw);
+    return {owner,balance_raw};
+   });
+   if(total>BigInt(d.supply))throw Error('EVM_SUPPLY');
+  }
+  if(d.pool&&(d.pool===q.pool||(q.phase==='latest'&&d.cached===true&&M.valid(q.chain,d.pool)))&&d.reserves?.block_number===d.block&&(d.reserves.protocol==='uniswap-v2'||(q.chain==='bsc'&&d.reserves.protocol==='pancakeswap-v2'&&
+     d.reserves.factory_address==='0xca143ce32fe78f1f7019d7d551a6402fc5350c73'))&&
     [d.reserves.token0_address,d.reserves.token1_address].includes(q.address)){
    result.pool=d.pool;
    for(const [name,field,key,types] of [['liquidity','events','kind',['DEPOSIT','WITHDRAWAL']],['swaps','swaps','direction',['BUY','SELL','COMPLEX']]]){

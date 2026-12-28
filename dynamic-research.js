@@ -55,7 +55,7 @@
  function later(fn,ms){clearTimeout(timer);timer=setTimeout(fn,ms);}
  pause.onclick=()=>{paused=true;clearTimeout(timer);clearTimeout(sampleTimer);progress.textContent=chainInfo.dataset.scheduled==='true'?'Display refresh paused. The bounded server job remains active.':'Automatic follow-up paused.';pause.hidden=true;};
  async function start(manual=false,readOnly=false){
-  let scheduled=false;
+  let scheduled=false,observation,observedSample,bindSample;
   const address=field.value.trim(),sol=D.ownerAddress(address);
   if(!sol&&!M.valid('ethereum',address)){cancel();return;}
   const network=sol?'solana':choose.value||'auto';
@@ -145,6 +145,8 @@
      if(rows.length!==2||rows.some(r=>r.kind==='liquidity_pool')||rows.reduce((v,r)=>v+BigInt(r.balance_raw),0n)!==BigInt(edge.balance_raw))continue;
      details.append(node('p','Transfer relationship · '+edge.members.join(' ↔ ')+' · Combined supply '+D.percent(edge.balance_raw,d.supply)+' · Common control unverified · '+edge.reference));
     }
+    observedSample=d;
+    bindSample?.();
     activity.replaceChildren(details);activity.dataset.state='SAMPLED';
    }catch{if(active()){activity.textContent='Transaction sample unavailable. No zero activity inferred.';activity.dataset.state='HELD';}}
   }
@@ -175,6 +177,7 @@
     const d=await response.json();
     if(!active())return;
     if(!response.ok||d.chain!==chain||!M.same(chain,d.address,address))throw Error();
+    observation=d;
     scheduled=d.scheduled===true;
     chainInfo.dataset.state=d.status;
     chainInfo.dataset.scheduled=String(scheduled);
@@ -192,6 +195,24 @@
     }else if(d.status==='CONTRACT'){
      const events=d.pool&&d.pool===pool?.toLowerCase()?' · Factory-verified pool '+d.pool+' · Single-block buys / sells '+(d.BUY??'—')+' / '+(d.SELL??'—')+' · Deposits / withdrawals '+(d.DEPOSIT??'—')+' / '+(d.WITHDRAWAL??'—'):' · Pool not verified';
      chainInfo.textContent=prefix+chain+' · Finalized block '+d.block+' · '+time(d.observed)+' · '+d.source+' · Supply '+d.supply+' raw · '+d.decimals+' decimals'+events+' · Holder coverage unavailable';
+     if(d.transfers){
+      const panel=node('details');
+      panel.append(node('summary','Finalized transfer sample · '+d.transfers.length+' returned logs · '+d.balances.length+' balances checked'));
+      panel.append(node('p','Block '+d.block+' · '+d.hash+' · One block only. Transfers do not establish purchases, full holder counts or personal identity.'));
+      for(const row of d.balances){
+       const hundredths=BigInt(d.supply)?BigInt(row.balance_raw)*10000n/BigInt(d.supply):null;
+       const pct=hundredths===null?'undefined':hundredths===0n&&BigInt(row.balance_raw)>0n?'<0.01%':Number(hundredths)/100+'% (truncated)';
+       panel.append(node('p',row.owner+' · '+row.balance_raw+' raw units · '+pct));
+      }
+      const base={ethereum:'etherscan.io',base:'basescan.org',bsc:'bscscan.com'}[chain];
+      for(const t of d.transfers.slice(-20)){
+       const link=node('a','Inspect log '+t.index+' ↗');link.href='https://'+base+'/tx/'+t.transaction;
+       link.target='_blank';link.rel='noopener noreferrer';
+       panel.append(node('p',t.sender+' → '+t.recipient+' · '+t.amount+' raw'),link);
+      }
+      if(d.transfers.length>20)panel.append(node('p','Latest 20 returned logs shown.'));
+      movements.append(panel);
+     }
     }else if(d.status==='PARTIAL'){
      chainInfo.textContent='Partial index coverage · Pages '+d.first+'–'+d.last+' · '+d.accounts+' account records returned'+
       (d.missing===null?'':' · '+d.missing+' balances withheld for missing amounts')+
@@ -225,8 +246,23 @@
   if((scope==='passport'||legacy)&&root.RadarCachedHistory?.demandPassport){
    const history=sol&&root.RadarMintHistory?.(address);
    const summary=history?D.finalizedSummary(history.holders):null;
-   const identity=found||{chain:network,token:address,pool:'unavailable'};
+   const identity=found||{chain:network,token:address,pool:observation?.pool||'unavailable'};
    const panel=root.RadarCachedHistory.demandPassport(identity,summary,report);
+   if(summary&&observation?.slot===summary.slot){
+    panel.append(node('p','Evidence version · Solana slot '+summary.slot+' · Raw top ten '+summary.top+
+     ' · Largest owner '+summary.largest+' · Verified pool share '+(summary.pool??'unavailable')+
+     ' · Unclassified '+(summary.unknown??'unavailable')));
+    const totals=history.holders.find(h=>h.slot===summary.slot)?.owner_distribution;
+    if(totals&&BigInt(totals.top_10_balance_raw)*100n>15n*BigInt(totals.total_supply_raw)){
+     panel.append(node('p','Raw concentration exceeds the 15% positive monitoring ceiling. No security clearance.'));
+    }
+    bindSample=()=>panel.bindEvidence(summary,{observedSample});
+    if(observedSample)bindSample();
+   }else if(observation?.status==='CONTRACT'){
+    panel.append(node('p','Evidence version · '+observation.chain+' finalized block '+observation.block+' · '+
+     time(observation.observed)+' · '+observation.source+' · '+observation.supply+' raw supply · '+observation.decimals+
+     ' decimals. A contract response alone cannot establish holder coverage or sellability.'));
+   }
    if(scope==='passport')passport.append(panel);
    else{
     const compact=node('details');

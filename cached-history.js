@@ -150,6 +150,13 @@
           create('p','Finalized slot '+s.slot+' · '+s.blockTime+' · Provider '+s.source),
           create('p',s.baseline==null?'Baseline unavailable':'Baseline '+s.baseline+' owners at slot '+s.baselineSlot+' → '+s.count+' owners. Net snapshot change, outside the current assessment.'));
       }else if(name==='unique_buyers_5m'){
+        const sample=chainEvidence?.observedSample;
+        if(sample&&ledger&&sample.address===identity.token&&sample.pool===identity.pool&&
+           ledger.slot===sample.slot&&ledger.supply===sample.supply){
+          sourceDetails.append(create('p','Partial transaction sample · '+sample.buyers+' distinct buying owners · '+
+            sample.sellers+' distinct selling owners · '+sample.matched+' matched swaps · '+sample.unresolved+
+            ' unresolved · Finalized anchor '+sample.slot+'. These are sample counts only.'));
+        }
         const model=chainEvidence?.swap_attribution;
         const buys=model?.status==='HISTORICAL_OBSERVED_SIGNERS'?model.records.filter(x=>x.direction==='BUY'&&x.flow):[];
         if(buys.length)sourceDetails.append(create('p',new Set(buys.map(x=>x.initiating_signer)).size+' historical BUY signers in incomplete saved swaps.'));
