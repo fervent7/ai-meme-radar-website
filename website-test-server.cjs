@@ -15,6 +15,9 @@ const {createPublicMarketGateway}=require('./public-market-gateway.cjs');
 const {createDeveloperMarket}=require('./developer-market.cjs');
 
 const ASSETS = new Map([
+  ['/scanner-review/index.html','scanner-review/index.html'],
+  ['/scanner-review/styles.css','scanner-review/styles.css'],
+  ['/scanner-review/app.js','scanner-review/app.js'],
   ['/public-scanner.html','public-scanner.html'], ['/public-scanner.js','public-scanner.js'], ['/public-scanner.css','public-scanner.css'],
   ['/account-review.js','account-review.js'], ['/platform-network.js','platform-network.js'],
   ['/saved-risk-inspector.js','saved-risk-inspector.js'],
@@ -215,6 +218,7 @@ if (require.main === module) {
   });
   server.listen(Number(process.env.PORT) || 10000, '0.0.0.0',()=>{
     require('./holder-acceptance.cjs').run(server,process.env);
+    require('./scanner-acceptance.cjs').run(server,process.env).catch(()=>console.warn('SCANNER_TEST HELD'));
     if(process.env.RENDER_SERVICE_NAME==='ai-meme-radar-website-review-test'){
       require('./release-review.cjs').probe(server,process.env.RENDER_GIT_COMMIT,process.env.RADAR_WEBSITE_TEST_PASSWORD)
         .catch(()=>console.warn('RELEASE_REVIEW_HELD'));

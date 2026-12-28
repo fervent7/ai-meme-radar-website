@@ -24,3 +24,20 @@ test('stale or foreign observations fail closed',async()=>{const f=fixture();f.s
 test('distinguishes no pool from disabled upstream',async()=>{const f=fixture();f.setMode('missing');assert.equal((await f.hit()).code,404);const g=fixture();g.setMode('disabled');assert.equal((await g.hit()).code,503);});
 test('provider cooldown does not trigger another call',async()=>{const f=fixture();f.setMode('rate');assert.equal((await f.hit()).h['Retry-After'],'90');f.setTime(31000);assert.equal((await f.hit(C)).code,429);assert.equal(f.calls(),1);});
 test('requires scoped HTTPS engine endpoint and separate key configuration',()=>{assert.throws(()=>createPublicMarketGateway({endpoint:'http://example.test/api/research/public-market',key:KEY}));assert.throws(()=>createPublicMarketGateway({endpoint:'https://example.test/api/research/token-scan',key:KEY}));assert.throws(()=>createPublicMarketGateway({endpoint:'https://example.test/api/research/public-market',key:'short'}));});
+test('automatic network detection validates indexed identity and returns only approved venue metadata',async()=>{
+ const token='0x'+'1'.repeat(40),pool='0x'+'2'.repeat(40);
+ const hit=f=>f.hit(token,undefined,'GET','chain=auto&address='+token);
+ for(const chain of ['bsc','ethereum','base']){
+  const f=fixture();
+  Object.assign(f.data,{source:'DexScreener search API',identity:{chain,token,pool},response_mode:'CACHED',
+   venue:{dex:'example',indexed_pairs:3,pool_created_at_ms:start-300000,private_value:'secret'}});
+  const result=await hit(f);
+  assert.equal(result.code,200);
+  assert.equal(result.body.identity.chain,chain);
+  assert.equal(result.body.response_mode,'CACHED');
+  assert.deepEqual(result.body.venue,{dex:'example',indexed_pairs:3,pool_created_at_ms:start-300000});
+ }
+ const f=fixture();
+ assert.equal((await hit(f)).code,503);
+ assert.equal((await fixture().hit(A,undefined,'GET','chain=auto&address='+A)).code,200);
+});
