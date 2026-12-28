@@ -68,6 +68,7 @@ async function verifyLedgers(browser,origin,password){
     const grid=page.locator('#mintLedger .holder-distribution-workspace');
     const next=grid.getByRole('button',{name:'Next owners'});
     await grid.locator('tbody tr').first().waitFor({state:'attached',timeout:6000});
+    if(!await grid.isVisible())await page.locator('#mintLedger details > summary').filter({hasText:'Inspect '+s.count+' wallets'}).click();
     let seen=0;
     for(let i=0;i<13;i++){
      const rows=await grid.locator('tbody tr').allTextContents();
