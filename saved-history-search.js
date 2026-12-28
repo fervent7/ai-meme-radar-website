@@ -162,6 +162,7 @@
   }catch{current.savedStatus=signal.aborted?'BACKEND_TIMEOUT':'UNAVAILABLE';if(run===generation)status.textContent=signal.aborted?'Saved-history request timed out. No empty result is inferred.':'Saved-history retrieval is unavailable or its identity could not be validated.';}
   finally{clearTimeout(timer);if(run===generation){current.savedPending=false;button.disabled=false;if(current.savedOK||current.pairs.length)render();}}
  }
+ root.RadarSavedLookup=(address,chain)=>begin({address,chain,savedOnly:true});
  function manual(){
   if(typeof root.dispatchEvent==='function'&&typeof Event==='function')root.dispatchEvent(new Event('radar:saved-only'));
   return begin({address:doc.getElementById('address').value.trim(),chain:automaticPool?'':doc.getElementById('network').value,savedOnly:true});

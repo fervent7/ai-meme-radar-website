@@ -2,7 +2,7 @@
 // Temporary browser inputs only. They are never used by the research services.
 const M=require('./unified-search.js');
 async function exercise(browser,origin,password,inputs,follow=false,view="terminal",scheduled=false){
- const ctx=await browser.newContext({httpCredentials:{origin,username:'reviewer',password}});
+ const ctx=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,httpCredentials:{origin,username:'reviewer',password}});
  try{
   await ctx.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
   for(const [chain,address] of inputs){
@@ -14,14 +14,17 @@ async function exercise(browser,origin,password,inputs,follow=false,view="termin
     const requests=[];
     page.on('response',r=>{if(r.url()===origin+'/api/radar/intelligence'&&r.status()!==401)requests.push(r);});
     await page.locator('#address').fill(address);
+    if(!scheduled)await page.locator('#address').press('Enter');
     stage='automatic';
-    await page.locator('#dynamicResearch [data-state]').or(page.getByText('Network unresolved.',{exact:false})).first().waitFor({state:'visible',timeout:85000});
+    await page.locator('#dynamicResearch [data-state]').or(page.locator('#dynamicResearch select:visible')).first().waitFor({state:'visible',timeout:85000});
     if(!requests.length&&chain!=='solana'){
      stage='ambiguity';
      await page.locator('#dynamicResearch select').selectOption(chain);
      await page.waitForSelector('#dynamicResearch [data-state]',{timeout:85000});
     }
-    const result=await requests[0].json();
+    const success=requests.find(r=>r.ok());
+    const result=await success.json();
+    if(!scheduled)console.info('SUBMIT_TEST mobile',view,chain,result.status,result.pool||'-',requests.length,result.scheduled);
     if(result.chain!==chain||!M.same(chain,address,result.address))throw Error();
     const box=page.locator('#dynamicResearch');
     const text=await box.innerText();
@@ -85,7 +88,7 @@ async function run(server,e){
   await Promise.all(inputs.map(async(input,i)=>{
    if(i===2)await new Promise(resolve=>setTimeout(resolve,90000));
    if(Number(e.DYNAMIC_TEST_UNTIL)>Date.now()/1000)
-    await exercise(browser,'http://127.0.0.1:'+server.address().port,e.RADAR_WEBSITE_TEST_PASSWORD,[input],true);
+    await exercise(browser,'http://127.0.0.1:'+server.address().port,e.RADAR_WEBSITE_TEST_PASSWORD,[input],false);
   }));
  }finally{await browser?.close();}
 }

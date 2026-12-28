@@ -24,7 +24,21 @@
   const notice=doc.getElementById('freshScanStatus');
   if(notice)notice.textContent='Address entry starts bounded research. The additional scan uses the legacy market and risk service. Saved History reads existing records.';
  }
- scan.id='researchAddress';scan.type='button';scan.className='btn btn-primary';form.insertBefore(scan,legacy||doc.getElementById('savedHistorySearch'));
+ scan.id='researchAddress';scan.type='submit';scan.className='btn btn-primary';form.insertBefore(scan,legacy||doc.getElementById('savedHistorySearch'));
+ const saved=doc.getElementById('savedHistorySearch');
+ saved.textContent='Saved history';
+ saved.className='btn';
+ field.enterKeyHint='search';
+ for(const id of ['walletPool','network']){
+  const input=doc.getElementById(id);
+  const label=input?.closest('label');
+  if(label){
+   const hidden=node('div');hidden.hidden=true;
+   label.replaceWith(hidden);hidden.append(label);
+  }
+ }
+ const heading=doc.getElementById('savedViewTitle');
+ if(heading)heading.textContent='Research a token';
  field.removeAttribute('pattern');field.placeholder='Token mint or contract address';
  const currency=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumSignificantDigits:7});
  const price=v=>typeof v==='number'?currency.format(v):'unavailable';
@@ -49,7 +63,7 @@
   cancel();last=key;passport.replaceChildren();activity.replaceChildren();delete activity.dataset.state;delete chainInfo.dataset.state;
   const n=epoch,active=()=>n===epoch&&field.value.trim()===address;
   const signal=(control=new AbortController()).signal;
-  box.hidden=false;choose.hidden=network!=='auto'&&!choose.value;pause.hidden=paused;
+  box.hidden=false;choose.hidden=!choose.value;pause.hidden=paused;
   title.textContent='Token research · '+address;
   market.textContent='Checking indexed pools…';chainInfo.textContent=sol?'Reading finalized mint evidence…':'Resolving contract network…';
   progress.textContent='Partial evidence · PVI not issued · Security clearance unavailable';
@@ -58,8 +72,8 @@
    if(!active()||paused)return;
    if(doc.hidden){sampleTimer=setTimeout(()=>sample(holder),30000);return;}
    try{
-    const response=await fetch('/api/radar/intelligence',{method:'POST',cache:'no-store',signal,
-     headers:{'X-Radar-Research':'1','Content-Type':'application/json'},body:JSON.stringify({chain:'solana',address,phase:holder.scheduled?'latest_activity':'activity'})});
+    const response=await coldFetch('/api/radar/intelligence',{method:'POST',cache:'no-store',signal,
+     headers:{'X-Radar-Research':'1','Content-Type':'application/json'},body:JSON.stringify({chain:'solana',address,phase:holder.scheduled?'latest_activity':'activity'})},activity);
     const d=await response.json();
     if(!active())return;
     if(d.status!=='SAMPLED'||d.slot!==holder.slot||d.pool!==holder.pool||d.supply!==holder.supply||d.address!==address)throw Error();
@@ -79,11 +93,30 @@
     activity.replaceChildren(details);activity.dataset.state='SAMPLED';
    }catch{if(active()){activity.textContent='Transaction sample unavailable. No zero activity inferred.';activity.dataset.state='HELD';}}
   }
+  async function coldFetch(url,options,display){
+   const waits=[0,2500,7500];
+   for(const [index,wait] of waits.entries()){
+    if(wait){
+     display.textContent='Research service starting · Retrying '+index+' of 2…';
+     await new Promise(resolve=>setTimeout(resolve,wait));
+    }
+    if(!active()||signal.aborted)throw Error('Cancelled');
+    const attempt=new AbortController();
+    const abort=()=>attempt.abort();
+    signal.addEventListener('abort',abort,{once:true});
+    const deadline=setTimeout(abort,54000);
+    try{
+     const response=await fetch(url,{...options,signal:attempt.signal});
+     if(![502,503,504].includes(response.status)||index===2)return response;
+    }catch(error){if(index===2||signal.aborted)throw error;}
+    finally{clearTimeout(deadline);signal.removeEventListener('abort',abort);}
+   }
+  }
   async function collect(chain,pool){
    chainInfo.textContent=chain+' · Checking finalized blockchain evidence…';
    try{
-    const response=await fetch('/api/radar/intelligence',{method:'POST',cache:'no-store',signal,
-     headers:{'X-Radar-Research':'1','Content-Type':'application/json'},body:JSON.stringify({chain,address,...(readOnly?{phase:'latest'}:pool?{pool}:{})})});
+    const response=await coldFetch('/api/radar/intelligence',{method:'POST',cache:'no-store',signal,
+     headers:{'X-Radar-Research':'1','Content-Type':'application/json'},body:JSON.stringify({chain,address,...(readOnly?{phase:'latest'}:pool?{pool}:{})})},chainInfo);
     const d=await response.json();
     if(!active())return;
     if(!response.ok||d.chain!==chain||!M.same(chain,d.address,address))throw Error();
@@ -113,8 +146,9 @@
   const parallel=sol?collect('solana'):null;
   let found,report;
   try{
-   const r=await fetch('/api/public/market?'+new URLSearchParams({chain:network,address}),{headers:{'X-Radar-Public-Market':'1'},cache:'no-store',signal});
+   const r=await coldFetch('/api/public/market?'+new URLSearchParams({chain:network,address}),{headers:{'X-Radar-Public-Market':'1'},cache:'no-store',signal},market);
    const d=await r.json();if(!active())return;
+   if(r.status===409&&d.status==='NETWORK_REQUIRED')choose.hidden=false;
    if(!r.ok||d.status!=='OBSERVED'||!M.same(d.identity.chain,d.identity.token,address))throw Error();
    found=d.identity;report=d;
    if(!sol&&legacy)doc.getElementById('freshScanChain').value=found.chain;
@@ -127,7 +161,7 @@
   if(sol)await parallel;
   else if(found||network!=='auto')await collect(found?.chain||network,found?.pool);
   else{
-   choose.hidden=false;chainInfo.textContent='Network unresolved. Choose a blockchain to check the contract independently.';return;
+   chainInfo.textContent=choose.hidden?'Network not established. No indexed match or provider unavailable.':'Multiple networks matched. Choose a blockchain.';return;
   }
   if(!active())return;
   const scope=doc.getElementById('savedHistoryResults')?.dataset.researchScope;
@@ -157,9 +191,22 @@
  function reset(){cancel();paused=false;round=0;choose.value='';delete chainInfo.dataset.state;}
  field.addEventListener('input',()=>{reset();later(()=>start(),700);});
  choose.onchange=()=>{if(choose.value)start(true);};
- scan.addEventListener('click',event=>{
-  if(!D.ownerAddress(field.value.trim())&&!M.valid('ethereum',field.value.trim()))return;
-  event.preventDefault();event.stopImmediatePropagation();paused=false;round=0;start(true);
+ form.addEventListener('submit',event=>{
+  if(event.submitter===saved){
+   clearTimeout(timer);
+   if(!legacy&&root.RadarSavedLookup){
+    event.preventDefault();
+    root.RadarSavedLookup(field.value.trim(),D.ownerAddress(field.value.trim())?'solana':choose.value);
+   }
+   return;
+  }
+  event.preventDefault();event.stopImmediatePropagation();
+  clearTimeout(timer);paused=false;round=0;
+  if(!D.ownerAddress(field.value.trim())&&!M.valid('ethereum',field.value.trim())){
+   reset();box.hidden=false;title.textContent='Enter a valid token address';
+   market.textContent=chainInfo.textContent=progress.textContent='';
+   passport.replaceChildren();activity.replaceChildren();pause.hidden=choose.hidden=true;return;
+  }
+  start(true);
  },true);
- form.addEventListener('submit',()=>{clearTimeout(timer);paused=true;},true);
 })(window);
