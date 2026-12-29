@@ -101,3 +101,13 @@ test('partial EVM balances require the same block, distinct transfer participant
    {balances:[{owner:'0x'+'22'.repeat(20),balance_raw:'1'}]},{transfers:[]}])
   assert.throws(()=>project({...row,holder_sample:{...row.holder_sample,...change}},evm));
 });
+test('linked EVM history exports only bounded progress without disclosing ledger rows',()=>{
+ const evm=target({chain:'ethereum',address:'0x'+'aa'.repeat(20)}),hash='0x'+'cc'.repeat(32);
+ const history={start:90,high:87,low:85,logs:3,cumulative:5,parent:hash,coverage:'PARTIAL_LINKED_BLOCKS'};
+ const row={...body,...evm,block:100,block_hash:hash,decimals:6,status:'CONTRACT',source:'fixture',history,private_history:{blocks:[]}};
+ const p=project(row,evm);
+ assert.deepEqual(p.history,{start:90,low:85,cumulative:5});
+ assert.equal(p.private_history,undefined);
+ for(const change of [{start:101},{low:84},{low:88},{cumulative:2},{logs:2000},{parent:'invalid'}])
+  assert.throws(()=>project({...row,history:{...history,...change}},evm));
+});

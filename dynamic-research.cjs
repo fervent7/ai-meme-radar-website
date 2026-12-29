@@ -119,6 +119,15 @@ function project(d,q){
  if(q.chain!=='solana'&&d.status==='CONTRACT'&&integer(d.block)&&/^0x[0-9a-f]{64}$/i.test(d.block_hash)&&
     integer(d.decimals)&&d.decimals<=255&&typeof d.source==='string'&&/^[a-z0-9.-]{3,70}$/.test(d.source)){
   Object.assign(result,{block:d.block,hash:d.block_hash,source:d.source,decimals:d.decimals});
+  if(d.history){
+   const {coverage,start,high,low,logs,cumulative,parent}=d.history;
+   if(coverage!=='PARTIAL_LINKED_BLOCKS'||![start,high,low,logs,cumulative].every(integer)||
+      start>d.block||high>start||low>high||high-low>2||logs>512*(high-low+1)||
+      cumulative<logs||cumulative>logs+512*(start-high)||!/^0x[0-9a-f]{64}$/i.test(parent))
+    throw Error('EVM_HISTORY');
+   result.history={start,low,cumulative};
+  }
+  if(d.history_held===true)result.historyHeld=true;
   if(d.holder_sample){
    const {coverage,block_hash,balances,transfers}=d.holder_sample;
    const addr=v=>typeof v==='string'&&/^0x[0-9a-f]{40}$/.test(v);

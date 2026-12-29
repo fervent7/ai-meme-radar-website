@@ -195,6 +195,10 @@
     }else if(d.status==='CONTRACT'){
      const events=d.pool&&d.pool===pool?.toLowerCase()?' · Factory-verified pool '+d.pool+' · Single-block buys / sells '+(d.BUY??'—')+' / '+(d.SELL??'—')+' · Deposits / withdrawals '+(d.DEPOSIT??'—')+' / '+(d.WITHDRAWAL??'—'):' · Pool not verified';
      chainInfo.textContent=prefix+chain+' · Finalized block '+d.block+' · '+time(d.observed)+' · '+d.source+' · Supply '+d.supply+' raw · '+d.decimals+' decimals'+events+' · Holder coverage unavailable';
+     if(d.history){
+      const {start,low,cumulative}=d.history;
+      chainInfo.append(node('p','Partial transfer history · finalized blocks '+low+'–'+start+' · '+cumulative+' returned logs · Holder totals and trader attribution remain unverified.'));
+     }else if(d.historyHeld)chainInfo.append(node('p','Historical collection paused. The previous checkpoint is retained.'));
      if(d.transfers){
       const panel=node('details');
       panel.append(node('summary','Finalized transfer sample · '+d.transfers.length+' returned logs · '+d.balances.length+' balances checked'));
