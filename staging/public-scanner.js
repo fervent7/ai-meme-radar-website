@@ -3,11 +3,20 @@ const form=document.getElementById('scan'),result=document.getElementById('resul
 const set=(id,v)=>{document.getElementById(id).textContent=v;};
 const usd=v=>typeof v==='number'&&Number.isFinite(v)?new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumSignificantDigits:8}).format(v):'Unavailable';
 const count=v=>Number.isSafeInteger(v)&&v>=0?String(v):'Unavailable';
-let current=0,refresh=null;
+let current=0,refresh=null,automatic=false,remaining=0,blockedUntil=0;
 function stop(){clearTimeout(refresh);refresh=null;}
-function schedule(){
- if(!document.getElementById('liveResearchStatus'))return;
- refresh=setTimeout(()=>{if(!document.hidden)form.requestSubmit();else schedule();},31000);
+function schedule(delay=65000){
+ const live=document.getElementById('liveResearchStatus');
+ if(!live)return;
+ if(remaining<=0){live.textContent='Automatic checks ended. Scan again for a new observation.';return;}
+ live.textContent='Automatic checks remaining: '+remaining+'. Paused while this page is hidden.';
+ const target=form.address.value.trim(),network=form.chain.value;
+ refresh=setTimeout(()=>{
+  if(target!==form.address.value.trim()||network!==form.chain.value)return;
+  if(document.hidden){schedule();return;}
+  remaining--;automatic=true;
+  try{form.requestSubmit();}finally{automatic=false;}
+ },delay);
 }
 function networkChoice(show){
  form.chain.hidden=!show;
@@ -15,7 +24,7 @@ function networkChoice(show){
  if(!show)form.chain.value='auto';
 }
 let resolved=null;
-function reset(){resolved=null;stop();current++;result.hidden=true;button.disabled=false;status.textContent='';}
+function reset(){remaining=0;resolved=null;stop();current++;result.hidden=true;button.disabled=false;status.textContent='';}
 form.address.addEventListener('input',()=>{reset();networkChoice(false);});
 form.chain.addEventListener('change',reset);
 function age(d){
@@ -25,12 +34,24 @@ function age(d){
  return minutes>=1440?Math.floor(minutes/1440)+' days':minutes>=60?Math.floor(minutes/60)+' h':minutes+' min';
 }
 form.addEventListener('submit',async e=>{
- e.preventDefault();resolved=null;stop();const n=++current;result.hidden=true;button.disabled=true;status.textContent='Requesting market observation…';
+ e.preventDefault();
+ if(Date.now()<blockedUntil){status.textContent='Scanner cooling down. Try again after '+new Date(blockedUntil).toLocaleTimeString()+'.';return;}
+ if(button.disabled)return;
+ if(!automatic)remaining=2;
+ resolved=null;stop();const n=++current;result.hidden=true;button.disabled=true;status.textContent='Requesting market observation…';
  const q=new URLSearchParams({chain:form.chain.value,address:form.address.value.trim()});
  try{
   const r=await fetch('/api/public/market?'+q,{headers:{'X-Radar-Public-Market':'1'},cache:'no-store',signal:AbortSignal.timeout(25000)});
   const d=await r.json();if(n!==current)return;
   if(!r.ok||d.status!=='OBSERVED'){
+   if(r.status===429){
+    const value=Number(r.headers.get('Retry-After'));
+    const wait=Number.isSafeInteger(value)&&value>0&&value<=86400?value:60;
+    blockedUntil=Date.now()+1000*wait;
+    status.textContent='Scanner cooling down. Try again after '+new Date(blockedUntil).toLocaleTimeString()+'.';
+    if(wait<=120)schedule(1000*wait+500);
+    return;
+   }
    if(r.status===409&&d.status==='NETWORK_REQUIRED'){
     networkChoice(true);
     status.textContent='Multiple indexed networks match. Choose a network to continue.';
