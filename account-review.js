@@ -24,6 +24,20 @@ function mount(doc){
  const section=doc.querySelector('#account-review');if(!section)return;
  const button=section.querySelector('button'),status=section.querySelector('[role=status]'),list=section.querySelector('ul');
  if(root.RADAR_ACCOUNT_REVIEW_ENABLED!==true){button.disabled=true;return;}
+ if(root.RADAR_SANDBOX_LOGIN_ENABLED===true){
+  const submit=doc.createElement('button');
+  submit.type='button';submit.textContent='Sign in to sandbox';section.prepend(submit);
+  submit.addEventListener('click',async()=>{
+   submit.disabled=true;
+   try{
+    const reply=await root.fetch('/api/billing/identity/start',{method:'POST',credentials:'same-origin',redirect:'error',cache:'no-store'});
+    if(!reply.ok)throw Error();
+    const target=new URL((await reply.json()).login);
+    if(target.protocol!=='https:'||target.username||target.password)throw Error();
+    root.location.assign(target.href);
+   }catch{status.textContent='Sandbox sign-in unavailable.';submit.disabled=false;}
+  });
+ }
  button.disabled=false;status.textContent='Review-only account connection configured. Check saved test access; no provider request or payment is made.';
  button.addEventListener('click',async()=>{
   button.disabled=true;list.replaceChildren();status.textContent='Checking saved sandbox account…';

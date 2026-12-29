@@ -12,6 +12,7 @@ class FixtureStore{
   if(mode!==isolated&&(!parent.startsWith(join(root,'radar-stripe-fixture-'))||basename(filename)!=='state.sqlite'))throw Error('ISOLATED_FIXTURE_PATH_REQUIRED');
   this.scope=mode===isolated?'PRIVATE_SANDBOX':'ISOLATED_TEST_FIXTURE';this.db=new DatabaseSync(filename);
   this.db.exec(`PRAGMA busy_timeout=2000; PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON;
+   CREATE TABLE IF NOT EXISTS consumed_logins(digest TEXT PRIMARY KEY,expires INTEGER NOT NULL);
    CREATE TABLE IF NOT EXISTS users(uid TEXT PRIMARY KEY,customer TEXT UNIQUE NOT NULL);
    CREATE TABLE IF NOT EXISTS checkout_intents(uid TEXT PRIMARY KEY,intent TEXT UNIQUE NOT NULL,plan TEXT NOT NULL,created INTEGER NOT NULL,session TEXT UNIQUE);
    CREATE TABLE IF NOT EXISTS events(id TEXT PRIMARY KEY,digest TEXT NOT NULL,created INTEGER NOT NULL);
@@ -19,6 +20,11 @@ class FixtureStore{
    CREATE TABLE IF NOT EXISTS usage(uid TEXT REFERENCES users(uid),feature TEXT,event_key TEXT,units INTEGER,PRIMARY KEY(uid,feature,event_key));
    CREATE TABLE IF NOT EXISTS developer_keys(id TEXT PRIMARY KEY,uid TEXT NOT NULL REFERENCES users(uid),digest TEXT UNIQUE NOT NULL);
    CREATE TABLE IF NOT EXISTS developer_usage(uid TEXT NOT NULL REFERENCES users(uid),minute INTEGER NOT NULL,units INTEGER NOT NULL,PRIMARY KEY(uid,minute));`);
+ }
+ consumeLogin(digest,expires,now){
+  if(!/^[0-9a-f]{64}$/.test(digest)||!Number.isSafeInteger(now)||!Number.isSafeInteger(expires)||expires<=now||expires>now+900)return false;
+  this.db.prepare('DELETE FROM consumed_logins WHERE expires<=?').run(now);
+  return this.db.prepare('INSERT OR IGNORE INTO consumed_logins VALUES(?,?)').run(digest,now+900).changes===1;
  }
  bindFixture(uid,customer){if(!/^[a-zA-Z0-9_-]{1,80}$/.test(uid)||!/^cus_[a-zA-Z0-9]+$/.test(customer))throw Error('INVALID_ACCOUNT');this.db.prepare('INSERT INTO users VALUES(?,?)').run(uid,customer);}
  customer(uid){return this.db.prepare('SELECT customer FROM users WHERE uid=?').get(uid)?.customer;}

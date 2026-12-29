@@ -202,7 +202,7 @@ function testServer({ password, radarKey, request, revision, billing=null, histo
       if(dynamic&&/^frontend-v4-review\/pages\/(terminal|wallet|holders|liquidity|risk|passport|pvi|monitor)\.html$/.test(file))
         body=body.toString().replace('</body>','<script defer src="/dynamic-research.js"></script></body>');
       if (file === 'config.js') {
-        body = body + '\nwindow.RADAR_CACHED_HISTORY_ENABLED = true;\nwindow.RADAR_READONLY_SNAPSHOT_ENABLED = true;\nwindow.RADAR_ACCOUNT_REVIEW_ENABLED = '+String(billing!==null)+';\n';
+        body = body + '\nwindow.RADAR_CACHED_HISTORY_ENABLED = true;\nwindow.RADAR_READONLY_SNAPSHOT_ENABLED = true;\nwindow.RADAR_ACCOUNT_REVIEW_ENABLED = '+String(billing!==null)+';\nwindow.RADAR_SANDBOX_LOGIN_ENABLED = '+String(billing?.loginEnabled===true)+';\n';
       }
       return send(200, TYPES[file.split('.').pop()], body);
     } catch {

@@ -39,7 +39,13 @@ function sandboxAdapter(env){
  const {createSandboxBilling,configuration}=require('./stripe-sandbox.cjs');
  configuration(env);
  const store=require('./stripe-fixture-store.cjs').openSandboxStore(env);
- try{return createSandboxBilling({env,store,resolveUser});}
+ try{
+  const billing=createSandboxBilling({env,store,resolveUser});
+  const login=require('./sandbox-login.cjs').sandboxLogin(env,store,resolveUser);
+  if(!login)return billing;
+  return {...billing,loginEnabled:true,handle:(req,res,url,json)=>url.pathname.startsWith('/api/billing/identity/')
+   ?login(req,res,url,json):billing.handle(req,res,url,json)};
+ }
  catch(e){store.close();throw e;}
 }
 module.exports={accountResolver,sandboxAdapter};
