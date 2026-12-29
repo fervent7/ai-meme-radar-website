@@ -229,9 +229,25 @@
   async function collect(chain,pool){
    chainInfo.textContent=chain+' · Checking finalized blockchain evidence…';
    try{
-    const response=await coldFetch('/api/radar/intelligence',{method:'POST',cache:'no-store',signal,
+    let response=await coldFetch('/api/radar/intelligence',{method:'POST',cache:'no-store',signal,
      headers:{'X-Radar-Research':'1','Content-Type':'application/json'},body:JSON.stringify({chain,address,...(readOnly?{phase:'latest'}:pool?{pool}:{})})},chainInfo);
-    const d=await response.json();
+    let d=await response.json();
+    // A competing scheduler may have reserved this job but not committed it yet.
+    // Only re-read its journal. A real admission denial must never start another job.
+    if(active()&&response.ok&&d.cached===true&&d.status==='RETRY_LATER'&&
+       d.chain===chain&&M.same(chain,d.address,address)){
+     chainInfo.textContent='Acquisition deferred · Checking saved results…';
+     for(const wait of [3000,9000]){
+      await new Promise(resolve=>setTimeout(resolve,wait));
+      if(!active()||signal.aborted)return;
+      response=await fetch('/api/radar/intelligence',{method:'POST',cache:'no-store',
+       signal:AbortSignal.any([signal,AbortSignal.timeout(15000)]),
+       headers:{'X-Radar-Research':'1','Content-Type':'application/json'},
+       body:JSON.stringify({chain,address,phase:'latest'})});
+      d=await response.json();
+      if(!response.ok||d.chain!==chain||!M.same(chain,d.address,address)||d.status!=='UNAVAILABLE')break;
+     }
+    }
     if(!active())return;
     if(!response.ok||d.chain!==chain||!M.same(chain,d.address,address))throw Error();
     observation=d;

@@ -45,7 +45,7 @@ async function exercise(browser,origin,password,inputs,follow=false,view="termin
      await page.locator('#dynamicResearch select').selectOption(chain);
      await page.waitForSelector('#dynamicResearch [data-state]',{timeout:85000});
     }
-    const success=requests.find(r=>r.ok());
+    const success=requests.filter(r=>r.ok()&&r.request().postDataJSON().phase!=='latest_activity').at(-1);
     const result=await success.json();
     if(!scheduled)console.info('SUBMIT_TEST mobile',view,chain,result.status,result.pool||'-',requests.length,result.scheduled);
     if(result.chain!==chain||!M.same(chain,address,result.address))throw Error();
