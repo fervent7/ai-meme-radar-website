@@ -144,6 +144,7 @@
     details.append(node('summary','Wallet DNA and liquidity · Partial transaction sample · Slot '+d.slot));
     if(d.indexed){
      const x=d.indexed;
+     if(x.reused)details.append(node('p','Empty continuation · Showing prior verified records for '+x.reused+' transaction signatures at this slot.'));
      details.append(node('p','Helius · '+x.transactions+' candidate transactions · '+x.pages+' indexed pages · '+
       x.elapsed_ms+' ms index time · '+x.requests+' total RPC requests · '+
       (x.more?'Additional pages pending':'Index page range exhausted. Independent coverage checks still apply.')));

@@ -38,6 +38,8 @@ test('matched samples are neither complete windows nor address identities',()=>{
  const indexed={method:'getTransactionsForAddress',pages:2,transactions:18,elapsed_ms:320,more:true,requests:4,cursor:'secret'};
  const batch={...d,indexed,trades:[],coverage:{...d.coverage,matched:0,unresolved:18,sampled_buying_owners:0,sampled_selling_owners:0}};
  assert.equal(project(batch,activity).indexed.cursor,undefined);
+ assert.equal(project({...batch,indexed:{...indexed,transactions:0,reused:18}},activity).indexed.reused,18);
+ assert.throws(()=>project({...batch,indexed:{...indexed,reused:1}},activity));
  assert.throws(()=>project({...batch,indexed:{...indexed,requests:5}},activity));
  assert.throws(()=>project({...batch,indexed:{...indexed,transactions:17}},activity));
  assert.throws(()=>project({...batch,indexed:undefined},activity));

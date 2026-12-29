@@ -63,8 +63,10 @@ function project(d,q){
    if(method!=='getTransactionsForAddress'||![pages,transactions,elapsed_ms,requests].every(integer)||
       pages<1||pages>2||requests<pages||requests>4||transactions>32||typeof more!=='boolean'||
       !Array.isArray(d.trades))throw Error('INDEX_METADATA');
-   cap=transactions;
-   result.indexed={method,pages,transactions,elapsed_ms,more,requests};
+   const reused=d.indexed.reused??0;
+   if(!integer(reused)||reused>32||(reused&&transactions))throw Error('INDEX_REPLAY');
+   cap=transactions+reused;
+   result.indexed={method,pages,transactions,elapsed_ms,more,requests,reused};
   }
   if(c.anchor_slot!==d.slot||c.complete!==false||c.buyer_growth_verified!==false||
      ![c.matched,c.sampled_buying_owners,c.sampled_selling_owners,c.unresolved].every(integer)||
