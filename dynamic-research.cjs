@@ -142,6 +142,13 @@ function project(d,q){
       cumulative<logs||cumulative>logs+512*(start-high)||!/^0x[0-9a-f]{64}$/i.test(parent))
     throw Error('EVM_HISTORY');
    result.history={start,low,cumulative};
+   const {checked,balance_check_held:held}=d.history;
+   if(checked!==undefined||held!==undefined){
+    if(held===true&&checked===undefined)result.history.checkHeld=true;
+    else if(held===undefined&&integer(checked)&&checked<=Math.min(2,2*logs)&&low>0)
+     result.history.reconciliation={checked,high,low};
+    else result.history.checkHeld=true;
+   }
   }
   if(d.history_held===true)result.historyHeld=true;
   if(d.holder_sample){

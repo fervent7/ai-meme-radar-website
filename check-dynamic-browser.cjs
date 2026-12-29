@@ -30,6 +30,16 @@ s.listen(0,'127.0.0.1',async()=>{
  if(!(await page.locator('#dynamicResearch .passport-reading').textContent()).includes('88'))throw Error('report');
  }
  if(!await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))throw Error(view+' overflows at '+width);
+ if(view==='terminal'){
+  const reads=[];
+  const track=r=>{if(r.url().endsWith('/api/radar/intelligence'))reads.push(r.postDataJSON());};
+  page.on('request',track);
+  await page.locator('a[href="wallet.html"]').first().evaluate(a=>a.click());
+  await page.waitForURL('**/wallet.html');
+  await page.locator('#dynamicResearch [data-state=PARTIAL]').waitFor();
+  page.off('request',track);
+  if(reads.length!==1||reads[0].phase!=='latest'||reads[0].address!==mint||scans!==1||page.url().includes(mint))throw Error('context isolation');
+ }
  console.log('Fixture passed',view,width);
  }
  await page.close();

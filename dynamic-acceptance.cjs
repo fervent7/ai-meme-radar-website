@@ -64,6 +64,18 @@ async function exercise(browser,origin,password,inputs,follow=false,view="termin
     }else if(result.status==='CONTRACT'&&text.includes(result.supply)&&text.includes(String(result.block))){
      console.info('DYNAMIC_TEST contract',chain,result.block,result.decimals,result.source,result.observed,result.transfers?.length,result.balances?.length);
     }
+    if(result.status==='CONTRACT'&&view==='terminal'&&!scheduled){
+     stage='context';
+     const destination={ethereum:'wallet',base:'holders',bsc:'passport'}[chain];
+     const reply=page.waitForResponse(r=>r.url()===origin+'/api/radar/intelligence'&&r.ok()&&
+       r.request().postDataJSON().phase==='latest',{timeout:45000});
+     await page.locator('a[href="'+destination+'.html"]').first().evaluate(a=>a.click());
+     const saved=await (await reply).json();
+     await page.locator('#dynamicResearch [data-state=CONTRACT]').waitFor({timeout:15000});
+     if(!saved.cached||saved.chain!==chain||saved.address!==result.address||saved.hash!==result.hash||
+        !page.url().endsWith('/'+destination+'.html')||!(await box.innerText()).includes(saved.supply))throw Error();
+     console.info('DYNAMIC_TEST context',chain,destination,saved.address,saved.block,saved.history?.reconciliation?.checked??'unchecked');
+    }
     if(follow&&chain==='solana'&&['PARTIAL','FINALIZED'].includes(result.status)){
      stage='follow';
      const next=await page.waitForResponse(r=>r.url()===origin+'/api/radar/intelligence'&&r.status()===200&&

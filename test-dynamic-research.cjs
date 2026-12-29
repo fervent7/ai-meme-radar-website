@@ -109,6 +109,12 @@ test('linked EVM history exports only bounded progress without disclosing ledger
  const p=project(row,evm);
  assert.deepEqual(p.history,{start:90,low:85,cumulative:5});
  assert.equal(p.private_history,undefined);
+ const checked=change=>project({...row,history:{...history,...change}},evm).history;
+ assert.deepEqual(checked({checked:2}).reconciliation,{checked:2,high:87,low:85});
+ for(const change of [{checked:3},{checked:-1},{checked:1,logs:0},{checked:1,balance_check_held:true},{balance_check_held:true}]){
+  assert.equal(checked(change).checkHeld,true);
+  assert.equal(checked(change).reconciliation,undefined);
+ }
  for(const change of [{start:101},{low:84},{low:88},{cumulative:2},{logs:2000},{parent:'invalid'}])
   assert.throws(()=>project({...row,history:{...history,...change}},evm));
 });

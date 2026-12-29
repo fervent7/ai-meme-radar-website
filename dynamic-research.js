@@ -235,6 +235,7 @@
     if(!active())return;
     if(!response.ok||d.chain!==chain||!M.same(chain,d.address,address))throw Error();
     observation=d;
+    if(['FINALIZED','CONTRACT','PARTIAL'].includes(d.status))context={address,chain};
     scheduled=d.scheduled===true;
     chainInfo.dataset.state=d.status;
     chainInfo.dataset.scheduled=String(scheduled);
@@ -245,16 +246,20 @@
      await root.RadarMintLookup?.(address,'solana',true);
      if(active())showMovements(d);
      if(active()&&!paused&&d.pool){
-      if(d.cached)void sample({...d,scheduled:true});
-      activity.textContent=scheduled?'Server transaction check scheduled · Results pending.':'A bounded transaction sample will follow while this view remains open.';
-      sampleTimer=setTimeout(()=>sample(d),scheduled?125000:65000);
+      if(d.cached||readOnly)void sample({...d,scheduled:true});
+      activity.textContent=readOnly?'Reading saved transaction evidence…':scheduled?'Server transaction check scheduled · Results pending.':'A bounded transaction sample will follow while this view remains open.';
+      if(!readOnly||scheduled)sampleTimer=setTimeout(()=>sample(d),scheduled?125000:65000);
      }
     }else if(d.status==='CONTRACT'){
-     const events=d.pool&&d.pool===pool?.toLowerCase()?' · Factory-verified pool '+d.pool+' · Single-block buys / sells '+(d.BUY??'—')+' / '+(d.SELL??'—')+' · Deposits / withdrawals '+(d.DEPOSIT??'—')+' / '+(d.WITHDRAWAL??'—'):' · Pool not verified';
+     const events=d.pool&&(d.pool===pool?.toLowerCase()||readOnly&&d.cached)?' · Factory-verified pool '+d.pool+' · Single-block buys / sells '+(d.BUY??'—')+' / '+(d.SELL??'—')+' · Deposits / withdrawals '+(d.DEPOSIT??'—')+' / '+(d.WITHDRAWAL??'—'):' · Pool not verified';
      chainInfo.textContent=prefix+chain+' · Finalized block '+d.block+' · '+time(d.observed)+' · '+d.source+' · Supply '+d.supply+' raw · '+d.decimals+' decimals'+events+' · Holder coverage unavailable';
      if(d.history){
       const {start,low,cumulative}=d.history;
       chainInfo.append(node('p','Partial transfer history · finalized blocks '+low+'–'+start+' · '+cumulative+' returned logs · Holder totals and trader attribution remain unverified.'));
+      const batch=d.history.reconciliation;
+      if(batch?.checked)chainInfo.append(node('p','Canonical balance changes reconciled for '+batch.checked+
+       ' sampled address'+(batch.checked===1?'':'es')+' · Blocks '+batch.low+'–'+batch.high+' only.'));
+      else chainInfo.append(node('p',d.history.checkHeld?'Balance reconciliation held. Transfer logs alone cannot verify balances.':'No reconciled participant balances in this batch.'));
      }else if(d.historyHeld)chainInfo.append(node('p','Historical collection paused. The previous checkpoint is retained.'));
      if(d.transfers){
       const panel=node('details');
@@ -316,7 +321,10 @@
   if(sol)void scanRisk('solana');
   const parallel=sol?collect('solana'):null;
   let found,report;
-  try{
+  if(readOnly&&round===0){
+   market.textContent='Saved token context · Submit to refresh market and risk observations.';
+   pause.hidden=true;
+  }else try{
    const r=await coldFetch('/api/public/market?'+new URLSearchParams({chain:network,address}),{headers:{'X-Radar-Public-Market':'1'},cache:'no-store',signal},market);
    const d=await r.json();if(!active())return;
    if(r.status===409&&d.status==='NETWORK_REQUIRED')choose.hidden=false;
@@ -385,7 +393,21 @@
   }
   later(follow,scheduled?(round===1&&sol?420000:355000):305000);
  }
- function reset(){cancel();paused=false;round=0;choose.value='';delete chainInfo.dataset.state;}
+ let context=null;
+ const handoff='radar.research.next.v1';
+ doc.addEventListener('click',event=>{
+  const link=event.target.closest?.('a[href]');
+  if(!link||link.target||event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+  try{
+   sessionStorage.removeItem(handoff);
+   if(!context||context.address!==field.value.trim())return;
+   const dest=new URL(link.href);
+   if(dest.origin!==location.origin||dest.search||dest.hash||
+     !/^\/frontend-v4-review\/pages\/(terminal|wallet|holders|liquidity|risk|passport|pvi|monitor)\.html$/.test(dest.pathname))return;
+   sessionStorage.setItem(handoff,JSON.stringify({...context,path:dest.pathname,at:Date.now()}));
+  }catch{ /* Storage disabled. Manual submissions remain available. */ }
+ });
+ function reset(){context=null;cancel();paused=false;round=0;choose.value='';delete chainInfo.dataset.state;}
  field.addEventListener('input',()=>{reset();later(()=>start(),700);});
  choose.onchange=()=>{if(choose.value)start(true);};
  form.addEventListener('submit',event=>{
@@ -406,4 +428,16 @@
   }
   start(true);
  },true);
+ try{
+  const raw=sessionStorage.getItem(handoff);
+  sessionStorage.removeItem(handoff);
+  const c=JSON.parse(raw);
+  if(c&&c.path===location.pathname&&!field.value&&Number.isSafeInteger(c.at)&&
+    Date.now()>=c.at&&Date.now()-c.at<60000&&typeof c.address==='string'&&
+    ['solana','ethereum','base','bsc'].includes(c.chain)&&M.valid(c.chain,c.address)){
+   field.value=c.address;
+   if(c.chain!=='solana')choose.value=c.chain;
+   start(true,true);
+  }
+ }catch{ /* No trusted handoff. */ }
 })(window);
