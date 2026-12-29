@@ -129,6 +129,14 @@ function testServer({ password, radarKey, request, revision, billing=null, histo
     }
 
     try {
+      if(dynamic&&url.pathname.startsWith('/staging/')){
+        if(!['GET','HEAD'].includes(req.method))return json(405,{status:'METHOD_NOT_ALLOWED'});
+        const file=url.pathname.slice('/staging/'.length)||'index.html';
+        if(!['index.html','styles.css','app.js','public-scanner.js'].includes(file))return json(404,{status:'NOT_FOUND'});
+        return send(200,TYPES[file.split('.').pop()],await readFile(join(__dirname,'staging',file)),{
+          'Content-Security-Policy':"default-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'"
+        });
+      }
       if(url.pathname.startsWith('/candidate/')){
         if(!['GET','HEAD'].includes(req.method))return json(405,{status:'METHOD_NOT_ALLOWED'});
         const prefix='/candidate/'+commit+'/';

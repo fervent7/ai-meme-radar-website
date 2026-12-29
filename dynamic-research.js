@@ -465,6 +465,21 @@
   start(true);
  },true);
  try{
+  const fromScanner='radar.staging.next.v1';
+  const intent=sessionStorage.getItem(fromScanner);
+  sessionStorage.removeItem(fromScanner);
+  if(intent&&location.pathname==='/frontend-v4-review/pages/terminal.html'&&!field.value){
+   const item=JSON.parse(intent),elapsed=Date.now()-item.at;
+   if(Number.isSafeInteger(item.at)&&elapsed>=0&&elapsed<60000&&typeof item.address==='string'&&
+      ['auto','solana','ethereum','base','bsc'].includes(item.chain)&&
+      M.valid(item.chain==='auto'?'ethereum':item.chain,item.address)){
+    sessionStorage.removeItem(handoff);
+    field.value=item.address;
+    if(!['auto','solana'].includes(item.chain))choose.value=item.chain;
+    start(true,false);
+    return;
+   }
+  }
   const raw=sessionStorage.getItem(handoff);
   sessionStorage.removeItem(handoff);
   const c=JSON.parse(raw);

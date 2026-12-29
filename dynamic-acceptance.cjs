@@ -24,20 +24,26 @@ async function walkEvidence(page,origin,result){
   console.info('DYNAMIC_TEST navigation',view,saved.address,saved.slot,saved.count);
  }
 }
-async function exercise(browser,origin,password,inputs,follow=false,view="terminal",scheduled=false,walk=false){
- const ctx=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,httpCredentials:{origin,username:'reviewer',password}});
+async function exercise(browser,origin,password,inputs,follow=false,view="terminal",scheduled=false,walk=false,staging=false,width=390){
+ const ctx=await browser.newContext({viewport:{width,height:844},isMobile:width===390,hasTouch:width===390,httpCredentials:{origin,username:'reviewer',password}});
  try{
   await ctx.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
   for(const [chain,address] of inputs){
    let stage='open';
    const page=await ctx.newPage();
    try{
-    await page.goto(origin+'/frontend-v4-review/pages/'+view+'.html');
+    await page.goto(origin+(staging?'/staging/':'/frontend-v4-review/pages/'+view+'.html'));
     stage='address';
     const requests=[];
     page.on('response',r=>{if(r.url()===origin+'/api/radar/intelligence'&&r.status()!==401)requests.push(r);});
     await page.locator('#address').fill(address);
-    if(!scheduled)await page.locator('#address').press('Enter');
+    if(staging){
+     if(!await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))throw Error();
+     await page.locator('#open-intelligence').click();
+     await page.waitForURL(origin+'/frontend-v4-review/pages/terminal.html');
+     if(await page.locator('#address').inputValue()!==address)throw Error();
+     console.info('STAGING_TEST handoff',chain,width);
+    }else if(!scheduled)await page.locator('#address').press('Enter');
     stage='automatic';
     await page.locator('#dynamicResearch [data-state]').or(page.locator('#dynamicResearch select:visible')).first().waitFor({state:'visible',timeout:85000});
     if(!requests.length&&chain!=='solana'){
@@ -128,7 +134,8 @@ async function run(server,e){
    !/^[0-9a-f]{40}$/.test(e.RENDER_GIT_COMMIT)||e.DYNAMIC_TEST_REVISION!==e.RENDER_GIT_COMMIT||
    !(remaining>0&&remaining<1800))return;
  const inputs=(e.DYNAMIC_TEST_INPUTS||'').split(',').map(p=>p.split(':'));
- if(inputs.length>3||inputs.some(p=>p.length!==2||!['solana','ethereum','base','bsc'].includes(p[0])||!M.valid(...p)))return;
+ const staging=e.DYNAMIC_TEST_STAGING==='1';
+ if(inputs.length>(staging?4:3)||inputs.some(p=>p.length!==2||!['solana','ethereum','base','bsc'].includes(p[0])||!M.valid(...p)))return;
  let browser;
  try{
   const chromium=(await import('@sparticuz/chromium')).default;
@@ -139,7 +146,7 @@ async function run(server,e){
    if(i)await new Promise(resolve=>setTimeout(resolve,i*105000));
    if(Number(e.DYNAMIC_TEST_UNTIL)>Date.now()/1000)
     await exercise(browser,'http://127.0.0.1:'+server.address().port,e.RADAR_WEBSITE_TEST_PASSWORD,[input],false,'terminal',false,
-     inputs.length===1&&input[0]==='solana'&&e.DYNAMIC_TEST_WALK==='1');
+     inputs.length===1&&input[0]==='solana'&&e.DYNAMIC_TEST_WALK==='1',staging,staging&&i%2===1?1440:390);
   }));
  }finally{await browser?.close();}
 }
