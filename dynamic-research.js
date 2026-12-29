@@ -158,6 +158,9 @@
       details.append(node('p',label+' · '+x.previous+' → '+x.current+' distinct addresses · Growth '+(x.growth_pct===null?'undefined':x.growth_pct.toFixed(2)+'%')+
        ' · Returning '+x.returning+' · New to interval '+x.new_to_window+' · Repeat '+x.repeated+' · Transactions '+x.transactions));
      }
+     const ratio=n=>Number.isFinite(n)?n.toFixed(2)+' : 1':'undefined (no sells)';
+     details.append(node('p','Latest five minutes · Unique buyer / seller wallets '+ratio(w.walletRatio)+
+      ' · Buy / sell swaps '+ratio(w.swapRatio)));
      details.append(node('p','Historical on-chain activity. Organic activity and common control remain unverified.'));
      for(const t of w.proof){
       details.append(node('p',t.direction+' · '+t.owner+' · Slot '+t.slot));

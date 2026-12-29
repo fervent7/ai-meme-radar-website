@@ -246,5 +246,8 @@ function traderWindow(w,slot,observed,signature){
   if(Object.keys(out).some(k=>given?.[k]!==out[k]))throw Error('WINDOW_TOTAL');
   return out;
  }
- return {start:w.start,end:w.end,buyers:side('BUY',w.buyers),sellers:side('SELL',w.sellers),proof};
+ const buyers=side('BUY',w.buyers),sellers=side('SELL',w.sellers);
+ return {start:w.start,end:w.end,buyers,sellers,proof,
+  walletRatio:sellers.current?buyers.current/sellers.current:null,
+  swapRatio:sellers.transactions?buyers.transactions/sellers.transactions:null};
 }

@@ -133,6 +133,12 @@ test('closed window verifies returning and repeat addresses at the half-open bou
   coverage:{matched:0,unresolved:0,sampled_buying_owners:0,sampled_selling_owners:0,complete:false,buyer_growth_verified:false,anchor_slot:15},
   links:[],events:[],trades:[],trader_window:w};
  assert.deepEqual(project(row,activity).window.buyers,w.buyers);
+ assert.equal(project(row,activity).window.walletRatio,null);
+ const sell={...attribution[2],signature:'d'.repeat(88),direction:'SELL',slot:13};
+ const both=project({...row,trader_window:{...w,attribution:[...attribution,sell],
+  sellers:{...zero,current:1,transactions:1,new_to_window:1,delta:1}}},activity).window;
+ assert.equal(both.walletRatio,1);
+ assert.equal(both.swapRatio,2);
  for(const change of [{buyers:{...w.buyers,current:2}},{attribution:[...attribution,attribution[0]]},{closing_slot:9},{organic_verified:true}])
   assert.throws(()=>project({...row,trader_window:{...w,...change}},activity));
 });

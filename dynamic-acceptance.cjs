@@ -41,7 +41,7 @@ async function exercise(browser,origin,password,inputs,follow=false,view="termin
      if(scheduled){
       const metrics=await box.locator('.selected-passport [data-metric]').count();
       if(!result.scheduled||!await box.locator('[data-scheduled=true]').count()||
-         (view==='passport'&&metrics!==7))throw Error();
+         (['passport','pvi'].includes(view)&&metrics!==7))throw Error();
       console.info('SCHEDULE_TEST verified',view,address,result.slot,result.count,metrics);
       return true;
      }
@@ -131,7 +131,7 @@ module.exports.schedule=async function(server,e){
    await new Promise(resolve=>setTimeout(resolve,30000));
   }
  }else{
- const response=await fetch('https://api-v3.raydium.io/pools/info/list?poolType=standard&poolSortField=volume24h&sortType=desc&pageSize=100&page=11',
+ const response=await fetch('https://api-v3.raydium.io/pools/info/list?poolType=standard&poolSortField=volume24h&sortType=desc&pageSize=100&page=13',
    {signal:AbortSignal.timeout(12000),redirect:'error'});
  const rows=(await response.json()).data.data;
  const native='So11111111111111111111111111111111111111112';
@@ -148,7 +148,7 @@ module.exports.schedule=async function(server,e){
   browser=await require('playwright-core').chromium.launch({executablePath:await chromium.executablePath(),
    args:chromium.args.filter(a=>a!=='--single-process'),env:{HOME:'/tmp',PATH:e.PATH,LD_LIBRARY_PATH:e.LD_LIBRARY_PATH||''}});
 
-  for(const view of ['terminal','passport','holders','wallet','risk','liquidity']){
+  for(const view of ['terminal','passport','holders','wallet','risk','liquidity','pvi','monitor']){
    if(Date.now()/1000>=Number(e.SCHEDULE_TEST_UNTIL))break;
    const ok=await exercise(browser,'http://127.0.0.1:'+server.address().port,e.RADAR_WEBSITE_TEST_PASSWORD,
     [['solana',mint.address]],false,view,true);
