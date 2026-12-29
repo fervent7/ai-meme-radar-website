@@ -21,6 +21,7 @@ s.listen(0,'127.0.0.1',async()=>{
  if(width===390)await page.press('#address','Enter');
  if(await page.locator('#walletPool:visible,#network:visible').count())throw Error('duplicate scope inputs');
  await page.locator('#dynamicResearch [data-state=PARTIAL]').waitFor();
+ if(await page.locator('#mintLedger').count()!==1)throw Error('missing mint lookup '+view);
  if(scans!==1||await page.locator('#scanToken:visible').count())throw Error('unified scan '+scans);
  if(attempts!==before+(before===0?2:1))throw Error('duplicate acquisition');
  if(['terminal','passport','pvi'].includes(view)){

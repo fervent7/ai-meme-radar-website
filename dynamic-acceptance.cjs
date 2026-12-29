@@ -148,7 +148,7 @@ module.exports.schedule=async function(server,e){
   browser=await require('playwright-core').chromium.launch({executablePath:await chromium.executablePath(),
    args:chromium.args.filter(a=>a!=='--single-process'),env:{HOME:'/tmp',PATH:e.PATH,LD_LIBRARY_PATH:e.LD_LIBRARY_PATH||''}});
 
-  for(const view of ['terminal','passport','holders','wallet','risk','liquidity','pvi','monitor']){
+  for(const view of resume&&e.SCHEDULE_TEST_SUPPLEMENT==='1'?['pvi','monitor']:['terminal','passport','holders','wallet','risk','liquidity','pvi','monitor']){
    if(Date.now()/1000>=Number(e.SCHEDULE_TEST_UNTIL))break;
    const ok=await exercise(browser,'http://127.0.0.1:'+server.address().port,e.RADAR_WEBSITE_TEST_PASSWORD,
     [['solana',mint.address]],false,view,true);
