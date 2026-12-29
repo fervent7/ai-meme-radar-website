@@ -41,3 +41,21 @@ test('release adapter rejects a review or TEST engine',()=>{
  for(const host of ['engine-test.invalid','review.invalid','localhost'])assert.throws(()=>scannerMarketOnly({
   origin,key,endpoint:'https://'+host+'/api/research/public-market'}));
 });
+test('standalone scanner boots in isolation and never mounts research or billing',async t=>{
+ const {service}=require('./scanner-service.cjs');
+ const env={RADAR_SCANNER_ENABLED:'1',RADAR_SCANNER_ORIGIN:origin,RADAR_SCANNER_ENDPOINT:endpoint,RADAR_SCANNER_KEY:key};
+ for(const extra of [{RADAR_SCANNER_ENABLED:'0'},{DATABASE_URL:'fixture'},{STRIPE_SECRET_KEY:'fixture'},{RADAR_TEST_ACCESS_KEY:'fixture'}])
+  assert.throws(()=>service({...env,...extra}),/DEDICATED/);
+ let calls=0;
+ const server=service(env,async()=>{calls++;return Response.json({status:'NO_INDEXED_POOL'},{status:404});});
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));t.after(()=>server.close());
+ const hit=path=>new Promise((resolve,reject)=>{
+  http.get({host:'127.0.0.1',port:server.address().port,path,headers:{Host:'public.invalid','X-Radar-Public-Market':'1'}},r=>{
+   r.resume();resolve(r.statusCode);
+  }).on('error',reject);
+ });
+ for(const path of ['/api/billing/account','/api/radar/intelligence','/config.js'])assert.equal(await hit(path),404);
+ assert.equal(calls,0);
+ assert.equal(await hit('/api/public/market?chain=auto&address='+'A'.repeat(32)),404);
+ assert.equal(calls,1);
+});
