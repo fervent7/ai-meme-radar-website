@@ -280,6 +280,8 @@
      if(d.history){
       const {start,low,cumulative}=d.history;
       chainInfo.append(node('p','Partial transfer history · finalized blocks '+low+'–'+start+' · '+cumulative+' returned logs · Holder totals and trader attribution remain unverified.'));
+      const cross=d.history.overlap;
+      if(cross)chainInfo.append(node('p','Birdeye · '+cross.matched+' of '+cross.hints+' transaction references matched transfer logs for blocks '+cross.low+'–'+cross.high+' · Retrieved '+new Date(cross.retrieved*1000).toLocaleString()+'. A matching hash does not verify a swap or identify a buyer.'));
       const batch=d.history.reconciliation;
       if(batch?.checked)chainInfo.append(node('p','Canonical balance changes reconciled for '+batch.checked+
        ' sampled address'+(batch.checked===1?'':'es')+' · Blocks '+batch.low+'–'+batch.high+' only.'));

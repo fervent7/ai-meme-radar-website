@@ -176,3 +176,14 @@ test('Birdeye hints cannot replace finalized counts or cross chain boundaries',(
  for(const patch of [{verified:true},{address:'different'},{chain:'base'}])
   assert.equal(project({...body,birdeye:{...b,...patch}},q).birdeye,undefined);
 });
+test('EVM overlap is limited to the scoped historical batch and never exposes provider hashes',()=>{
+ const evm=target({chain:'base',address:'0x'+'aa'.repeat(20)}),hash='0x'+'cc'.repeat(32);
+ const history={start:90,high:87,low:85,logs:3,cumulative:5,parent:hash,coverage:'PARTIAL_LINKED_BLOCKS'};
+ const b={...evm,source:'Birdeye',scope:'TRANSACTION_OVERLAP_ONLY',kind:'trades',verified:false,complete:false,
+  unique_hints:15,matched_signatures:1,retrieved:1780000000,private_hashes:[hash]};
+ const row={...body,...evm,block:100,block_hash:hash,decimals:6,status:'CONTRACT',source:'fixture',history};
+ const check=patch=>project({...row,birdeye_overlap:{...b,...patch}},evm).history.overlap;
+ assert.deepEqual(check({}),{matched:1,hints:15,retrieved:1780000000,low:85,high:87});
+ for(const change of [{complete:true},{chain:'ethereum'},{matched_signatures:4},{verified:true}])
+  assert.equal(check(change),undefined);
+});

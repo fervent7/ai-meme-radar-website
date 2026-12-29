@@ -164,6 +164,15 @@ function project(d,q){
       cumulative<logs||cumulative>logs+512*(start-high)||!/^0x[0-9a-f]{64}$/i.test(parent))
     throw Error('EVM_HISTORY');
    result.history={start,low,cumulative};
+   const overlap=d.birdeye_overlap??d.birdeye;
+   if(overlap?.kind==='trades'&&overlap.chain===q.chain&&overlap.address===q.address&&
+      overlap.source==='Birdeye'&&overlap.scope==='TRANSACTION_OVERLAP_ONLY'&&
+      overlap.verified===false&&overlap.complete===false&&integer(overlap.retrieved)&&
+      overlap.retrieved>0&&overlap.retrieved<=Date.now()/1000+60&&integer(overlap.unique_hints)&&
+      overlap.unique_hints<=50&&integer(overlap.matched_signatures)&&
+      overlap.matched_signatures<=Math.min(logs,overlap.unique_hints))
+    result.history.overlap={hints:overlap.unique_hints,matched:overlap.matched_signatures,
+                            retrieved:overlap.retrieved,low,high};
    const {checked,balance_check_held:held}=d.history;
    if(checked!==undefined||held!==undefined){
     if(held===true&&checked===undefined)result.history.checkHeld=true;
