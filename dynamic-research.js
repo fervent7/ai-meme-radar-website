@@ -222,6 +222,11 @@
       (d.missing===null?'':' · '+d.missing+' balances withheld for missing amounts')+
       (d.distinct_accounts===undefined?'':' · Indexed traversal: '+d.distinct_accounts+' distinct accounts, '+d.duplicates+' repeats, '+d.conflicts+' conflicts')+
       ' · Finalized holder count unavailable'+(d.more?' · More pages pending':'');
+     if(d.comparison){
+      const {index_slot,index_raw,supply_raw}=d.comparison;
+      const diff=BigInt(index_raw)-BigInt(supply_raw);
+      chainInfo.append(node('p','Index watermark '+index_slot+' · Indexed balance '+index_raw+' raw · Finalized supply '+supply_raw+' raw · Difference '+diff+' raw · Index completeness unverified.'));
+     }
     }else chainInfo.textContent=chain+' · '+({HELD:'Evidence did not reconcile or provider unavailable',UNAVAILABLE:'Provider unavailable',RETRY_LATER:'Request budget or cooldown active',LIMIT_EXCEEDED:'Account coverage exceeds current budget',SAVED:'Saved ledger only'}[d.status]||'Evidence unavailable')+'.';
    }catch{if(active())chainInfo.textContent='On-chain refresh unavailable. Saved observations retain their original timestamps.';}
   }

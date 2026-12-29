@@ -111,3 +111,12 @@ test('linked EVM history exports only bounded progress without disclosing ledger
  for(const change of [{start:101},{low:84},{low:88},{cumulative:2},{logs:2000},{parent:'invalid'}])
   assert.throws(()=>project({...row,history:{...history,...change}},evm));
 });
+test('index supply is diagnostic only after terminal deduplicated coverage',()=>{
+ const comparison={index_slot:123,index_raw:'9007199254740993',supply_raw:'9007199254740994'};
+ const row={...body,status:'PARTIAL',coverage:{first_page:1,last_page:1,accounts_read:5,next_page:null,missing_amount:0},
+  index_stats:{distinct_accounts:5,duplicates:0,conflicts:0,comparison}};
+ const out=project(row,q);
+ assert.deepEqual(out.comparison,comparison); assert.equal(out.count,undefined);
+ for(const change of [{next_page:2},{missing_amount:1}])assert.throws(()=>project({...row,coverage:{...row.coverage,...change}},q));
+ assert.throws(()=>project({...row,index_stats:{...row.index_stats,duplicates:1}},q));
+});

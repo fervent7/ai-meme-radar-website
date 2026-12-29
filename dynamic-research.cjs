@@ -41,6 +41,13 @@ function project(d,q){
    if(![distinct_accounts,duplicates,conflicts].every(integer)||distinct_accounts+duplicates>1000*b||
       distinct_accounts+duplicates<n||conflicts>distinct_accounts||conflicts>duplicates)throw Error('INDEX_SCOPE');
    Object.assign(result,{distinct_accounts,duplicates,conflicts});
+   if(d.index_stats.comparison){
+    const {index_slot,index_raw,supply_raw}=d.index_stats.comparison;
+    const u64=v=>typeof v==='string'&&/^(0|[1-9][0-9]{0,19})$/.test(v)&&BigInt(v)<2n**64n;
+    if(c!==null||missing!==0||duplicates||!distinct_accounts||!integer(index_slot)||!index_slot||
+       !u64(index_raw)||!BigInt(index_raw)||!u64(supply_raw))throw Error('INDEX_SUPPLY');
+    result.comparison={index_slot,index_raw,supply_raw};
+   }
   }
   return {...result,first:a,last:b,accounts:n,missing:missing??null,more:c!==null};
  }

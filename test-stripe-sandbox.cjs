@@ -9,7 +9,7 @@ const env={RADAR_STRIPE_SANDBOX_ENABLED:'true',STRIPE_SECRET_KEY:['sk','test','f
 function price(id=env.STRIPE_TEST_PRICE_PRO){return{id,livemode:false,active:true,unit_amount:id===env.STRIPE_TEST_PRICE_STUDIO?4999:1999,currency:'eur',type:'recurring',recurring:{interval:'month',interval_count:1}};}
 async function fixture(t,billingEnv=env){
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'radar-stripe-fixture-')),file=path.join(dir,'state.sqlite');let store=new FixtureStore(file);store.bindFixture('alice','cus_fixtureAlice');store.bindFixture('bob','cus_fixtureBob');
- const state={now:Math.floor(Date.now()/1000),requests:[],sub:null};state.sub={id:'sub_fixture',customer:'cus_fixtureAlice',livemode:false,status:'active',latest_invoice:{status:'paid'},items:{data:[{price:price(),quantity:1,current_period_end:state.now+3600}]}};
+ const state={now:Math.floor(Date.now()/1000),requests:[],sub:null};state.sub={id:'sub_fixture',customer:'cus_fixtureAlice',livemode:false,status:'active',latest_invoice:{status:'paid',livemode:false,customer:'cus_fixtureAlice',parent:{subscription_details:{subscription:'sub_fixture'}}},items:{data:[{price:price(),quantity:1,current_period_end:state.now+3600}]}};
  const httpClient=Stripe.createFetchHttpClient(async(url,init)=>{
   const u=new URL(url);assert.equal(u.hostname,'api.stripe.com');state.requests.push({path:u.pathname,body:init.body,headers:init.headers});
   let body;
@@ -199,7 +199,7 @@ test('first checkout creates customer through hosted session, binds only signed 
  f.restart();
  assert.equal((await checkout({...headers,'idempotency-key':'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'},'studio')).status,503);
  assert.equal(f.state.requests.filter(x=>x.path==='/v1/checkout/sessions').length,1);
- f.state.sub.customer='cus_fixtureNew';f.state.sub.metadata={radar_user_id:'free-fixture',radar_checkout_intent:intent};
+ f.state.sub.latest_invoice.customer=f.state.sub.customer='cus_fixtureNew';f.state.sub.metadata={radar_user_id:'free-fixture',radar_checkout_intent:intent};
  f.state.session={id:'cs_test_fixture',livemode:false,mode:'subscription',status:'complete',payment_status:'paid',subscription:'sub_fixture',customer:'cus_fixtureNew',client_reference_id:'free-fixture',metadata:{radar_checkout_intent:intent}};
  const object={id:'cs_test_fixture',subscription:'sub_fixture',customer:'cus_fixtureNew'};
  f.state.session.client_reference_id='bob';
@@ -343,7 +343,7 @@ test('signed checkout recovers a lost session response after restart without ano
  f.state.session={id:'cs_test_fixture',created:reserved.created+3601,livemode:false,mode:'subscription',
   status:'complete',payment_status:'paid',subscription:'sub_fixture',customer:account,
   client_reference_id:uid,metadata:{radar_checkout_intent:reserved.intent}};
- f.state.sub.customer=account;
+ f.state.sub.latest_invoice.customer=f.state.sub.customer=account;
  f.state.sub.metadata={radar_user_id:uid,radar_checkout_intent:reserved.intent};
  const object={id:'cs_test_fixture',subscription:'sub_fixture',customer:account};
  assert.equal((await f.event('evt_lostReply','checkout.session.completed',f.state.now,object)).status,503);
@@ -459,7 +459,7 @@ test('a partial Stripe subscription item list cannot establish single-plan eligi
  assert.equal(f.store.access('alice',f.state.now),'pro');
 });
 test('sandbox entitlement rejects mismatched invoice customer and live invoice evidence',async t=>{
- for(const mismatch of [{customer:'cus_other'},{livemode:true}]){
+ for(const mismatch of [{customer:'cus_other'},{livemode:true},{livemode:undefined},{customer:undefined},{parent:null},{subscription:'sub_other'}]){
   const f=await fixture(t);
   Object.assign(f.state.sub.latest_invoice,mismatch);
   await f.event('evt_conflictinginvoice','customer.subscription.updated');
