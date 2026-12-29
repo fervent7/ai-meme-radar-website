@@ -8,7 +8,7 @@ function service(env,request=fetch){
  if(env.RADAR_SCANNER_ENABLED!=='1'||!origin||!endpoint||!key||
     !/^[A-Za-z0-9_-]{32,128}$/.test(key)||Object.keys(env).some(k=>
      (k.startsWith('RADAR_')&&!['RADAR_SCANNER_ENABLED','RADAR_SCANNER_ORIGIN','RADAR_SCANNER_ENDPOINT','RADAR_SCANNER_KEY'].includes(k))||
-     /^(STRIPE_|PGPASSWORD$|PGUSER$|SUPABASE_|HELIUS_|ALCHEMY_|DRPC_)|(^|_)(DATABASE_URL|RPC_URL|PRIVATE_KEY|WEBHOOK_SECRET)$/.test(k)))
+     /^(STRIPE_|BIRDEYE_|MORALIS_|BITQUERY_|TELEGRAM_|PGPASSWORD$|PGUSER$|SUPABASE_|HELIUS_|ALCHEMY_|DRPC_)|(^|_)(DATABASE_URL|RPC_URL|PRIVATE_KEY|WEBHOOK_SECRET|BOT_TOKEN)$/.test(k)))
   throw Error('DEDICATED_SCANNER_ENV_REQUIRED');
  const handle=scannerMarketOnly({origin,endpoint,key,request});
  const server=http.createServer({maxHeaderSize:8192,headersTimeout:10000,requestTimeout:30000},(req,res)=>{
