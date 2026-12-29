@@ -86,6 +86,7 @@ test('balance movement includes entries and exits and rejects supply mismatches'
  const history=[row(4,'a'),row(8,'b')];
  const change=balanceChanges(history);
  assert.equal(change.supplyChange,0n);
+ assert.deepEqual(change.rows.map(r=>r.change),['Departed','Entered']);
  assert.equal(change.rows[0].delta,-9007199254740993n);
  assert.equal(change.rows[1].delta,9007199254740993n);
  history[0].owner_distribution.total_supply_raw='4';assert.throws(()=>balanceChanges(history));

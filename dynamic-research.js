@@ -11,19 +11,20 @@
  for(const [key,name] of [['','Choose a network'],['ethereum','Ethereum'],['bsc','BNB Chain'],['base','Base']]){
   const option=node('option',name);option.value=key;choose.append(option);
  }
+ const risk=node('div'),graph=node('div');
  const passport=node('div');
  passport.className='dynamic-passport';
  const movements=node('div');
  const activity=node('div');
  activity.id='dynamicActivity';
  const pause=node('button','Pause observations');pause.type='button';pause.className='btn';
- box.append(title,market,choose,chainInfo,passport,movements,activity,progress,pause);form.after(box);
+ box.append(title,market,choose,chainInfo,passport,risk,movements,graph,activity,progress,pause);form.after(box);
  const legacy=doc.getElementById('scanToken');
  const scan=node('button','Research token');
  if(legacy){
-  legacy.textContent='Additional market and risk scan';
+  legacy.hidden=true;legacy.disabled=true;legacy.style.display='none';
   const notice=doc.getElementById('freshScanStatus');
-  if(notice)notice.textContent='Address entry starts bounded research. The additional scan uses the legacy market and risk service. Saved History reads existing records.';
+  if(notice)notice.hidden=true;
  }
  scan.id='researchAddress';scan.type='submit';scan.className='btn btn-primary';form.insertBefore(scan,legacy||doc.getElementById('savedHistorySearch'));
  const saved=doc.getElementById('savedHistorySearch');
@@ -61,7 +62,7 @@
   const network=sol?'solana':choose.value||'auto';
   const key=network+':'+address;
   if(last===key&&control&&!control.signal.aborted&&!manual)return;
-  cancel();last=key;movements.replaceChildren();passport.replaceChildren();activity.replaceChildren();delete activity.dataset.state;delete chainInfo.dataset.state;
+  cancel();last=key;risk.replaceChildren();graph.replaceChildren();movements.replaceChildren();passport.replaceChildren();activity.replaceChildren();delete activity.dataset.state;delete chainInfo.dataset.state;
   const n=epoch,active=()=>n===epoch&&field.value.trim()===address;
   const signal=(control=new AbortController()).signal;
   box.hidden=false;choose.hidden=!choose.value;pause.hidden=paused;
@@ -94,14 +95,41 @@
    if(!diff||diff.end!==d.slot)return;
    const panel=node('details');
    panel.append(node('summary',diff.rows.length+' owner balances changed · Slots '+diff.start+' → '+diff.end),
+    node('p',['Entered','Departed','Increased','Decreased'].map(k=>k+' '+diff.rows.filter(r=>r.change===k).length).join(' · ')),
     node('p','Supply change · '+diff.supplyChange+' raw units. Largest 20 movements, including infrastructure. Balance changes alone cannot identify buyers or sellers.'));
    for(const r of diff.rows.slice(0,20)){
-    const row=node('p',r.address+' · '+(r.delta>0n?'+':'')+r.delta+' raw ');
+    const row=node('p',r.change+' · '+r.address+' · '+(r.delta>0n?'+':'')+r.delta+' raw ');
     const copy=node('button','Copy address');copy.type='button';copy.className='btn';
     copy.onclick=async()=>{try{await navigator.clipboard.writeText(r.address);copy.textContent='Copied';}catch{copy.textContent='Select address to copy';}};
     row.append(copy);panel.append(row);
    }
    movements.append(panel);
+  }
+  function walletGraph(d,owners){
+   graph.replaceChildren();
+   if(!d.flows?.length)return;
+   const people=[...new Set(d.flows.flatMap(f=>[f.source_owner,f.destination_owner]))];
+   const menu=node('select'),links=node('div'),info=node('p');
+   menu.setAttribute('aria-label','Inspect a wallet');menu.style.maxWidth='100%';
+   for(const a of people){const option=node('option',a);option.value=a;menu.append(option);}
+   function draw(){
+    const a=menu.value,owner=owners.find(o=>o.owner===a);
+    info.textContent=a+' · '+(owner?owner.balance_raw+' raw · '+D.percent(owner.balance_raw,d.supply)+' of supply':'Balance unavailable')+' · Slot '+d.slot;
+    links.replaceChildren();
+    for(const f of d.flows){
+     if(![f.source_owner,f.destination_owner].includes(a))continue;
+     const incoming=f.destination_owner===a,peer=incoming?f.source_owner:f.destination_owner;
+     const line=node('p'),jump=node('button',(incoming?'← From ':'→ To ')+peer.slice(0,6)+'…'+peer.slice(-5));
+     jump.type='button';jump.className='btn';jump.title=peer;
+     jump.onclick=()=>{menu.value=peer;draw();menu.focus();};
+     line.append(jump,node('span',' · '+f.amount_raw+' raw units'));
+     links.append(line);explorer(links,f.signature,new Date(f.timestamp*1000).toISOString());
+    }
+   }
+   menu.onchange=draw;
+   graph.append(node('h4','Wallet DNA · '+people.length+' observed addresses'),menu,info,links,
+    node('p','Partial transfer history · Select a connected address to explore it. Common ownership unverified.'));
+   draw();
   }
   async function sample(holder){
    if(!active()||paused)return;
@@ -160,6 +188,7 @@
     if(!d.events.length)details.append(node('p','No verified liquidity event in this sample. Activity outside the sample is unknown.'));
     const history=root.RadarMintHistory(address);
     const owners=history?.holders.find(h=>h.slot===d.slot)?.owner_distribution?.owners||[];
+    walletGraph(d,owners);
     for(const edge of d.links){
      const rows=owners.filter(r=>edge.members.includes(r.owner));
      if(rows.length!==2||rows.some(r=>r.kind==='liquidity_pool')||rows.reduce((v,r)=>v+BigInt(r.balance_raw),0n)!==BigInt(edge.balance_raw))continue;
@@ -189,6 +218,7 @@
     try{
      const response=await fetch(url,{...options,signal:attempt.signal});
      if(![502,503,504].includes(response.status)||index===2)return response;
+     if(display===risk&&response.headers.get('content-type')?.includes('application/json'))return response;
     }catch(error){if(index===2||signal.aborted)throw error;}
     finally{clearTimeout(deadline);signal.removeEventListener('abort',abort);}
    }
@@ -254,6 +284,33 @@
     }else chainInfo.textContent=chain+' · '+({HELD:'Evidence did not reconcile or provider unavailable',UNAVAILABLE:'Provider unavailable',RETRY_LATER:'Request budget or cooldown active',LIMIT_EXCEEDED:'Account coverage exceeds current budget',SAVED:'Saved ledger only'}[d.status]||'Evidence unavailable')+'.';
    }catch{if(active())chainInfo.textContent='On-chain refresh unavailable. Saved observations retain their original timestamps.';}
   }
+  async function scanRisk(chain){
+   if(readOnly||round>0)return;
+   risk.textContent='Checking market and liquidity risk…';
+   try{
+    const response=await coldFetch('/api/radar/token-scan',{method:'POST',signal,cache:'no-store',
+     headers:{'X-Radar-Scan':'1','Content-Type':'application/json'},body:JSON.stringify({chain,address})},risk);
+    const data=await response.json();
+    if(!active())return;
+    if(!response.ok||data.status!=='OBSERVED'||data.identity.chain!==chain||
+       !M.same(chain,address,data.identity.token)||!M.valid(chain,data.identity.pool))throw Error();
+    const panel=node('details'),review=data.liquidity_review;
+    panel.append(node('summary',review?'Liquidity risk · '+review.findings.length+' findings':'Risk review · Insufficient verified evidence'),
+     node('p',data.source+' · '+time(data.observed_at_utc)+' · Pool '+data.identity.pool),
+     node('p','Security clearance unavailable · PVI unissued'));
+    if(review){
+     panel.open=true;
+     panel.append(node('p','Assessment · '+time(review.evaluated)));
+     for(const f of review.findings){
+      panel.append(node('p',f.kind==='reserve'?'Quote reserve fell '+f.percent.toFixed(2)+'% between slots '+f.start+' and '+f.end+'. Withdrawal unverified.':
+       'Sell removed '+f.percent.toFixed(2)+'% of quote reserves at slot '+f.slot));
+      if(f.kind==='sell')explorer(panel,f.signature,f.observed);
+     }
+    }
+    risk.replaceChildren(panel);
+   }catch{if(active())risk.textContent='Risk assessment unavailable · No security clearance.';}
+  }
+  if(sol)void scanRisk('solana');
   const parallel=sol?collect('solana'):null;
   let found,report;
   try{
@@ -270,7 +327,7 @@
   }catch{if(active())market.textContent='No current indexed observation available. Liquidity is unknown.';}
   if(!active())return;
   if(sol)await parallel;
-  else if(found||network!=='auto')await collect(found?.chain||network,found?.pool);
+  else if(found||network!=='auto'){void scanRisk(found?.chain||network);await collect(found?.chain||network,found?.pool);}
   else{
    chainInfo.textContent=choose.hidden?'Network not established. No indexed match or provider unavailable.':'Multiple networks matched. Choose a blockchain.';return;
   }

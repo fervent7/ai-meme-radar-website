@@ -44,8 +44,25 @@ function projectScan(data,target,now=Date.now()){
  // This producer supplies no organic-window or concentration bundle. Positive
  // alerts are rejected instead of promoted from market counts.
  if(alerts.categories?.QUALIFIED_ORGANIC_VOLUME?.decision!=='UNVERIFIED')throw Error('UNSUPPORTED_POSITIVE_ALERT');
+ const findings=[];
+ const liquidity=alerts.categories?.LIQUIDITY_RISK;
+ if(target.chain==='solana'&&liquidity?.decision==='MATCHED'&&instant(alerts.evaluated_at_utc,now,120000)&&Array.isArray(liquidity.findings)){
+  const uint=v=>typeof v==='string'&&/^(0|[1-9][0-9]{0,19})$/.test(v)&&BigInt(v)<2n**64n;
+  for(const f of liquidity.findings.slice(0,20)){
+   if(f?.type==='QUOTE_RESERVE_DRAWDOWN'&&Number.isSafeInteger(f.before_slot)&&Number.isSafeInteger(f.after_slot)&&
+      f.before_slot>0&&f.before_slot<f.after_slot&&[f.before_raw,f.after_raw,f.drop_raw].every(uint)&&
+      BigInt(f.before_raw)-BigInt(f.after_raw)===BigInt(f.drop_raw)&&BigInt(f.drop_raw)>0n&&
+      f.cause==='UNVERIFIED'&&f.liquidity_withdrawal==='UNVERIFIED'){
+    findings.push({kind:'reserve',start:f.before_slot,end:f.after_slot,percent:100*Number(f.drop_raw)/Number(f.before_raw)});
+   }else if(f?.type==='VERIFIED_SELL_QUOTE_OUTFLOW'&&Number.isSafeInteger(f.slot)&&f.slot>0&&
+     typeof f.signature==='string'&&/^[1-9A-HJ-NP-Za-km-z]{64,88}$/.test(f.signature)&&
+     instant(f.observed_at_utc,now,300000)&&Number.isFinite(f.quote_outflow_pct)&&f.quote_outflow_pct>0&&f.quote_outflow_pct<=100){
+    findings.push({kind:'sell',slot:f.slot,signature:f.signature,percent:f.quote_outflow_pct,observed:f.observed_at_utc});
+   }
+  }
+ }
  const text=x=>typeof x==='string'?x.slice(0,80):'Unknown';
- return {status:'OBSERVED',identity:{chain:target.chain,token:target.address,pool:data.pool.address},
+ return {...(findings.length?{liquidity_review:{evaluated:alerts.evaluated_at_utc,findings}}:{}),status:'OBSERVED',identity:{chain:target.chain,token:target.address,pool:data.pool.address},
   token:{name:text(data.token?.name),symbol:text(data.token?.symbol)},source:data.source,observed_at_utc:data.observed_at_utc,
   market:{liquidity_usd:M.amount(market.liquidity_usd),volume_5m_usd:M.amount(market.volume_5m_usd),
    buys_5m:count(market.buys_5m),sells_5m:count(market.sells_5m)},

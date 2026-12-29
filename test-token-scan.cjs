@@ -111,3 +111,13 @@ test('Trilly-shaped holder evidence preserves exact observations and distinguish
   assert.equal(projected.holders.growth_pct,null);assert.equal(projected.holders.comparison,null);
  }
 });
+test('risk projection requires matched scope and exact reserve arithmetic without claiming a withdrawal',()=>{
+ const now=Date.now(),d=fixture(now);
+ const f={type:'QUOTE_RESERVE_DRAWDOWN',before_slot:12,after_slot:17,before_raw:'100',after_raw:'75',drop_raw:'25',cause:'UNVERIFIED',liquidity_withdrawal:'UNVERIFIED'};
+ d.research_alerts.evaluated_at_utc=d.observed_at_utc;
+ d.research_alerts.categories.LIQUIDITY_RISK={decision:'MATCHED',findings:[f]};
+ const out=projectScan(d,target,now);
+ assert.deepEqual(out.liquidity_review.findings,[{kind:'reserve',start:12,end:17,percent:25}]);
+ assert.equal(out.security_clearance,false);
+ f.drop_raw='30';assert.equal(projectScan(d,target,now).liquidity_review,undefined);
+});

@@ -82,7 +82,7 @@ function balanceChanges(holders){
  const before=decode(b),after=decode(a),rows=[];
  for(const address of new Set([...before.keys(),...after.keys()])){
   const delta=(after.get(address)||0n)-(before.get(address)||0n);
-  if(delta)rows.push({address,delta,absolute:delta<0n?-delta:delta});
+  if(delta)rows.push({address,delta,change:!before.has(address)?'Entered':!after.has(address)?'Departed':delta>0n?'Increased':'Decreased',absolute:delta<0n?-delta:delta});
  }
  rows.sort((a,b)=>a.absolute===b.absolute?0:a.absolute>b.absolute?-1:1);
  return {start:b.slot,end:a.slot,rows,supplyChange:raw(a.owner_distribution.total_supply_raw)-raw(b.owner_distribution.total_supply_raw)};

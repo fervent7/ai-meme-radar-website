@@ -16,10 +16,12 @@ s.listen(0,'127.0.0.1',async()=>{
  for(const view of ['terminal','passport','holders','wallet','risk','liquidity']){
  await page.goto('http://127.0.0.1:'+s.address().port+'/frontend-v4-review/pages/'+view+'.html');
  const before=attempts;
+ let scans=0;page.on('request',req=>{if(req.url().endsWith('/api/radar/token-scan'))scans++;});
  await page.fill('#address',mint);
  if(width===390)await page.press('#address','Enter');
  if(await page.locator('#walletPool:visible,#network:visible').count())throw Error('duplicate scope inputs');
  await page.locator('#dynamicResearch [data-state=PARTIAL]').waitFor();
+ if(scans!==1||await page.locator('#scanToken:visible').count())throw Error('unified scan '+scans);
  if(attempts!==before+(before===0?2:1))throw Error('duplicate acquisition');
  if(['terminal','passport'].includes(view)){
  await page.locator('#dynamicResearch .selected-passport').waitFor({state:'attached'});
