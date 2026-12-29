@@ -51,7 +51,7 @@ function configuration(env){
 }
 function createSandboxBilling({env,store,resolveUser,clock=()=>Math.floor(Date.now()/1000),httpClient}){
  const config=configuration(env);
- if(store?.scope!=='ISOLATED_TEST_FIXTURE'||typeof resolveUser!=='function')throw Error('ACCOUNT_AND_ISOLATED_STORE_REQUIRED');
+ if(!['ISOLATED_TEST_FIXTURE','PRIVATE_SANDBOX'].includes(store?.scope)||typeof resolveUser!=='function')throw Error('ACCOUNT_AND_ISOLATED_STORE_REQUIRED');
  const developerPlans=new Set(Object.keys(config.priceBook).filter(key=>TIERS[config.priceBook[key].tier].includes('developer_api')));
  const quota=env.RADAR_TEST_DEVELOPER_REQUESTS_PER_MINUTE;
  const developerLimit=quota!==undefined&&/^[1-9][0-9]{0,2}$/.test(quota)?Number(quota):0;

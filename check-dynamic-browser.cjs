@@ -13,7 +13,7 @@ s.listen(0,'127.0.0.1',async()=>{
  const page=await b.newPage({viewport:{width,height:900},httpCredentials:{username:'reviewer',password:'fixture'}});
  page.setDefaultTimeout(7500);
  page.on('pageerror',e=>{console.error(e.message.slice(0,100));process.exitCode=1;});
- for(const view of ['terminal','passport','holders','wallet','risk','liquidity']){
+ for(const view of ['terminal','passport','holders','wallet','risk','liquidity','pvi','monitor']){
  await page.goto('http://127.0.0.1:'+s.address().port+'/frontend-v4-review/pages/'+view+'.html');
  const before=attempts;
  let scans=0;page.on('request',req=>{if(req.url().endsWith('/api/radar/token-scan'))scans++;});
@@ -23,7 +23,7 @@ s.listen(0,'127.0.0.1',async()=>{
  await page.locator('#dynamicResearch [data-state=PARTIAL]').waitFor();
  if(scans!==1||await page.locator('#scanToken:visible').count())throw Error('unified scan '+scans);
  if(attempts!==before+(before===0?2:1))throw Error('duplicate acquisition');
- if(['terminal','passport'].includes(view)){
+ if(['terminal','passport','pvi'].includes(view)){
  await page.locator('#dynamicResearch .selected-passport').waitFor({state:'attached'});
  if(await page.locator('#dynamicResearch .selected-passport [data-metric]').count()!==7)throw Error('metric count');
  if(!(await page.locator('#dynamicResearch .passport-reading').textContent()).includes('88'))throw Error('report');

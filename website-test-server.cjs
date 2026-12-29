@@ -191,7 +191,7 @@ function testServer({ password, radarKey, request, revision, billing=null, histo
       const file = ASSETS.get(url.pathname);
       if (!file) return json(404, { status: 'NOT_FOUND' });
       let body = await readFile(join(__dirname, file));
-      if(dynamic&&/^frontend-v4-review\/pages\/(terminal|wallet|holders|liquidity|risk|passport)\.html$/.test(file))
+      if(dynamic&&/^frontend-v4-review\/pages\/(terminal|wallet|holders|liquidity|risk|passport|pvi|monitor)\.html$/.test(file))
         body=body.toString().replace('</body>','<script defer src="/dynamic-research.js"></script></body>');
       if (file === 'config.js') {
         body = body + '\nwindow.RADAR_CACHED_HISTORY_ENABLED = true;\nwindow.RADAR_READONLY_SNAPSHOT_ENABLED = true;\nwindow.RADAR_ACCOUNT_REVIEW_ENABLED = '+String(billing!==null)+';\n';
@@ -215,7 +215,11 @@ if (require.main === module) {
       throw Error('INVALID_PUBLIC_MARKET_REVIEW_SCOPE');
     publicMarketGateway=createPublicMarketGateway({endpoint:process.env.RADAR_PUBLIC_MARKET_ENDPOINT,key});
   }
+  let billing=null;
+  try{billing=require('./sandbox-account.cjs').sandboxAdapter(process.env);}
+  catch{console.warn('Sandbox billing held. Check isolated identity, storage and test configuration.');}
   const server = testServer({
+    billing,
     dynamic:process.env.RADAR_DYNAMIC_RESEARCH==='1'&&process.env.RENDER_SERVICE_NAME==='ai-meme-radar-research-gateway-test',
     publicMarketGateway,
     password: process.env.RADAR_WEBSITE_TEST_PASSWORD,

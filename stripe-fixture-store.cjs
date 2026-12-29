@@ -5,11 +5,12 @@ const keyDigest=value=>createHash('sha256').update(value).digest('hex');
 const {realpathSync}=require('node:fs');
 const {dirname,basename,join}=require('node:path');
 const {tmpdir}=require('node:os');
+const isolated=Symbol('private sandbox');
 class FixtureStore{
- constructor(filename){
+ constructor(filename,mode){
   const parent=realpathSync(dirname(filename)),root=realpathSync(tmpdir());
-  if(!parent.startsWith(join(root,'radar-stripe-fixture-'))||basename(filename)!=='state.sqlite')throw Error('ISOLATED_FIXTURE_PATH_REQUIRED');
-  this.scope='ISOLATED_TEST_FIXTURE';this.db=new DatabaseSync(filename);
+  if(mode!==isolated&&(!parent.startsWith(join(root,'radar-stripe-fixture-'))||basename(filename)!=='state.sqlite'))throw Error('ISOLATED_FIXTURE_PATH_REQUIRED');
+  this.scope=mode===isolated?'PRIVATE_SANDBOX':'ISOLATED_TEST_FIXTURE';this.db=new DatabaseSync(filename);
   this.db.exec(`PRAGMA busy_timeout=2000; PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON;
    CREATE TABLE IF NOT EXISTS users(uid TEXT PRIMARY KEY,customer TEXT UNIQUE NOT NULL);
    CREATE TABLE IF NOT EXISTS checkout_intents(uid TEXT PRIMARY KEY,intent TEXT UNIQUE NOT NULL,plan TEXT NOT NULL,created INTEGER NOT NULL,session TEXT UNIQUE);
@@ -139,4 +140,22 @@ class FixtureStore{
  }
  close(){this.db.close();}
 }
-module.exports={FixtureStore};
+function openSandboxStore(env){
+ const fs=require('node:fs');
+ const dir=env.RADAR_SANDBOX_STORAGE;
+ if(!dir||!dir.startsWith('/')||realpathSync(dir)!==dir||basename(dir)!=='radar-stripe-sandbox'||
+    dir.startsWith('/tmp/')||env.RADAR_SANDBOX_STORAGE_CONFIRMED!=='EXISTING_PRIVATE_PERSISTENT_VOLUME')
+  throw Error('PRIVATE_VOLUME_REQUIRED');
+ const parent=fs.statSync(dir);
+ if(!parent.isDirectory()||parent.uid!==process.getuid()||(parent.mode&0o077)!==0||
+    [0x01021994,0x858458f6].includes(fs.statfsSync(dir).type)||parent.dev===fs.statSync('/').dev)throw Error('DEDICATED_VOLUME_REQUIRED');
+ const filename=join(dir,'billing-test.sqlite');
+ // Never silently initialize an empty ledger if a volume is missing.
+ for(const suffix of ['','-wal','-shm','-journal']){
+  let st;
+  try{st=fs.lstatSync(filename+suffix);}catch(e){if(suffix&&e.code==='ENOENT')continue;throw e;}
+  if(!st.isFile()||st.uid!==parent.uid||st.nlink!==1||(st.mode&0o077)!==0)throw Error('UNSAFE_LEDGER');
+ }
+ return new FixtureStore(filename,isolated);
+}
+module.exports={FixtureStore,openSandboxStore};

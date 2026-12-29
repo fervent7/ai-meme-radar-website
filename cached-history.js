@@ -896,8 +896,8 @@
     if(auto)button.click();
   }
 
-  window.RadarCachedHistory = { mount, demandPassport(identity,summary,report){
-    const dossier=selectedPassport({observations:[]},identity,{report});
+  window.RadarCachedHistory = { mount, demandPassport(identity,summary,report,pvi=false){
+    const dossier=selectedPassport({observations:[]},identity,{report,pvi});
     dossier.bindEvidence(summary,null);
     return dossier;
   } };

@@ -39,7 +39,7 @@
    label.replaceWith(hidden);hidden.append(label);
   }
  }
- const heading=doc.getElementById('savedViewTitle');
+ const heading=doc.getElementById('savedViewTitle')||doc.getElementById('savedWalletTitle');
  if(heading)heading.textContent='Research a token';
  field.removeAttribute('pattern');field.placeholder='Token mint or contract address';
  const currency=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumSignificantDigits:7});
@@ -333,11 +333,22 @@
   }
   if(!active())return;
   const scope=doc.getElementById('savedHistoryResults')?.dataset.researchScope;
-  if((scope==='passport'||legacy)&&root.RadarCachedHistory?.demandPassport){
+  if((scope==='passport'||scope==='pvi'||legacy)&&root.RadarCachedHistory?.demandPassport){
    const history=sol&&root.RadarMintHistory?.(address);
    const summary=history?D.finalizedSummary(history.holders):null;
    const identity=found||{chain:network,token:address,pool:observation?.pool||'unavailable'};
-   const panel=root.RadarCachedHistory.demandPassport(identity,summary,report);
+   const panel=root.RadarCachedHistory.demandPassport(identity,summary,report,scope==='pvi');
+   if(history?.holders?.length){
+    const timeline=node('details');
+    timeline.append(node('summary','Finalized holder timeline'));
+    for(const point of history.holders.filter(h=>h.verification==='VERIFIED').sort((a,b)=>b.slot-a.slot).slice(0,20)){
+     timeline.append(node('p',time(point.block_time_utc)+' · Slot '+point.slot+' · '+point.holder_count+' owners · '+point.source));
+    }
+    panel.append(timeline);
+   }
+   if(scope==='pvi'){
+    panel.append(node('p','Qualification withheld · No approved score, independent attestation or trusted revocation decision.'));
+   }
    if(summary&&observation?.slot===summary.slot){
     panel.append(node('p','Evidence version · Solana slot '+summary.slot+' · Raw top ten '+summary.top+
      ' · Largest owner '+summary.largest+' · Verified pool share '+(summary.pool??'unavailable')+
@@ -353,7 +364,7 @@
      time(observation.observed)+' · '+observation.source+' · '+observation.supply+' raw supply · '+observation.decimals+
      ' decimals. A contract response alone cannot establish holder coverage or sellability.'));
    }
-   if(scope==='passport')passport.append(panel);
+   if(scope==='passport'||scope==='pvi')passport.append(panel);
    else{
     const compact=node('details');
     compact.append(node('summary','Living Token Passport · Evidence details'),panel);
