@@ -120,3 +120,18 @@ test('index supply is diagnostic only after terminal deduplicated coverage',()=>
  for(const change of [{next_page:2},{missing_amount:1}])assert.throws(()=>project({...row,coverage:{...row.coverage,...change}},q));
  assert.throws(()=>project({...row,index_stats:{...row.index_stats,duplicates:1}},q));
 });
+test('closed window verifies returning and repeat addresses at the half-open boundary',()=>{
+ const activity=target({...q,phase:'activity'}),owner='11111111111111111111111111111111';
+ const attribution=[301,300,1].map((s,i)=>({owner,signature:'abc'[i].repeat(88),direction:'BUY',slot:10+i,
+  chain_time_utc:new Date(Date.parse(body.observed)-1000*s).toISOString()}));
+ const zero={previous:0,current:0,transactions:0,delta:0,returning:0,repeated:0,new_to_window:0,growth_pct:null};
+ const w={scope:'POOL_AND_TWO_VAULTS',opening_slot:5,closing_slot:15,organic_verified:false,
+  start:new Date(Date.parse(body.observed)-600000).toISOString(),end:body.observed,attribution,
+  buyers:{...zero,previous:1,current:1,transactions:2,returning:1,repeated:1,growth_pct:0},sellers:zero};
+ const row={...body,status:'SAMPLED',pool:'G1aTxqFyW17qnet9J4THEuziimELEvPgnibNurHd9PJo',
+  coverage:{matched:0,unresolved:0,sampled_buying_owners:0,sampled_selling_owners:0,complete:false,buyer_growth_verified:false,anchor_slot:15},
+  links:[],events:[],trades:[],trader_window:w};
+ assert.deepEqual(project(row,activity).window.buyers,w.buyers);
+ for(const change of [{buyers:{...w.buyers,current:2}},{attribution:[...attribution,attribution[0]]},{closing_slot:9},{organic_verified:true}])
+  assert.throws(()=>project({...row,trader_window:{...w,...change}},activity));
+});

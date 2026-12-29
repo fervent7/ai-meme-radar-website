@@ -153,6 +153,14 @@
         const sample=chainEvidence?.observedSample;
         if(sample&&ledger&&sample.address===identity.token&&sample.pool===identity.pool&&
            ledger.slot===sample.slot&&ledger.supply===sample.supply){
+          if(sample.window){
+            const w=sample.window,b=w.buyers;
+            sourceDetails.append(create('strong','Historical pool and vault evidence · '+b.current+' distinct buyers'),
+              create('p',w.start+' to '+w.end+' · Two closed five-minute intervals · '+b.previous+' → '+b.current+
+              ' · Growth '+(b.growth_pct===null?'undefined':b.growth_pct.toFixed(2)+'%')+' · Returning '+b.returning+
+              ' · New to interval '+b.new_to_window+' · Distinct sellers '+w.sellers.current+' · Organic activity unverified.'));
+            return;
+          }
           sourceDetails.append(create('p','Partial transaction sample · '+sample.buyers+' distinct buying owners · '+
             sample.sellers+' distinct selling owners · '+sample.matched+' matched swaps · '+sample.unresolved+
             ' unresolved · Finalized anchor '+sample.slot+'. These are sample counts only.'));

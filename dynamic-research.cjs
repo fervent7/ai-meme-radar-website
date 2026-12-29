@@ -63,6 +63,7 @@ function project(d,q){
      !Array.isArray(d.events)||d.events.length+c.matched+c.unresolved>3||!Array.isArray(d.links)||d.links.length>128)
     throw Error('SAMPLE');
   const signature=s=>typeof s==='string'&&/^[1-9A-HJ-NP-Za-km-z]{64,88}$/.test(s);
+  if(d.trader_window)result.window=traderWindow(d.trader_window,d.slot,d.observed,signature);
   const seen=new Set();
   const anchored=(slot,stamp)=>integer(slot)&&slot>0&&slot<=d.slot&&typeof stamp==='string'&&
    /(Z|\+00:00)$/.test(stamp)&&Date.parse(stamp)<=Date.parse(d.observed);
@@ -200,3 +201,34 @@ function createDynamic(key,request=fetch){
  };
 }
 module.exports={target,project,createDynamic};
+
+// Independently derive address sets. A complete scoped window never grants eligibility.
+function traderWindow(w,slot,observed,signature){
+ const start=Date.parse(w.start),end=Date.parse(w.end),rows=w.attribution;
+ if(w.scope!=='POOL_AND_TWO_VAULTS'||w.organic_verified!==false||w.closing_slot!==slot||
+    !integer(w.opening_slot)||!w.opening_slot||w.opening_slot>=slot||
+    ![w.start,w.end].every(v=>typeof v==='string'&&/(Z|\+00:00)$/.test(v))||
+    end-start!==600000||end%60000||end!==Math.floor(Date.parse(observed)/60000)*60000||
+    !Array.isArray(rows)||!rows.length||rows.length>32)throw Error('WINDOW_SCOPE');
+ const seen=new Set(),proof=[];
+ for(const t of rows){
+  const at=Date.parse(t.chain_time_utc);
+  if(!signature(t.signature)||seen.has(t.signature)||!ownerAddress(t.owner)||!integer(t.slot)||
+     t.slot<=w.opening_slot||t.slot>slot||!['BUY','SELL'].includes(t.direction)||
+     !Number.isFinite(at)||!/(Z|\+00:00)$/.test(t.chain_time_utc)||at>Date.parse(observed))throw Error('WINDOW_TRADE');
+  seen.add(t.signature);
+  if(at>=start&&at<end)proof.push({owner:t.owner,direction:t.direction,slot:t.slot,signature:t.signature,chain_time_utc:t.chain_time_utc});
+ }
+ function side(direction,given){
+  const selected=proof.filter(t=>t.direction===direction);
+  const old=new Set(selected.filter(t=>Date.parse(t.chain_time_utc)<end-300000).map(t=>t.owner));
+  const recent=selected.filter(t=>Date.parse(t.chain_time_utc)>=end-300000).map(t=>t.owner);
+  const now=new Set(recent),delta=now.size-old.size,returning=[...now].filter(o=>old.has(o)).length;
+  const out={previous:old.size,current:now.size,transactions:recent.length,delta,returning,
+   repeated:[...now].filter(o=>recent.filter(x=>x===o).length>1).length,new_to_window:now.size-returning,
+   growth_pct:old.size?100*delta/old.size:null};
+  if(Object.keys(out).some(k=>given?.[k]!==out[k]))throw Error('WINDOW_TOTAL');
+  return out;
+ }
+ return {start:w.start,end:w.end,buyers:side('BUY',w.buyers),sellers:side('SELL',w.sellers),proof};
+}

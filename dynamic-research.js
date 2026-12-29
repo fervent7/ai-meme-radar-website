@@ -115,7 +115,20 @@
     const details=node('details');
     details.append(node('summary','Wallet DNA and liquidity · Partial transaction sample · Slot '+d.slot));
     const completed=d.matched?d.buyers+' buying owners · '+d.sellers+' selling owners':'No independently matched swaps in the sample';
-    details.append(node('p',completed+' · '+d.unresolved+' unresolved · Five-minute coverage and buyer growth unverified.'));
+    details.append(node('p',completed+' · '+d.unresolved+' unresolved'+(d.window?'':' · Five-minute coverage and buyer growth unverified.')));
+    if(d.window){
+     const w=d.window;
+     details.append(node('strong','Closed five-minute intervals · '+time(w.start)+' to '+time(w.end)+' · Pool and two vaults'));
+     for(const [label,x] of [['Buyers',w.buyers],['Sellers',w.sellers]]){
+      details.append(node('p',label+' · '+x.previous+' → '+x.current+' distinct addresses · Growth '+(x.growth_pct===null?'undefined':x.growth_pct.toFixed(2)+'%')+
+       ' · Returning '+x.returning+' · New to interval '+x.new_to_window+' · Repeat '+x.repeated+' · Transactions '+x.transactions));
+     }
+     details.append(node('p','Historical on-chain activity. Organic activity and common control remain unverified.'));
+     for(const t of w.proof){
+      details.append(node('p',t.direction+' · '+t.owner+' · Slot '+t.slot));
+      explorer(details,t.signature,t.chain_time_utc);
+     }
+    }
     if(d.trades?.length){
      const buys=d.trades.filter(t=>t.direction==='BUY'),sells=d.trades.length-buys.length;
      details.append(node('p','Sample buys / sells · '+buys.length+' / '+sells+' · Ratio '+(sells?(buys.length/sells).toFixed(2):'undefined')+
@@ -288,7 +301,7 @@
    if(doc.hidden){later(follow,30000);return;}
    round++;start(true,scheduled);
   }
-  later(follow,scheduled?355000:305000);
+  later(follow,scheduled?(round===1&&sol?420000:355000):305000);
  }
  function reset(){cancel();paused=false;round=0;choose.value='';delete chainInfo.dataset.state;}
  field.addEventListener('input',()=>{reset();later(()=>start(),700);});
