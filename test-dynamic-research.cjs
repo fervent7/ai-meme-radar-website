@@ -35,6 +35,12 @@ test('matched samples are neither complete windows nor address identities',()=>{
  const d={...body,status:'SAMPLED',pool:'G1aTxqFyW17qnet9J4THEuziimELEvPgnibNurHd9PJo',
   coverage:{matched:2,unresolved:1,sampled_buying_owners:1,sampled_selling_owners:1,complete:false,buyer_growth_verified:false,anchor_slot:15},
   links:[],events:[],private_records:['never']};
+ const indexed={method:'getTransactionsForAddress',pages:2,transactions:18,elapsed_ms:320,more:true,requests:4,cursor:'secret'};
+ const batch={...d,indexed,trades:[],coverage:{...d.coverage,matched:0,unresolved:18,sampled_buying_owners:0,sampled_selling_owners:0}};
+ assert.equal(project(batch,activity).indexed.cursor,undefined);
+ assert.throws(()=>project({...batch,indexed:{...indexed,requests:5}},activity));
+ assert.throws(()=>project({...batch,indexed:{...indexed,transactions:17}},activity));
+ assert.throws(()=>project({...batch,indexed:undefined},activity));
  const sample=project(d,activity);
  assert.equal(sample.buyers,1);assert.equal(sample.private_records,undefined);
  assert.throws(()=>project(d,q));

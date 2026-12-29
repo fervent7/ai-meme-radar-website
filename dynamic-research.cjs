@@ -57,10 +57,19 @@ function project(d,q){
  Object.assign(result,{supply:d.supply,observed:d.observed});
  if(['activity','latest_activity'].includes(q.phase)&&d.status==='SAMPLED'&&integer(d.slot)&&d.slot>0&&ownerAddress(d.pool)){
   const c=d.coverage;
+  let cap=3;
+  if(d.indexed){
+   const {method,pages,transactions,elapsed_ms,more,requests}=d.indexed;
+   if(method!=='getTransactionsForAddress'||![pages,transactions,elapsed_ms,requests].every(integer)||
+      pages<1||pages>2||requests<pages||requests>4||transactions>32||typeof more!=='boolean'||
+      !Array.isArray(d.trades))throw Error('INDEX_METADATA');
+   cap=transactions;
+   result.indexed={method,pages,transactions,elapsed_ms,more,requests};
+  }
   if(c.anchor_slot!==d.slot||c.complete!==false||c.buyer_growth_verified!==false||
      ![c.matched,c.sampled_buying_owners,c.sampled_selling_owners,c.unresolved].every(integer)||
-     c.matched+c.unresolved>3||c.sampled_buying_owners+c.sampled_selling_owners>c.matched||
-     !Array.isArray(d.events)||d.events.length+c.matched+c.unresolved>3||!Array.isArray(d.links)||d.links.length>128)
+     c.matched+c.unresolved>cap||c.sampled_buying_owners+c.sampled_selling_owners>c.matched||
+     !Array.isArray(d.events)||d.events.length+c.matched+c.unresolved>cap||!Array.isArray(d.links)||d.links.length>128)
     throw Error('SAMPLE');
   const signature=s=>typeof s==='string'&&/^[1-9A-HJ-NP-Za-km-z]{64,88}$/.test(s);
   if(d.creation_funder){

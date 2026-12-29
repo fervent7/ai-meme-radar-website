@@ -142,6 +142,12 @@
     if(d.status!=='SAMPLED'||d.slot!==holder.slot||d.pool!==holder.pool||d.supply!==holder.supply||d.address!==address)throw Error();
     const details=node('details');
     details.append(node('summary','Wallet DNA and liquidity · Partial transaction sample · Slot '+d.slot));
+    if(d.indexed){
+     const x=d.indexed;
+     details.append(node('p','Helius · '+x.transactions+' candidate transactions · '+x.pages+' indexed pages · '+
+      x.elapsed_ms+' ms index time · '+x.requests+' total RPC requests · '+
+      (x.more?'Additional pages pending':'Index page range exhausted. Independent coverage checks still apply.')));
+    }
     const completed=d.matched?d.buyers+' buying owners · '+d.sellers+' selling owners':'No independently matched swaps in the sample';
     details.append(node('p',completed+' · '+d.unresolved+' unresolved'+(d.window?'':' · Five-minute coverage and buyer growth unverified.')));
     if(d.funder){
