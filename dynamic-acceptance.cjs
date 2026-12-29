@@ -1,7 +1,30 @@
 'use strict';
 // Temporary browser inputs only. They are never used by the research services.
 const M=require('./unified-search.js');
-async function exercise(browser,origin,password,inputs,follow=false,view="terminal",scheduled=false){
+async function walkEvidence(page,origin,result){
+ const path='/frontend-v4-review/pages/';
+ const views=['wallet','holders','liquidity','risk','passport','pvi','monitor'];
+ for(const view of views){
+  const read=page.waitForResponse(r=>r.url()===origin+'/api/radar/intelligence'&&r.ok()&&
+   r.request().postDataJSON().phase==='latest',{timeout:30000});
+  await page.locator('a[href="'+view+'.html"]').first().evaluate(a=>a.click());
+  const saved=await (await read).json();
+  const box=page.locator('#dynamicResearch');
+  await box.locator('[data-state=FINALIZED]').waitFor({timeout:20000});
+  await page.locator('#mintLedger[data-ready=true]').waitFor({state:'attached',timeout:30000});
+  const summary=await page.evaluate(m=>window.RadarHolderDistribution.finalizedSummary(window.RadarMintHistory(m).holders),result.address);
+  if(!saved.cached||saved.chain!=='solana'||saved.address!==result.address||saved.slot<result.slot||
+     saved.slot!==summary.slot||saved.count!==summary.owners||saved.supply!==summary.supply||
+     page.url()!==origin+path+view+'.html'||!(await box.innerText()).includes(String(saved.slot)))throw Error();
+  if(['passport','pvi'].includes(view)){
+   const controls=box.locator('.selected-passport [data-metric]');
+   await controls.first().waitFor({state:'attached',timeout:15000});
+   if(await controls.count()!==7)throw Error();
+  }
+  console.info('DYNAMIC_TEST navigation',view,saved.address,saved.slot,saved.count);
+ }
+}
+async function exercise(browser,origin,password,inputs,follow=false,view="terminal",scheduled=false,walk=false){
  const ctx=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,httpCredentials:{origin,username:'reviewer',password}});
  try{
   await ctx.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
@@ -55,6 +78,11 @@ async function exercise(browser,origin,password,inputs,follow=false,view="termin
      }
      console.info('SUBMIT_TEST dossier',summary.slot,summary.baseline,summary.delta,summary.growth,
        summary.largest,summary.pool,summary.unknown,result.vaults?.length,7);
+     if(walk){
+      stage='navigation';
+      await walkEvidence(page,origin,result);
+      return true;
+     }
      if(result.pool){
       stage='sample';
       await page.locator('#dynamicActivity[data-state=SAMPLED]').waitFor({state:'attached',timeout:185000});
@@ -110,7 +138,8 @@ async function run(server,e){
   await Promise.all(inputs.map(async(input,i)=>{
    if(i)await new Promise(resolve=>setTimeout(resolve,i*105000));
    if(Number(e.DYNAMIC_TEST_UNTIL)>Date.now()/1000)
-    await exercise(browser,'http://127.0.0.1:'+server.address().port,e.RADAR_WEBSITE_TEST_PASSWORD,[input],false);
+    await exercise(browser,'http://127.0.0.1:'+server.address().port,e.RADAR_WEBSITE_TEST_PASSWORD,[input],false,'terminal',false,
+     inputs.length===1&&input[0]==='solana'&&e.DYNAMIC_TEST_WALK==='1');
   }));
  }finally{await browser?.close();}
 }
