@@ -38,13 +38,13 @@ test('anonymous market route strips credentials, denies private routes and prese
  assert.equal((await hit(path.replace(address,'C'.repeat(32)))).code,429);assert.equal(requests,1);
 });
 test('release adapter rejects a review or TEST engine',()=>{
- for(const host of ['engine-test.invalid','review.invalid','localhost'])assert.throws(()=>scannerMarketOnly({
+ for(const host of ['engine-test.invalid','review.invalid','localhost','127.0.0.1','[::1]','db.internal','engine.local','engine.invalid.'])assert.throws(()=>scannerMarketOnly({
   origin,key,endpoint:'https://'+host+'/api/research/public-market'}));
 });
 test('standalone scanner boots in isolation and never mounts research or billing',async t=>{
  const {service}=require('./scanner-service.cjs');
  const env={RADAR_SCANNER_ENABLED:'1',RADAR_SCANNER_ORIGIN:origin,RADAR_SCANNER_ENDPOINT:endpoint,RADAR_SCANNER_KEY:key};
- for(const extra of [{RADAR_SCANNER_ENABLED:'0'},{DATABASE_URL:'fixture'},{STRIPE_SECRET_KEY:'fixture'},{RADAR_TEST_ACCESS_KEY:'fixture'}])
+ for(const extra of [{RADAR_SCANNER_ENABLED:'0'},{RADAR_SANDBOX_ISSUER:'fixture'},{RADAR_PUBLIC_MARKET_BUDGET_DATABASE_URL:'fixture'},{ALCHEMY_API_KEY:'fixture'},{BSC_RPC_URL:'fixture'},{DATABASE_URL:'fixture'},{STRIPE_SECRET_KEY:'fixture'},{RADAR_TEST_ACCESS_KEY:'fixture'}])
   assert.throws(()=>service({...env,...extra}),/DEDICATED/);
  let calls=0;
  const server=service(env,async()=>{calls++;return Response.json({status:'NO_INDEXED_POOL'},{status:404});});
