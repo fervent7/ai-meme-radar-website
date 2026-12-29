@@ -142,6 +142,7 @@
     if(d.status!=='SAMPLED'||d.slot!==holder.slot||d.pool!==holder.pool||d.supply!==holder.supply||d.address!==address)throw Error();
     const details=node('details');
     details.append(node('summary','Wallet DNA and liquidity · Partial transaction sample · Slot '+d.slot));
+    if(d.birdeye?.hints!==undefined)details.append(node('p','Birdeye · '+d.birdeye.matched+' of '+d.birdeye.hints+' scoped transaction references also in saved evidence. This does not verify trade type or coverage.'));
     if(d.indexed){
      const x=d.indexed;
      if(x.reused)details.append(node('p','Empty continuation · Showing prior verified records for '+x.reused+' transaction signatures at this slot.'));
@@ -313,6 +314,18 @@
       chainInfo.append(node('p','Index watermark '+index_slot+' · Indexed balance '+index_raw+' raw · Finalized supply '+supply_raw+' raw · Difference '+diff+' raw · Index completeness unverified.'));
      }
     }else chainInfo.textContent=chain+' · '+({HELD:'Evidence did not reconcile or provider unavailable',UNAVAILABLE:'Provider unavailable',RETRY_LATER:'Request budget or cooldown active',LIMIT_EXCEEDED:'Account coverage exceeds current budget',SAVED:'Saved ledger only'}[d.status]||'Evidence unavailable')+'.';
+    if(active()&&d.birdeye?.kind==='overview'){
+     const b=d.birdeye,items=[];
+     for(const [key,label] of [['price','Price $'],['liquidity','Liquidity $'],['holder','Holders '],['uniqueBuyer5m','5m buyers '],['uniqueSeller5m','5m sellers ']]){
+      if(b[key]!==undefined)items.push(label+b[key].toLocaleString('en-US',{maximumSignificantDigits:9}));
+     }
+     if(items.length){
+      const report=node('details');
+      report.append(node('summary','Birdeye · provider report · retrieved '+new Date(b.retrieved*1000).toLocaleString()),
+        node('span',items.join(' · ')+' · Independent verification pending. Excluded from alerts and PVI.'));
+      chainInfo.append(report);
+     }
+    }
    }catch{if(active())chainInfo.textContent='On-chain refresh unavailable. Saved observations retain their original timestamps.';}
   }
   async function scanRisk(chain){

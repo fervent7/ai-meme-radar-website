@@ -30,6 +30,17 @@ function project(d,q){
     d.security_clearance!==false||d.pvi_status!=='NOT_ISSUED')throw Error('SCOPE');
  const result={chain:q.chain,address:q.address,status:d.status,cached:d.cached===true,scheduled:d.scheduled===true,pvi_status:'NOT_ISSUED'};
  if(['RETRY_LATER','UNAVAILABLE','LIMIT_EXCEEDED','HELD','SAVED'].includes(d.status))return result;
+ const b=d.birdeye;
+ if(b?.source==='Birdeye'&&b.verified===false&&b.address===q.address&&b.chain===q.chain&&
+    b.kind===(d.status==='SAMPLED'?'trades':'overview')&&integer(b.retrieved)&&b.retrieved>0&&b.retrieved<=Date.now()/1000+60){
+  const report={kind:b.kind,retrieved:b.retrieved,verified:false};
+  for(const key of ['price','liquidity'])if(Number.isFinite(b[key])&&b[key]>=0&&b[key]<1e25)report[key]=b[key];
+  for(const key of ['holder','uniqueBuyer5m','uniqueSeller5m'])if(Number.isSafeInteger(b[key])&&b[key]>=0)report[key]=b[key];
+  if(integer(b.unique_hints)&&integer(b.matched_signatures)&&b.matched_signatures<=b.unique_hints&&b.unique_hints<=50){
+   report.matched=b.matched_signatures;report.hints=b.unique_hints;
+  }
+  result.birdeye=report;
+ }
  if(['activity','latest_activity'].includes(q.phase)&&d.status!=='SAMPLED')throw Error('ACTIVITY');
  if(d.status==='PARTIAL'&&q.chain==='solana'){
   const {first_page:a,last_page:b,accounts_read:n,next_page:c}=d.coverage;

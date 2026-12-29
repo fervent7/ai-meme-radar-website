@@ -168,3 +168,11 @@ test('mint creation attribution excludes private RPC data and requires the same 
  for(const patch of [{snapshot_slot:14},{creation_slot:20},{role:'developer'},{balance_raw:'13000000000000000000'}])
   assert.throws(()=>project({...row,creation_funder:{...f,...patch}},activity));
 });
+test('Birdeye hints cannot replace finalized counts or cross chain boundaries',()=>{
+ const b={...q,kind:'overview',source:'Birdeye',verified:false,retrieved:1780000000,holder:602,uniqueBuyer5m:5,apiKey:'discard'};
+ const d=project({...body,birdeye:b},q);
+ assert.equal(d.count,1100);assert.equal(d.birdeye.holder,602);
+ assert.equal(d.birdeye.apiKey,undefined);assert.equal(d.pvi_status,'NOT_ISSUED');
+ for(const patch of [{verified:true},{address:'different'},{chain:'base'}])
+  assert.equal(project({...body,birdeye:{...b,...patch}},q).birdeye,undefined);
+});
