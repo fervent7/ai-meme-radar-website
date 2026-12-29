@@ -116,6 +116,13 @@
     details.append(node('summary','Wallet DNA and liquidity · Partial transaction sample · Slot '+d.slot));
     const completed=d.matched?d.buyers+' buying owners · '+d.sellers+' selling owners':'No independently matched swaps in the sample';
     details.append(node('p',completed+' · '+d.unresolved+' unresolved'+(d.window?'':' · Five-minute coverage and buyer growth unverified.')));
+    if(d.funder){
+     const f=d.funder;
+     details.append(node('strong','Mint creation · Signing funder and initial mint authority'),
+      node('p',f.owner+' · '+f.lamports+' lamports funded at slot '+f.creation_slot+' · '+f.balance_raw+
+      ' raw token units at slot '+d.slot+' · '+D.percent(f.balance_raw,d.supply)+' of supply. Developer identity unverified.'));
+     explorer(details,f.signature,new Date(f.timestamp*1000).toISOString());
+    }
     if(d.window){
      const w=d.window;
      details.append(node('strong','Closed five-minute intervals · '+time(w.start)+' to '+time(w.end)+' · Pool and two vaults'));
@@ -156,6 +163,10 @@
     for(const edge of d.links){
      const rows=owners.filter(r=>edge.members.includes(r.owner));
      if(rows.length!==2||rows.some(r=>r.kind==='liquidity_pool')||rows.reduce((v,r)=>v+BigInt(r.balance_raw),0n)!==BigInt(edge.balance_raw))continue;
+     const sales=(d.window?.proof||d.trades||[]).filter(t=>t.direction==='SELL'&&edge.members.includes(t.owner));
+     const close=sales.some(a=>sales.some(b=>a.owner!==b.owner&&a.signature!==b.signature&&
+      Math.abs(Date.parse(a.chain_time_utc)-Date.parse(b.chain_time_utc))<=60000));
+     if(close)details.append(node('strong','Review · Both transfer-linked addresses sold within 60 seconds. Timing alone cannot establish coordination.'));
      details.append(node('p','Transfer relationship · '+edge.members.join(' ↔ ')+' · Combined supply '+D.percent(edge.balance_raw,d.supply)+' · Common control unverified · '+edge.reference));
     }
     observedSample=d;

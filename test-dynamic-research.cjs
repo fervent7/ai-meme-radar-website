@@ -135,3 +135,15 @@ test('closed window verifies returning and repeat addresses at the half-open bou
  for(const change of [{buyers:{...w.buyers,current:2}},{attribution:[...attribution,attribution[0]]},{closing_slot:9},{organic_verified:true}])
   assert.throws(()=>project({...row,trader_window:{...w,...change}},activity));
 });
+test('mint creation attribution excludes private RPC data and requires the same holder snapshot',()=>{
+ const activity=target({...q,phase:'activity'});
+ const f={role:'SIGNING_MINT_FUNDER_AND_INITIAL_AUTHORITY',owner:'11111111111111111111111111111111',
+  signature:'a'.repeat(88),creation_slot:7,timestamp:1000,lamports:'120',snapshot_slot:15,balance_raw:'0',extra:'private'};
+ const row={...body,status:'SAMPLED',pool:'G1aTxqFyW17qnet9J4THEuziimELEvPgnibNurHd9PJo',
+  coverage:{matched:0,unresolved:0,sampled_buying_owners:0,sampled_selling_owners:0,complete:false,buyer_growth_verified:false,anchor_slot:15},
+  links:[],events:[],trades:[],creation_funder:f};
+ const out=project(row,activity);
+ assert.equal(out.funder.extra,undefined);assert.equal(out.funder.balance_raw,'0');
+ for(const patch of [{snapshot_slot:14},{creation_slot:20},{role:'developer'},{balance_raw:'13000000000000000000'}])
+  assert.throws(()=>project({...row,creation_funder:{...f,...patch}},activity));
+});

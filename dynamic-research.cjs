@@ -63,6 +63,14 @@ function project(d,q){
      !Array.isArray(d.events)||d.events.length+c.matched+c.unresolved>3||!Array.isArray(d.links)||d.links.length>128)
     throw Error('SAMPLE');
   const signature=s=>typeof s==='string'&&/^[1-9A-HJ-NP-Za-km-z]{64,88}$/.test(s);
+  if(d.creation_funder){
+   const {role,owner,signature:s,creation_slot,timestamp,lamports,snapshot_slot,balance_raw}=d.creation_funder;
+   if(role!=='SIGNING_MINT_FUNDER_AND_INITIAL_AUTHORITY'||!ownerAddress(owner)||owner===q.address||
+      !signature(s)||!integer(creation_slot)||!creation_slot||creation_slot>d.slot||snapshot_slot!==d.slot||
+      !integer(timestamp)||!timestamp||timestamp*1000>Date.parse(d.observed)||!raw(lamports)||!BigInt(lamports)||
+      !raw(balance_raw)||BigInt(balance_raw)>BigInt(d.supply)||!BigInt(d.supply))throw Error('MINT_FUNDER');
+   result.funder={owner,signature:s,creation_slot,timestamp,lamports,balance_raw};
+  }
   if(d.trader_window)result.window=traderWindow(d.trader_window,d.slot,d.observed,signature);
   const seen=new Set();
   const anchored=(slot,stamp)=>integer(slot)&&slot>0&&slot<=d.slot&&typeof stamp==='string'&&
