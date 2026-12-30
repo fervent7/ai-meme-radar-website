@@ -20,7 +20,7 @@ const address='So11111111111111111111111111111111111111112';
      requests++;
      if(requests===1)return r.fulfill({status:429,headers:{'Retry-After':'60'},json:{status:'RETRY_LATER'}});
      return r.fulfill({json:{status:'OBSERVED',identity:{chain:'solana',token:address,pool:'2'.repeat(44)},
-      token:{name:'Fixture',symbol:'TEST'},market:{liquidity_usd:123},scope:'PUBLIC_MARKET_ONLY',source:'fixture',
+      token:{name:'Fixture',symbol:'TEST'},market:{liquidity_usd:1370800.72,price_usd:0.00004123},scope:'PUBLIC_MARKET_ONLY',source:'fixture',
       observed_at_utc:await page.evaluate(()=>new Date(Date.now()-1000).toISOString()),pvi_status:'NOT_ISSUED',
       security_clearance:false,transaction_authorized:false,notification_enabled:false}});
     }
@@ -37,6 +37,8 @@ const address='So11111111111111111111111111111111111111112';
    await page.clock.fastForward(61000);
    await page.waitForFunction(()=>!document.querySelector('#result').hidden);
    assert.equal(requests,2);
+   assert.equal(await page.innerText('#liquidity'),'$1,370,800.72');
+   assert.equal(await page.innerText('#price'),'$0.00004123');
    await page.clock.fastForward(66000);
    await page.waitForFunction(()=>document.querySelector('#liveResearchStatus').textContent.includes('ended'));
    await page.clock.fastForward(600000);

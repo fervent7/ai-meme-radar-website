@@ -1,7 +1,7 @@
 'use strict';
 const form=document.getElementById('scan'),result=document.getElementById('result'),status=document.getElementById('status'),button=form.querySelector('button');
 const set=(id,v)=>{document.getElementById(id).textContent=v;};
-const usd=v=>typeof v==='number'&&Number.isFinite(v)?new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumSignificantDigits:8}).format(v):'Unavailable';
+const usd=v=>typeof v==='number'&&Number.isFinite(v)?new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',...(v>0&&v<1?{maximumSignificantDigits:8}:{minimumFractionDigits:2,maximumFractionDigits:2})}).format(v):'Unavailable';
 const count=v=>Number.isSafeInteger(v)&&v>=0?String(v):'Unavailable';
 let current=0,refresh=null,automatic=false,remaining=0,blockedUntil=0;
 function stop(){clearTimeout(refresh);refresh=null;}
