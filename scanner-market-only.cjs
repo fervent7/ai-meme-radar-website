@@ -6,8 +6,10 @@ function scannerMarketOnly({origin,endpoint,key,request=fetch}){
  const host=engine.hostname;
  if(!host.includes('.')||host.endsWith('.')||require('node:net').isIP(host)||host.startsWith('[')||
     /\.(internal|local|localhost|lan)$/.test(host))throw Error('INVALID_RELEASE_ORIGIN');
+ const stage=origin==='https://scanner-review.aimemeradar.com'&&
+   endpoint==='https://radar-market-staging.onrender.com/api/research/public-market';
  if(canonical.origin!==origin||canonical.protocol!=='https:'||engine.port||engine.hostname===canonical.hostname||
-    /(^|[.-])(test|localhost|review|verify|staging)([.-]|$)/i.test(engine.hostname))throw Error('INVALID_RELEASE_ORIGIN');
+    !stage&&/(^|[.-])(test|localhost|review|verify|staging)([.-]|$)/i.test(engine.hostname))throw Error('INVALID_RELEASE_ORIGIN');
  const gateway=createPublicMarketGateway({endpoint,key,request});
  return async(req,res)=>{
   function json(code,data,extra={}){

@@ -46,3 +46,18 @@ test('edge refuses redirected market requests without a second send',async()=>{
  });
  assert.equal(calls,1);assert.equal(reply.status,503);assert.equal(reply.headers.get('location'),null);
 });
+test('isolated preview permits only the paired market backend on the review origin',async()=>{
+ const stage='https://scanner-review.aimemeradar.com';
+ const endpoint='https://radar-market-staging.onrender.com/api/research/public-market';
+ let calls=0;
+ for(const [host,target,status] of [[stage,endpoint,429],['https://aimemeradar.com',endpoint,503],
+  [stage,endpoint.replace('market-staging','other-staging'),503],[stage,endpoint+'?extra',503]]){
+  const res=await serve(new Request(host+route,{headers:{'X-Radar-Public-Market':'1'}}),
+   {...env,RADAR_SCANNER_ORIGIN:host,RADAR_SCANNER_ENDPOINT:target},async url=>{
+    calls++;assert.equal(new URL(url).hostname,'radar-market-staging.onrender.com');
+    return new Response('',{status:429,headers:{'Retry-After':'30'}});
+   });
+  assert.equal(res.status,status);
+ }
+ assert.equal(calls,1);
+});

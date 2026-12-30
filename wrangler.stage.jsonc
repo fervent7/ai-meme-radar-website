@@ -1,0 +1,15 @@
+{
+  "name":"radar-scanner-review",
+  "main":"scanner-edge.mjs",
+  "compatibility_date":"2025-11-01",
+  "compatibility_flags":["nodejs_compat"],
+  "workers_dev":false,
+  "preview_urls":false,
+  "observability":{"enabled":false},
+  "assets":{"directory":"./scanner-static","run_worker_first":["/api/*"]},
+  "vars":{
+    "RADAR_SCANNER_ENABLED":"1",
+    "RADAR_SCANNER_ORIGIN":"https://scanner-review.aimemeradar.com",
+    "RADAR_SCANNER_ENDPOINT":"https://radar-market-staging.onrender.com/api/research/public-market"
+  }
+}
