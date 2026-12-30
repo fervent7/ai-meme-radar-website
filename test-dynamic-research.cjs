@@ -220,3 +220,18 @@ test('LP vault movements require two exact signed u64 deltas',()=>{
  assert.throws(()=>check([vaults[0],{...vaults[1],after_raw:'9007199254740993'}]),/VAULT_MOVEMENT/);
  assert.throws(()=>check([vaults[0],{...vaults[1],before_raw:undefined}]),/VAULT_MOVEMENT/);
 });
+test('direct concentration is bounded by unique observed peers and supply',()=>{
+ const activity=target({...q,phase:'activity'}),owner='11111111111111111111111111111111';
+ const pool='G1aTxqFyW17qnet9J4THEuziimELEvPgnibNurHd9PJo';
+ const flows=[pool,q.address].map((destination_owner,i)=>({signature:'a'.repeat(88),slot:15,source_owner:owner,
+  destination_owner,timestamp:1700000000,amount_raw:'1',outer_index:i,inner_index:null}));
+ const entry={owner,peers:2,balance_raw:'9007199254740993'};
+ const check=patch=>project({...body,status:'SAMPLED',pool,links:[],trades:[],events:[],flows,coverage:{matched:0,
+  unresolved:0,sampled_buying_owners:0,sampled_selling_owners:0,complete:false,buyer_growth_verified:false,anchor_slot:15},
+  direct_exposure:[{...entry,...patch}]},activity);
+ assert.deepEqual(check({private:true}).directExposure,[entry]);
+ assert.throws(()=>check({peers:3}),/DIRECT_SCOPE/);
+ assert.throws(()=>check({balance_raw:'13000000000000000000'}),/DIRECT_SCOPE/);
+ flows[1].destination_owner=pool;
+ assert.throws(()=>check({}),/DIRECT_SCOPE/);
+});

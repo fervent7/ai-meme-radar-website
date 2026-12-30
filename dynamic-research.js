@@ -116,6 +116,20 @@
     const a=menu.value,owner=owners.find(o=>o.owner===a);
     info.textContent=a+' · '+(owner?owner.balance_raw+' raw · '+D.percent(owner.balance_raw,d.supply)+' of supply':'Balance unavailable')+' · Slot '+d.slot;
     links.replaceChildren();
+    const neighborhood=new Set([a]);
+    let received=0n,sent=0n;
+    for(const f of d.flows){
+     if(f.source_owner===a){neighborhood.add(f.destination_owner);sent+=BigInt(f.amount_raw);}
+     if(f.destination_owner===a){neighborhood.add(f.source_owner);received+=BigInt(f.amount_raw);}
+    }
+    links.append(node('p','Shown transfers · Received '+received+' · Sent '+sent+' · Net '+(received-sent)+' raw units. This sample is not a full balance history.'));
+    const combined=d.directExposure?.find(r=>r.owner===a);
+    const members=owners.filter(r=>neighborhood.has(r.owner));
+    if(combined&&owner&&members.length===combined.peers+1&&!members.some(r=>r.kind==='liquidity_pool')&&
+       members.reduce((sum,r)=>sum+BigInt(r.balance_raw),0n)===BigInt(combined.balance_raw)){
+     links.append(node('strong','Selected owner and '+combined.peers+' direct transfer peers with balances · '+
+      D.percent(combined.balance_raw,d.supply)+' of supply'),node('p','Each address counted once. Shared control is unverified.'));
+    }
     for(const f of d.flows){
      if(![f.source_owner,f.destination_owner].includes(a))continue;
      const incoming=f.destination_owner===a,peer=incoming?f.source_owner:f.destination_owner;

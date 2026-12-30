@@ -144,6 +144,21 @@ function project(d,q){
     return {signature:s,source_owner,destination_owner,slot,timestamp,amount_raw};
    });
    result.flows_truncated=d.flows_truncated===true;
+   if(d.direct_exposure!==undefined){
+    const unique=new Set();
+    if(!Array.isArray(d.direct_exposure)||d.direct_exposure.length>64)throw Error('DIRECT_SCOPE');
+    result.directExposure=d.direct_exposure.map(({owner,peers,balance_raw})=>{
+     const adjacent=new Set();
+     for(const f of result.flows){
+      if(f.source_owner===owner)adjacent.add(f.destination_owner);
+      if(f.destination_owner===owner)adjacent.add(f.source_owner);
+     }
+     if(unique.has(owner)||!integer(peers)||peers<2||peers>adjacent.size||
+        !raw(balance_raw)||!BigInt(balance_raw)||BigInt(balance_raw)>BigInt(d.supply))throw Error('DIRECT_SCOPE');
+     unique.add(owner);
+     return {owner,peers,balance_raw};
+    });
+   }
   }
   const links=d.links.map(({members,reference,balance_raw})=>{
    if(!Array.isArray(members)||members.length!==2||members[0]===members[1]||!members.every(ownerAddress)||
