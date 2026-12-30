@@ -187,7 +187,12 @@
     for(const e of d.events){
      details.append(node('p',e.kind+' · Slot '+e.slot+' · '+e.signature));
      if(e.vaults){
-      for(const v of e.vaults)details.append(node('p',v.mint+' · '+v.amount_raw+' raw units'));
+      for(const v of e.vaults){
+       const change=v.before_raw===undefined?'':' · Vault '+v.before_raw+' → '+v.after_raw+
+        (e.kind==='WITHDRAW'?' · '+D.percent(v.amount_raw,v.before_raw)+' of the pre-withdrawal balance removed':
+         ' · '+D.percent(v.amount_raw,v.after_raw)+' of the post-deposit balance added');
+       details.append(node('p',v.mint+' · '+v.amount_raw+' raw units'+change));
+      }
       explorer(details,e.signature,e.observed);
      }
     }

@@ -116,7 +116,13 @@ async function exercise(browser,origin,password,inputs,follow=false,view="termin
      await page.locator('#dynamicResearch [data-state=CONTRACT]').waitFor({timeout:15000});
      if(!saved.cached||saved.chain!==chain||saved.address!==result.address||saved.hash!==result.hash||
         !page.url().endsWith('/'+destination+'.html')||!(await box.innerText()).includes(saved.supply))throw Error();
-     console.info('DYNAMIC_TEST context',chain,destination,saved.address,saved.block,saved.history?.reconciliation?.checked??'unchecked');
+     const progress=saved.history?.balanceProgress;
+     if(progress&&progress.changed){
+      if(progress.reconciled!==result.history?.balanceProgress?.reconciled||
+         !(await box.innerText()).includes(progress.reconciled+' of '+progress.changed+' addresses'))throw Error();
+      console.info('DYNAMIC_TEST balance progress',chain,progress.low,progress.high,progress.reconciled,progress.changed);
+     }
+     console.info('DYNAMIC_TEST context',chain,destination,saved.address,saved.block,progress?.reconciled??saved.history?.reconciliation?.checked??'unchecked');
     }
     if(follow&&chain==='solana'&&['PARTIAL','FINALIZED'].includes(result.status)){
      stage='follow';

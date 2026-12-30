@@ -206,3 +206,17 @@ test('partial owner observations stay scoped to continuous pages and never becom
  for(const patch of [{indexed_owners:3005},{positive_accounts:3005},{indexed_owners:0},{distinct_accounts:3005},{indexed_owners:0.1}])
   assert.equal(project({...row,index_stats:{...row.index_stats,...patch}},q).indexed_owners,undefined);
 });
+test('LP vault movements require two exact signed u64 deltas',()=>{
+ const activity=target({...q,phase:'activity'}),owner='11111111111111111111111111111111';
+ const pool='G1aTxqFyW17qnet9J4THEuziimELEvPgnibNurHd9PJo';
+ const row={...body,status:'SAMPLED',pool,links:[],trades:[],coverage:{matched:0,unresolved:0,
+  sampled_buying_owners:0,sampled_selling_owners:0,complete:false,buyer_growth_verified:false,anchor_slot:15}};
+ const vaults=[{mint:q.address,address:pool},{mint:owner,address:q.address}].map(v=>({...v,
+  amount_raw:'3',before_raw:'9007199254740995',after_raw:'9007199254740992'}));
+ const check=(v,kind='WITHDRAW')=>project({...row,events:[{signature:'a'.repeat(88),slot:15,
+  observed:body.observed,owner,kind,vaults:v}]},activity).events[0];
+ assert.deepEqual(check(vaults).vaults,vaults);
+ assert.throws(()=>check(vaults,'DEPOSIT'),/VAULT_MOVEMENT/);
+ assert.throws(()=>check([vaults[0],{...vaults[1],after_raw:'9007199254740993'}]),/VAULT_MOVEMENT/);
+ assert.throws(()=>check([vaults[0],{...vaults[1],before_raw:undefined}]),/VAULT_MOVEMENT/);
+});

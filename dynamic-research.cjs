@@ -109,7 +109,15 @@ function project(d,q){
    seen.add(s);
    if(vaults===undefined)return {signature:s,kind,slot};
    if(!anchored(slot,observed)||!ownerAddress(owner))throw Error('LIQUIDITY');
-   return {signature:s,kind,slot,observed,owner,vaults:vaultPair(vaults,q.address,false)};
+   const pair=vaultPair(vaults,q.address,false);
+   if(vaults.some(v=>v.before_raw!==undefined||v.after_raw!==undefined)){
+    for(const [i,{before_raw,after_raw}] of vaults.entries()){
+     if(!raw(before_raw)||!raw(after_raw)||BigInt(after_raw)-BigInt(before_raw)!==
+        (kind==='DEPOSIT'?1n:-1n)*BigInt(pair[i].amount_raw))throw Error('VAULT_MOVEMENT');
+     Object.assign(pair[i],{before_raw,after_raw});
+    }
+   }
+   return {signature:s,kind,slot,observed,owner,vaults:pair};
   });
   if(d.trades!==undefined){
    if(!Array.isArray(d.trades)||d.trades.length!==c.matched)throw Error('TRADES');
