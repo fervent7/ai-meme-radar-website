@@ -52,7 +52,7 @@ def protected(path="/"):
 def analytics_scope(account):
     from datetime import datetime,timezone,timedelta
     end=datetime.now(timezone.utc).replace(microsecond=0)
-    start=os.getenv('AUDIT_START_UTC') or (end-timedelta(hours=1)).strftime('%Y-%m-%dT%H:%M:%SZ')
+    start=os.getenv('AUDIT_START_UTC') or (end-timedelta(hours=4)).strftime('%Y-%m-%dT%H:%M:%SZ')
     check(end-timedelta(hours=24)<=datetime.strptime(start,'%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=timezone.utc)<end,'Invalid audit interval')
     return dict(account=account,host=HOST,start=start,
                 end=end.strftime('%Y-%m-%dT%H:%M:%SZ'))
