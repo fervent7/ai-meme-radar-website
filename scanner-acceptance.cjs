@@ -1,13 +1,14 @@
 'use strict';
 const mint='So11111111111111111111111111111111111111112';
-async function check(browser,origin,password){
+async function check(browser,origin,password,stageMint){
+ const selected=stageMint||mint;
  for(const width of [1440,390]){
   const context=await browser.newContext({viewport:{width,height:900},isMobile:width===390,hasTouch:width===390,httpCredentials:{origin,username:'reviewer',password}});
   try{
    await context.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
    const page=await context.newPage();
-   await page.goto(origin+'/scanner-review/index.html');
-   await page.fill('#address',mint);
+   await page.goto(origin+(stageMint?'/staging/':'/scanner-review/index.html'));
+   await page.fill('#address',selected);
    const response=page.waitForResponse(r=>r.url().startsWith(origin+'/api/public/market?'));
    await page.click('#searchBtn');
    const res=await response;
@@ -15,7 +16,14 @@ async function check(browser,origin,password){
    await page.waitForSelector('#result',{timeout:5000});
    const valid=await page.evaluate(m=>document.querySelector('#identity').innerText.includes('solana · Token '+m+' · Pool ') &&
      /Provider-reported · .*Z/.test(document.querySelector('#source').innerText) &&
-     document.documentElement.scrollWidth<=innerWidth,mint);
+     document.documentElement.scrollWidth<=innerWidth,selected);
+   if(stageMint&&valid){
+    const data=await res.json();
+    if(data.identity.token!==selected||data.scope!=='PUBLIC_MARKET_ONLY'||data.security_clearance!==false||
+       data.notification_enabled!==false||data.transaction_authorized!==false||data.pvi_status!=='NOT_ISSUED')return false;
+    console.info('SCANNER_STAGE_BROWSER',width,data.identity.chain,data.identity.pool,data.response_mode,
+      data.observed_at_utc,data.market.liquidity_usd,await page.locator('#liquidity').innerText());
+   }
    console.info('SCANNER_TEST',width,valid?'PASS':'HELD');
    if(!valid)return false;
   }finally{await context.close();}
@@ -37,7 +45,9 @@ async function run(server,e){
   browser=await require('playwright-core').chromium.launch({executablePath:await chromium.executablePath(),
     args:chromium.args.filter(a=>a!=='--single-process'),env:{HOME:'/tmp',PATH:e.PATH,LD_LIBRARY_PATH:e.LD_LIBRARY_PATH||''}});
   stage='render';
-  await check(browser,origin,e.RADAR_WEBSITE_TEST_PASSWORD);
+  const target=e.SCANNER_STAGE_MINT;
+  if(target&&!require('./unified-search.js').valid('solana',target))throw Error('INVALID_STAGE_MINT');
+  if(!await check(browser,origin,e.RADAR_WEBSITE_TEST_PASSWORD,target))return;
   if(e.LEDGER_TEST_REVISION===e.RENDER_GIT_COMMIT)await verifyLedgers(browser,origin,e.RADAR_WEBSITE_TEST_PASSWORD);
  }catch{console.warn('SCANNER_TEST HELD',stage);}
  finally{if(browser)await browser.close();}

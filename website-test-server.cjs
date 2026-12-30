@@ -216,12 +216,14 @@ if (require.main === module) {
   if(process.env.RADAR_PUBLIC_MARKET_GATEWAY_ENABLED==='1'){
     // Explicit isolated authenticated review only. No change to public/main hosting.
     const expectedService=process.env.RADAR_PUBLIC_MARKET_GATEWAY_SERVICE_NAME;
-    const key=process.env.RADAR_PUBLIC_MARKET_GATEWAY_KEY;
+    const isolated=expectedService==='ai-meme-radar-research-gateway-test'&&process.env.SCANNER_REVIEW_KEY;
+    if(isolated&&!/^[a-f0-9]{64}$/.test(isolated))throw Error('INVALID_SCANNER_REVIEW_KEY');
+    const key=isolated||process.env.RADAR_PUBLIC_MARKET_GATEWAY_KEY;
     if(!expectedService||expectedService!==process.env.RENDER_SERVICE_NAME||
        !['ai-meme-radar-research-gateway-test','ai-meme-radar-website-review-test'].includes(expectedService)||
        key===process.env.RADAR_TEST_ACCESS_KEY||key===process.env.RADAR_WEBSITE_TEST_PASSWORD)
       throw Error('INVALID_PUBLIC_MARKET_REVIEW_SCOPE');
-    publicMarketGateway=createPublicMarketGateway({endpoint:process.env.RADAR_PUBLIC_MARKET_ENDPOINT,key});
+    publicMarketGateway=createPublicMarketGateway({endpoint:isolated?'https://radar-market-staging.onrender.com/api/research/public-market':process.env.RADAR_PUBLIC_MARKET_ENDPOINT,key});
   }
   let billing=null;
   try{billing=require('./sandbox-account.cjs').sandboxAdapter(process.env);}
