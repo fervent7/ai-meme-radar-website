@@ -20,8 +20,14 @@ let browser;
 try{
  requirePass(env.RADAR_SCANNER_ENDPOINT==='https://radar-market-staging.onrender.com/api/research/public-market');
  const url=env.RADAR_SCANNER_ENDPOINT+'?chain=auto&address='+targets.solana;
- const unauth=await fetch(url,{redirect:'manual',signal:AbortSignal.timeout(90000)});
+ let unauth;
+ for(const wait of [0,15000,30000]){
+ await delay(wait);
+ unauth=await fetch(url,{redirect:'manual',signal:AbortSignal.timeout(90000)});
  console.log('::notice::Anonymous backend HTTP '+unauth.status);
+ await unauth.body?.cancel();
+ if(![502,503,504].includes(unauth.status))break;
+ }
  requirePass(unauth.status===401);
  browser=await chromium.launch({channel:'chrome',env:{HOME:process.env.HOME,PATH:process.env.PATH}});
  let first=true;
