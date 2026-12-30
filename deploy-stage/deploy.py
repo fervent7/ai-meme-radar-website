@@ -52,7 +52,9 @@ def protected(path="/"):
 def analytics_scope(account):
     from datetime import datetime,timezone,timedelta
     end=datetime.now(timezone.utc).replace(microsecond=0)
-    return dict(account=account,host=HOST,start=(end-timedelta(hours=1)).strftime('%Y-%m-%dT%H:%M:%SZ'),
+    start=os.getenv('AUDIT_START_UTC') or (end-timedelta(hours=1)).strftime('%Y-%m-%dT%H:%M:%SZ')
+    check(end-timedelta(hours=24)<=datetime.strptime(start,'%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=timezone.utc)<end,'Invalid audit interval')
+    return dict(account=account,host=HOST,start=start,
                 end=end.strftime('%Y-%m-%dT%H:%M:%SZ'))
 
 def run():
@@ -71,14 +73,16 @@ def run():
           sum(a['id']==account for a in accounts)==1,'Zone owner mismatch')
     print('::notice::Verified active aimemeradar.com zone and owning account')
     try:
-        result=call('/graphql','POST',dict(query='''query($account:String!,$host:String!,$start:Time!,$end:Time!){
-          viewer { accounts(filter:{accountTag:$account}) {
-            rumPageloadEventsAdaptiveGroups(limit:1,filter:{datetime_geq:$start,datetime_lt:$end,requestHost:$host}) { count }
-          } }
-        }''',variables=analytics_scope(account)))
-        rows=result['viewer']['accounts'][0]['rumPageloadEventsAdaptiveGroups']
-        print('::notice::Staging RUM events present in last hour' if rows and rows[0]['count']>0
-              else '::notice::No staging RUM events in last hour')
+        scope=analytics_scope(account)
+        print('::notice::Analytics interval '+scope['start']+' to '+scope['end'])
+        for host in (HOST,'aimemeradar.com','www.aimemeradar.com'):
+            result=call('/graphql','POST',dict(query='''query($account:String!,$host:String!,$start:Time!,$end:Time!){
+              viewer { accounts(filter:{accountTag:$account}) {
+                rumPageloadEventsAdaptiveGroups(limit:1,filter:{datetime_geq:$start,datetime_lt:$end,requestHost:$host}) { count }
+              } }
+            }''',variables=dict(scope,host=host)))
+            rows=result['viewer']['accounts'][0]['rumPageloadEventsAdaptiveGroups']
+            print('::notice::Page loads '+host+' '+str(sum(int(r['count']) for r in rows)))
     except Exception:
         print('::warning::Staging RUM query unavailable')
     base='/accounts/'+account+'/workers/scripts/'+SCRIPT
@@ -105,7 +109,8 @@ def run():
         with open('wrangler.stage.jsonc') as config:
             check(values==json.load(config)['vars'],'Worker variables differ')
         try:
-            variables=dict(account=account,script=SCRIPT,start='2026-12-30T16:41:00Z',end='2026-12-30T16:45:00Z')
+            scope=analytics_scope(account)
+            variables=dict(account=account,script=SCRIPT,start=scope['start'],end=scope['end'])
             result=call('/graphql','POST',dict(query='''query($account:String!,$script:String!,$start:Time!,$end:Time!){
               viewer { accounts(filter:{accountTag:$account}) {
                 workersInvocationsAdaptive(limit:10,filter:{datetime_geq:$start,datetime_lt:$end,scriptName:$script}) {
@@ -114,7 +119,7 @@ def run():
               } }
             }''',variables=variables))
             usage=result['viewer']['accounts'][0]['workersInvocationsAdaptive']
-            print('::notice::Android interval Worker totals '+str({k:sum(int(r['sum'][k]) for r in usage) for k in ('requests','errors','subrequests')}))
+            print('::notice::Audit interval Worker totals '+str({k:sum(int(r['sum'][k]) for r in usage) for k in ('requests','errors','subrequests')}))
         except Exception:
             print('::warning::Worker metrics unavailable')
         check(protected() and protected('/pages/terminal') and protected('/pages/terminal.html') and protected('/api/public/market'),'Access challenge missing')
