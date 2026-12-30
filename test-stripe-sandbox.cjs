@@ -526,3 +526,20 @@ test('a provider URL cannot override a sandbox customer or checkout intent misma
   assert.equal(res.status,503);assert.equal((await res.json()).url,undefined);
  }
 });
+test('scheduled cancellation caps durable entitlement even without a deletion event',async t=>{
+ const f=await fixture(t),now=f.state.now;
+ f.state.sub.cancel_at=now+60;
+ assert.equal((await f.event('evt_scheduled','customer.subscription.updated')).status,200);
+ f.restart();
+ assert.equal(f.store.access('alice',now+59),'pro');
+ assert.equal(f.store.access('alice',now+60),'free');
+});
+test('future billing periods and malformed or ended subscriptions cannot grant access',async t=>{
+ const f=await fixture(t),now=f.state.now;
+ for(const [i,change] of [{cancel_at:'tomorrow'},{cancel_at:null,ended_at:now-1},{ended_at:null}].entries()){
+  Object.assign(f.state.sub,change);
+  if(i===2)f.state.sub.items.data[0].current_period_start=now+1;
+  assert.equal((await f.event('evt_invalid'+i,'customer.subscription.updated',now+i)).status,200);
+  assert.equal(f.store.access('alice',now),'free');
+ }
+});

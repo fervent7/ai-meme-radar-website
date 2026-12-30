@@ -74,6 +74,14 @@ function createSandboxBilling({env,store,resolveUser,clock=()=>Math.floor(Date.n
    const item=items[0],price=item.price;
    const tier=Object.keys(config.prices).find(k=>config.prices[k]===price?.id);
    until=item.current_period_end;
+   // A scheduled cancellation may precede the invoiced period boundary.
+   if(sub.cancel_at!=null){
+    if(!Number.isSafeInteger(sub.cancel_at)||!Number.isSafeInteger(until))return {plan:'free',until:0};
+    until=Math.min(until,sub.cancel_at);
+   }
+   if(sub.ended_at!=null||item.current_period_start!=null&&
+      (!Number.isSafeInteger(item.current_period_start)||item.current_period_start>now))
+    return {plan:'free',until:0};
    const invoice=sub.latest_invoice;
    const modern=invoice?.parent?.subscription_details?.subscription;
    const legacy=invoice?.subscription;
