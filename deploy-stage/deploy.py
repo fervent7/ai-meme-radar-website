@@ -117,7 +117,7 @@ def run():
             print('::notice::Android interval Worker totals '+str({k:sum(int(r['sum'][k]) for r in usage) for k in ('requests','errors','subrequests')}))
         except Exception:
             print('::warning::Worker metrics unavailable')
-        check(protected() and protected('/pages/terminal.html') and protected('/api/public/market'),'Access challenge missing')
+        check(protected() and protected('/pages/terminal') and protected('/pages/terminal.html') and protected('/api/public/market'),'Access challenge missing')
         print('::notice::Verified route, protected HTML and API, isolated secret and backend variables')
         return
     key=os.environ.pop('RADAR_SCANNER_KEY','')
