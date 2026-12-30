@@ -27,7 +27,7 @@ def call(path,method='GET',body=None):
     check(data.get('result_info',{}).get('total_pages',1)<=1,'Multiple pages require review')
     return data['result']
 
-def protected():
+def protected(path="/"):
     try:
         socket.getaddrinfo(HOST,443,type=socket.SOCK_STREAM)
     except socket.gaierror as e:
@@ -35,7 +35,7 @@ def protected():
               else '::warning::Staging DNS lookup temporarily unavailable')
         return False
     try:
-        with build_opener(NoRedirect).open(Request('https://'+HOST+'/',headers={'Accept':'text/html','User-Agent':'Mozilla/5.0 (compatible; RadarStagingCheck/1.0)'}),timeout=12):
+        with build_opener(NoRedirect).open(Request('https://'+HOST+path,headers={'Accept':'text/html','User-Agent':'Mozilla/5.0 (compatible; RadarStagingCheck/1.0)'}),timeout=12):
             print('::warning::Staging responds without Access challenge')
             return False
     except HTTPError as e:
@@ -96,6 +96,17 @@ def run():
     scripts=call('/accounts/'+account+'/workers/scripts')
     if any(x.get('id')==SCRIPT for x in scripts):
         check(existing and not call(base+'/subdomain')['enabled'],'Existing Worker requires manual review')
+    if os.getenv('STAGING_AUDIT')=='1':
+        check(existing and any(x.get('id')==SCRIPT for x in scripts),'Missing deployment')
+        bindings=call(base+'/settings')['bindings']
+        secrets=[b['name'] for b in bindings if b['type']=='secret_text']
+        check(secrets==['RADAR_SCANNER_KEY'],'Unexpected Worker secrets')
+        values={b['name']:b.get('text') for b in bindings if b['type']=='plain_text'}
+        with open('wrangler.stage.jsonc') as config:
+            check(values==json.load(config)['vars'],'Worker variables differ')
+        check(protected() and protected('/api/public/market'),'Access challenge missing')
+        print('::notice::Verified route, protected HTML and API, isolated secret and backend variables')
+        return
     key=os.environ.pop('RADAR_SCANNER_KEY','')
     print('::notice::Scanner binding present' if key else '::warning::RADAR_SCANNER_KEY is missing')
     ready=protected()
