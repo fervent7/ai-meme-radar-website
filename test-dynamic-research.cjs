@@ -187,3 +187,12 @@ test('EVM overlap is limited to the scoped historical batch and never exposes pr
  for(const change of [{complete:true},{chain:'ethereum'},{matched_signatures:4},{verified:true}])
   assert.equal(check(change),undefined);
 });
+test('partial owner observations stay scoped to continuous pages and never become finalized holders',()=>{
+ const row={...body,status:'PARTIAL',coverage:{first_page:4,last_page:4,accounts_read:10,next_page:null,missing_amount:0},
+  index_stats:{distinct_accounts:3006,duplicates:4,conflicts:2,indexed_owners:2000,positive_accounts:3004}};
+ const value=project(row,q);
+ assert.equal(value.indexed_owners,2000);assert.equal(value.positive_accounts,3004);
+ assert.equal(value.count,undefined);assert.equal(value.growth,undefined);
+ for(const patch of [{indexed_owners:3005},{positive_accounts:3005},{indexed_owners:0},{distinct_accounts:3005},{indexed_owners:0.1}])
+  assert.equal(project({...row,index_stats:{...row.index_stats,...patch}},q).indexed_owners,undefined);
+});

@@ -52,6 +52,13 @@ function project(d,q){
    if(![distinct_accounts,duplicates,conflicts].every(integer)||distinct_accounts+duplicates>1000*b||
       distinct_accounts+duplicates<n||conflicts>distinct_accounts||conflicts>duplicates)throw Error('INDEX_SCOPE');
    Object.assign(result,{distinct_accounts,duplicates,conflicts});
+   const {indexed_owners,positive_accounts}=d.index_stats;
+   if(integer(indexed_owners)&&integer(positive_accounts)&&indexed_owners<=positive_accounts&&
+      !!indexed_owners===!!positive_accounts&&positive_accounts<=distinct_accounts-conflicts&&
+      distinct_accounts+duplicates===1000*(a-1)+n){
+    result.indexed_owners=indexed_owners;
+    result.positive_accounts=positive_accounts;
+   }
    if(d.index_stats.comparison){
     const {index_slot,index_raw,supply_raw}=d.index_stats.comparison;
     const u64=v=>typeof v==='string'&&/^(0|[1-9][0-9]{0,19})$/.test(v)&&BigInt(v)<2n**64n;

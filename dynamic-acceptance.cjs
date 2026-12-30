@@ -59,6 +59,14 @@ async function exercise(browser,origin,password,inputs,follow=false,view="termin
     const text=await box.innerText();
     if(!await box.isVisible())throw Error();
     console.info('DYNAMIC_TEST result',chain,address,result.status,result.slot||result.block||'-',result.count??'-',result.cached?'cache':'request',result.accounts??'-',result.missing??'-');
+    if(result.status==='PARTIAL'&&result.indexed_owners!==undefined){
+     stage='indexed owners';
+     if(!text.includes(result.indexed_owners.toLocaleString()+' distinct owner addresses')||
+        !text.includes(result.positive_accounts.toLocaleString()+' positive token accounts')||
+        !text.includes('Finalized holder count unavailable')||result.count!==undefined)throw Error();
+     console.info('STAGING_TEST partial owners',result.first,result.last,result.distinct_accounts,
+                  result.positive_accounts,result.indexed_owners,result.conflicts,result.duplicates);
+    }
     if(scheduled&&view==='terminal')console.info('SCHEDULE_TEST admission',address,result.status,result.scheduled);
     if(result.status==='FINALIZED'){
      stage='holders';

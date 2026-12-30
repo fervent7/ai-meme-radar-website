@@ -310,6 +310,11 @@
       (d.missing===null?'':' · '+d.missing+' balances withheld for missing amounts')+
       (d.distinct_accounts===undefined?'':' · Indexed traversal: '+d.distinct_accounts+' distinct accounts, '+d.duplicates+' repeats, '+d.conflicts+' conflicts')+
       ' · Finalized holder count unavailable'+(d.more?' · More pages pending':'');
+     if(d.indexed_owners!==undefined){
+      chainInfo.append(node('p','Partial index · '+d.indexed_owners.toLocaleString()+' distinct owner addresses across '+
+       d.positive_accounts.toLocaleString()+' positive token accounts on pages 1–'+d.last+
+       '. Conflicting accounts and missing balances excluded. Pages may come from different slots. Holder growth unavailable.'));
+     }
      if(d.comparison){
       const {index_slot,index_raw,supply_raw}=d.comparison;
       const diff=BigInt(index_raw)-BigInt(supply_raw);
