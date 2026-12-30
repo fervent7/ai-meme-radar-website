@@ -38,7 +38,7 @@ try{
    await page.route('**/*',async route=>{
     const u=new URL(route.request().url());
     if(u.origin!==origin)return route.abort();
-    if(['/', '/styles.css','/public-scanner.js','/app.js','/config.js'].includes(u.pathname))
+    if(['/', '/styles.css','/public-scanner.js','/pages/terminal.html','/nav.js','/brand-wordmark.webp'].includes(u.pathname))
      return route.fulfill({path:'scanner-static'+(u.pathname==='/'?'/index.html':u.pathname)});
     if(u.href!==api(address))return route.abort();
     const res=await serve(new Request(u,{headers:route.request().headers()}),env);
@@ -47,7 +47,7 @@ try{
     if(body.includes(env.RADAR_SCANNER_KEY)||body.includes('onrender.com'))return route.abort();
     return route.fulfill({body,status:res.status,headers:Object.fromEntries(res.headers)});
    });
-   await page.goto(origin);
+   await page.goto(origin+'/pages/terminal.html');
    await page.fill('#scan [name=address]',address);
    await page.click('#scan button');
    await page.waitForSelector('#result:visible',{timeout:28000});
