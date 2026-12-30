@@ -23,7 +23,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 1b9366bd3eacbd0116d807efd8d678b0489ce11d
+          ref: 0a634042b4c26ed2cce342f6d0badd9542a01abd
           persist-credentials: false
       - name: Validate isolated preview without credentials
         run: |
@@ -34,7 +34,7 @@ jobs:
           node deploy-stage/layout.mjs
           WRANGLER_SEND_METRICS=false deploy-stage/node_modules/.bin/wrangler deploy --dry-run --config wrangler.stage.jsonc
       - name: Verify live backend with packaged Worker and browser assets
-        if: github.event_name == 'workflow_dispatch' && inputs.operation == 'acceptance'
+        if: github.event_name == 'push' || inputs.operation == 'acceptance'
         env:
           RADAR_SCANNER_KEY: ${{ secrets.RADAR_SCANNER_KEY }}
         run: node deploy-stage/accept.mjs
