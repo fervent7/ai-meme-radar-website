@@ -86,6 +86,12 @@ function createSandboxBilling({env,store,resolveUser,clock=()=>Math.floor(Date.n
    const modern=invoice?.parent?.subscription_details?.subscription;
    const legacy=invoice?.subscription;
    const bound=(modern===sub.id||legacy===sub.id)&&(modern==null||modern===sub.id)&&(legacy==null||legacy===sub.id);
+   // A paid label cannot override contradictory collection or currency evidence.
+   if(invoice&&((invoice.amount_remaining!==undefined&&invoice.amount_remaining!==0)||
+       (invoice.paid!==undefined&&invoice.paid!==true)||
+       (invoice.currency!==undefined&&invoice.currency!==price?.currency)||
+       (invoice.currency!==undefined&&sub.currency!==undefined&&invoice.currency!==sub.currency)))
+    return {plan:'free',until:0};
    if(item.quantity===1&&matchesPrice(price,config.prices[tier],config.priceBook[tier])&&sub.status==='active'&&
     !sub.pause_collection&&sub.latest_invoice?.status==='paid'&&
     invoice.livemode===false&&invoice.customer===sub.customer&&bound&&Number.isSafeInteger(until)&&until>now)plan=tier;
