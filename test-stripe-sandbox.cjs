@@ -30,6 +30,7 @@ async function fixture(t,billingEnv=env){
   }
   else if(u.pathname==='/v1/invoices')body={data:[{id:'in_fixture',customer:'cus_fixtureAlice',livemode:false,status:'paid',currency:'eur'}],has_more:false};
   else throw Error('Unexpected SDK request');
+  if(state.beforeReply)state.beforeReply(u.pathname);
   return Response.json(body);
  });
  const make=()=>createSandboxBilling({env:billingEnv,store,resolveUser:async req=>['alice','bob','free-fixture'].includes(req.headers['x-fixture-user'])?{id:req.headers['x-fixture-user']}:null,clock:()=>state.now,httpClient});
@@ -542,4 +543,12 @@ test('future billing periods and malformed or ended subscriptions cannot grant a
   assert.equal((await f.event('evt_invalid'+i,'customer.subscription.updated',now+i)).status,200);
   assert.equal(f.store.access('alice',now),'free');
  }
+});
+for(const endpoint of ['invoices','portal'])test('withholds delayed '+endpoint+' after a customer mapping change',async t=>{
+ const f=await fixture(t);
+ f.state.beforeReply=()=>{f.store.customer=()=> 'cus_replaced';};
+ const response=await fetch(f.origin+'/api/billing/'+endpoint,endpoint==='portal'?
+   {method:'POST',headers:f.headers,body:'{}'}:{headers:f.headers});
+ assert.equal(response.status,503);
+ assert.doesNotMatch(await response.text(),/in_fixture|billing\.stripe\.com/);
 });

@@ -198,6 +198,7 @@ function createSandboxBilling({env,store,resolveUser,clock=()=>Math.floor(Date.n
    if(url.pathname==='/api/billing/account'){
     if(req.method!=='GET')return json(405,{status:'METHOD_NOT_ALLOWED'});
     const mappedCustomer=store.customer(uid),plan=await accountPlan(uid,mappedCustomer);
+    if(store.customer(uid)!==mappedCustomer)throw Error('CUSTOMER_CHANGED');
     const mapped=!!mappedCustomer;
     const tier=plan==='free'?'free':config.priceBook[plan]?.tier;
     if(!tier||!Object.hasOwn(TIERS,tier))throw Error('INVALID_ACCOUNT_PLAN');
@@ -223,7 +224,7 @@ function createSandboxBilling({env,store,resolveUser,clock=()=>Math.floor(Date.n
    if(['/api/billing/account','/api/billing/invoices'].includes(url.pathname)){
     if(req.method!=='GET')return json(405,{status:'METHOD_NOT_ALLOWED'});
     const result=await stripe.invoices.list({customer:cus,limit:10});
-    if(!Array.isArray(result.data)||result.data.length>10||result.data.some(i=>i.livemode!==false||i.customer!==cus))throw Error('TEST_INVOICES_REQUIRED');
+    if(store.customer(uid)!==cus||!Array.isArray(result.data)||result.data.length>10||result.data.some(i=>i.livemode!==false||i.customer!==cus))throw Error('TEST_INVOICES_REQUIRED');
     return json(200,{test_mode:true,invoices:result.data.map(i=>({id:i.id,status:i.status,currency:i.currency}))});
    }
    if(req.method!=='POST')return json(405,{status:'METHOD_NOT_ALLOWED'});
@@ -236,7 +237,7 @@ function createSandboxBilling({env,store,resolveUser,clock=()=>Math.floor(Date.n
    if(url.pathname.endsWith('/portal')&&Object.keys(body).length)return json(400,{status:'INVALID_REQUEST'});
    if(url.pathname.endsWith('/checkout')&&store.hasSubscription(uid))return json(409,{status:'EXISTING_SUBSCRIPTION_USE_PORTAL'});
    const key=hash(JSON.stringify([uid,url.pathname,plan,nonce]));
-   if(pending.has(key)){const session=await pending.get(key);return json(200,{test_mode:true,url:session.url});}
+   if(pending.has(key)){const session=await pending.get(key);if(store.customer(uid)!==cus)throw Error('CUSTOMER_CHANGED');return json(200,{test_mode:true,url:session.url});}
    const hold=takeRequestSlot(uid,clock());
    if(hold)return json(429,{status:hold});
    const task=(async()=>{
@@ -260,12 +261,13 @@ function createSandboxBilling({env,store,resolveUser,clock=()=>Math.floor(Date.n
         (session.customer||null)!==(cus||null)||session.metadata?.radar_checkout_intent!==key||
         !session.id?.startsWith('cs_'+'test_'))throw Error('TEST_SESSION_REQUIRED');
     }
+    if(store.customer(uid)!==cus)throw Error('CUSTOMER_CHANGED');
     const dest=new URL(session.url),host=url.pathname.endsWith('/portal')?'billing.stripe.com':'checkout.stripe.com';
     if(dest.protocol!=='https:'||dest.hostname!==host||dest.username||dest.password||dest.port)throw Error('UNTRUSTED_STRIPE_URL');
     if(checkout)store.recordSession(uid,key,session.id);
     return session;
    })();pending.set(key,task);
-   try{const session=await task;return json(200,{test_mode:true,url:session.url});}finally{pending.delete(key);}
+   try{const session=await task;if(store.customer(uid)!==cus)throw Error('CUSTOMER_CHANGED');return json(200,{test_mode:true,url:session.url});}finally{pending.delete(key);}
   }catch{return json(503,{status:'SANDBOX_UNAVAILABLE',access_granted:false});}
  }
  return{handle,recordUsage:(...args)=>store.recordUsage(...args),
