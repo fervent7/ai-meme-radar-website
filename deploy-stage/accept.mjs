@@ -54,6 +54,14 @@ try{
    requirePass((await page.innerText('#identity')).startsWith(chain+' · Token '));
    requirePass(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
    console.log('::notice::Rendered '+chain+' '+width+' '+(await page.innerText('#source')).match(/20[0-9T:.Z-]+/)?.[0]);
+   if(chain==='solana'&&width===390){
+    const before=await page.innerText('#source');
+    const renewed=await page.waitForResponse(r=>r.url()===api(address),{timeout:95000});
+    const observation=await renewed.json();
+    requirePass(observation.response_mode==='UPSTREAM'&&Date.parse(observation.observed_at_utc)>Date.parse(before.match(/20[0-9T:.Z-]+/)[0]));
+    await page.getByText(observation.observed_at_utc,{exact:false}).waitFor({timeout:4000});
+    console.log('::notice::Mobile automatic refresh from upstream '+observation.observed_at_utc);
+   }
    await page.close();
    if(first){
     first=false;

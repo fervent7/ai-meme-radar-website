@@ -104,7 +104,20 @@ def run():
         values={b['name']:b.get('text') for b in bindings if b['type']=='plain_text'}
         with open('wrangler.stage.jsonc') as config:
             check(values==json.load(config)['vars'],'Worker variables differ')
-        check(protected() and protected('/api/public/market'),'Access challenge missing')
+        try:
+            variables=dict(account=account,script=SCRIPT,start='2026-12-30T16:41:00Z',end='2026-12-30T16:45:00Z')
+            result=call('/graphql','POST',dict(query='''query($account:String!,$script:String!,$start:Time!,$end:Time!){
+              viewer { accounts(filter:{accountTag:$account}) {
+                workersInvocationsAdaptive(limit:10,filter:{datetime_geq:$start,datetime_lt:$end,scriptName:$script}) {
+                  sum { requests errors subrequests }
+                }
+              } }
+            }''',variables=variables))
+            usage=result['viewer']['accounts'][0]['workersInvocationsAdaptive']
+            print('::notice::Android interval Worker totals '+str({k:sum(int(r['sum'][k]) for r in usage) for k in ('requests','errors','subrequests')}))
+        except Exception:
+            print('::warning::Worker metrics unavailable')
+        check(protected() and protected('/pages/terminal.html') and protected('/api/public/market'),'Access challenge missing')
         print('::notice::Verified route, protected HTML and API, isolated secret and backend variables')
         return
     key=os.environ.pop('RADAR_SCANNER_KEY','')
