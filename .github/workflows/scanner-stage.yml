@@ -1,4 +1,5 @@
 name: Protected scanner staging
+run-name: Verify owner-configured Access and deploy scanner preview
 on:
   push:
     branches: [review/scanner-cloudflare-staging]
