@@ -723,3 +723,21 @@ test('Wallet DNA retries only the saved endpoint once after a timeout and honour
   assert.equal(calls.length, 6);
   assert.match(status.textContent, /No saved on-chain evidence/);
 });
+
+test('Passport keeps transaction-bound vault evidence separate from reported USD and rejects stale scope',()=>{
+ function element(tag){return {tag,children:[],setAttribute(){},addEventListener(){},append(...a){this.children.push(...a)},replaceChildren(...a){this.children=a}}}
+ const window={RADAR_CACHED_HISTORY_ENABLED:true};
+ vm.runInNewContext(readFileSync(require.resolve('./cached-history.js'),'utf8'),{document:{createElement:element},window});
+ const panel=window.RadarCachedHistory.demandPassport({chain,token:address,pool},null,null);
+ const ledger={slot:30,supply:'50'};
+ const sample={address,pool,...ledger,events:[{slot:29,kind:'WITHDRAW',observed:first,signature:'signature',
+  vaults:[address,pool].map(mint=>({mint,before_raw:'32',after_raw:'30'}))}]};
+ const text=el=>[el.textContent,...el.children.map(text)].join(' ');
+ panel.bindEvidence(ledger,{observedSample:sample});
+ assert.match(text(panel),/32 → 30 raw units/);
+ assert.doesNotMatch(text(panel),/Classified liquidity events · Unverified/);
+ for(const patch of [{slot:20},{address:pool},{pool:address},{supply:'51'}]){
+  panel.bindEvidence(ledger,{observedSample:{...sample,...patch}});
+  assert.doesNotMatch(text(panel),/32 → 30 raw units/);
+ }
+});

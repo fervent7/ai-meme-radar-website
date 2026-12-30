@@ -142,6 +142,21 @@
       technical.replaceChildren(create('p','Source: '+(row.source||'Unavailable')),
         create('p','Original source time: '+(row.observed_at_utc||'Unavailable')),
         create('p','Research freshness deadline: '+(row.fresh_until_utc||'Unavailable')));
+      let hasMovement=false;
+      if(name==='liquidity_usd'){
+        const s=chainEvidence?.observedSample;
+        if(s&&ledger&&identity.chain==='solana'&&s.address===identity.token&&s.pool===identity.pool&&
+           s.slot===ledger.slot&&s.supply===ledger.supply){
+          for(const e of s.events||[]){
+            if(e.vaults?.length!==2||!e.vaults.every(v=>v.before_raw!==undefined&&v.after_raw!==undefined))continue;
+            hasMovement=true;
+            sourceDetails.append(create('strong','Historical vault evidence · '+e.kind+' · Slot '+e.slot),
+             create('p',e.observed+' · '+e.signature));
+            for(const v of e.vaults)sourceDetails.append(create('p',v.mint+' · '+v.before_raw+' → '+v.after_raw+' raw units'));
+          }
+          if(hasMovement)sourceDetails.append(create('p','Partial transaction coverage. Vault balances and reported USD valuations are separate measurements.'));
+        }
+      }
       if(name==='holder_count'||name==='holder_growth_pct'){
         if(!ledger){sourceDetails.append(create('p','No reconciled finalized snapshot loaded.'));return;}
         const s=ledger;
@@ -181,7 +196,7 @@
         const sample=observations.find(x=>x.market_source==='DexScreener token-pairs API'&&Number.isFinite(x[name]));
         sourceDetails.append(create('strong',sample?'Historical · REPORTED · '+(name.endsWith('_usd')?formatUsd(sample[name]):String(sample[name])):'Historical value unavailable'));
         if(sample)sourceDetails.append(create('p',sample.observed_at_utc+' · '+sample.market_source));
-        if(name==='liquidity_usd')sourceDetails.append(create('p','Classified liquidity events · Unverified. Reported USD changes do not establish deposits or withdrawals.'));
+        if(name==='liquidity_usd'&&!hasMovement)sourceDetails.append(create('p','Classified liquidity events · Unverified. Reported USD changes do not establish deposits or withdrawals.'));
       }
     }
     for(const [i,row] of metrics.entries()){

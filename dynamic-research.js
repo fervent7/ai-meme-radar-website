@@ -427,6 +427,13 @@
     panel.append(node('p','Evidence version · '+observation.chain+' finalized block '+observation.block+' · '+
      time(observation.observed)+' · '+observation.source+' · '+observation.supply+' raw supply · '+observation.decimals+
      ' decimals. A contract response alone cannot establish holder coverage or sellability.'));
+    const h=observation.history,range=h?.balanceProgress;
+    if(h)panel.append(node('p','Partial historical ledger · Blocks '+h.low+'–'+h.start+' · '+h.cumulative+
+      ' returned transfer logs. This is separate from the finalized contract snapshot.'));
+    if(range?.changed)panel.append(node('p','Canonical balance checks · '+range.reconciled+' of '+range.changed+
+      ' addresses with net changes in blocks '+range.low+'–'+range.high+'. Full holder distribution unavailable.'));
+    if(observation.historyHold)panel.append(node('p','Historical balance check held · '+observation.historyHold.reason+
+      ' · '+observation.historyHold.calls+' RPC calls. The prior checkpoint is retained.'));
    }
    if(scope==='passport'||scope==='pvi')passport.append(panel);
    else{

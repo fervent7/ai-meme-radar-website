@@ -202,7 +202,13 @@ function project(d,q){
     else result.history.checkHeld=true;
    }
   }
-  if(d.history_held===true)result.historyHeld=true;
+  if(d.history_held===true){
+   result.historyHeld=true;
+   if(['HISTORICAL_STATE_UNAVAILABLE','HASH_PARAMETER_REJECTED','BACKOFF','BALANCE_CONFLICT',
+       'BALANCE_CURSOR','BALANCE_DELTA_MISMATCH','BALANCE_SCOPE','ENVELOPE','BALANCE_REPLY_COUNT',
+       'SIZE','TIMEOUT','BALANCE_READ_FAILED'].includes(d.history_reason)&&integer(d.history_calls)&&d.history_calls<=14)
+    result.historyHold={reason:d.history_reason,calls:d.history_calls};
+  }
   if(d.holder_sample){
    const {coverage,block_hash,balances,transfers}=d.holder_sample;
    const addr=v=>typeof v==='string'&&/^0x[0-9a-f]{40}$/.test(v);
