@@ -12,7 +12,16 @@ export async function serve(request,env,upstream=fetch){
      !/^[A-Za-z0-9_-]{32,128}$/.test(env.RADAR_SCANNER_KEY||'')||
      Object.keys(env).some(k=>!['RADAR_SCANNER_ENABLED','RADAR_SCANNER_ORIGIN','RADAR_SCANNER_ENDPOINT','RADAR_SCANNER_KEY'].includes(k)))return fail(503);
   // Never reuse an in-flight fetch across Worker request contexts.
-  const handle=scanner.scannerMarketOnly({origin:url.origin,endpoint:env.RADAR_SCANNER_ENDPOINT,key:env.RADAR_SCANNER_KEY,request:upstream});
+  // workerd supports manual redirects only. Never forward the key to a second URL.
+  const read=async(url,options)=>{
+   const response=await upstream(url,{...options,redirect:'manual'});
+   if(response.redirected||(response.status>=300&&response.status<400)){
+    await response.body?.cancel();
+    throw Error('MARKET_REDIRECT');
+   }
+   return response;
+  };
+  const handle=scanner.scannerMarketOnly({origin:url.origin,endpoint:env.RADAR_SCANNER_ENDPOINT,key:env.RADAR_SCANNER_KEY,request:read});
   const headers=Object.fromEntries(request.headers);
   headers.host=url.host;
   let init,response;

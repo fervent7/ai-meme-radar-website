@@ -23,7 +23,7 @@ test('edge scopes upstream, filters responses and preserves backend retry instru
   count++;
   assert.equal(url.origin,'https://market.invalid');
   assert.equal(url.searchParams.get('chain'),'solana');
-  assert.equal(options.redirect,'error');
+  assert.equal(options.redirect,'manual');
   assert.equal(options.headers['X-Radar-Public-Market-Key'],env.RADAR_SCANNER_KEY);
   assert.doesNotMatch(JSON.stringify(options.headers),/do-not-forward/);
   if(count===1)return new Response('',{status:429,headers:{'Retry-After':'91'}});
@@ -37,4 +37,12 @@ test('edge scopes upstream, filters responses and preserves backend retry instru
  const next=await serve(check(),env,read);
  assert.equal(next.status,200);assert.equal(next.headers.get('cache-control'),'no-store');
  assert.doesNotMatch(await next.text(),/do-not-forward/);
+});
+test('edge refuses redirected market requests without a second send',async()=>{
+ let calls=0;
+ const reply=await serve(check(),env,async(url,options)=>{
+  calls++;assert.equal(options.redirect,'manual');
+  return Response.redirect('https://unexpected.invalid/',307);
+ });
+ assert.equal(calls,1);assert.equal(reply.status,503);assert.equal(reply.headers.get('location'),null);
 });
