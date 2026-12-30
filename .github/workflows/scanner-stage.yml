@@ -23,7 +23,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 76efcb50f2eb56756074ac785eec89876e66df57
+          ref: 95e8ab64fec2750cce1feb712d9e88683355a971
           persist-credentials: false
       - name: Validate isolated preview without credentials
         run: |
@@ -48,5 +48,6 @@ jobs:
       - name: Verify protected route, bindings and analytics
         env:
           STAGING_AUDIT: '1'
+          AUDIT_START_UTC: '2026-12-30T16:55:00Z'
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: python3 deploy-stage/deploy.py
