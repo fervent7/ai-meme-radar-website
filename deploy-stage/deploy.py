@@ -73,6 +73,22 @@ def run():
           sum(a['id']==account for a in accounts)==1,'Zone owner mismatch')
     print('::notice::Verified active aimemeradar.com zone and owning account')
     try:
+        from pathlib import Path
+        html=Path('scanner-static/index.html').read_text()
+        beacon=re.search(r'data-cf-beacon=\x27\{"token":"([a-f0-9]{32})"\}',html).group(1)
+        sites=call('/accounts/'+account+'/rum/site_info/list')
+        matches=[s for s in sites if s.get('site_token')==beacon]
+        print('::notice::Analytics matching sites '+str(len(matches)))
+        for site in matches:
+            print('::notice::Analytics configuration exact='+str(site.get('host')==HOST)
+                  +' apex='+str(site.get('host')=='aimemeradar.com')
+                  +' enabled='+str(site.get('enabled') is True)
+                  +' zone='+str(site.get('zone_tag')==zone))
+    except Stop as exc:
+        print('::warning::Analytics registration '+str(exc))
+    except Exception:
+        print('::warning::Analytics registration inconclusive')
+    try:
         scope=analytics_scope(account)
         print('::notice::Analytics interval '+scope['start']+' to '+scope['end'])
         for host in (HOST,'aimemeradar.com','www.aimemeradar.com'):
