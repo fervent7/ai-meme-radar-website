@@ -1,0 +1,33 @@
+name: Protected scanner staging
+on:
+  push:
+    branches: [review/scanner-cloudflare-staging]
+    paths: [.github/workflows/scanner-stage.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: scanner-cloudflare-staging
+  cancel-in-progress: false
+jobs:
+  staging:
+    if: github.repository == 'fervent7/ai-meme-radar-website' && github.ref == 'refs/heads/review/scanner-cloudflare-staging'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: be51512d014243e12984d71750a548df37f48c6e
+          persist-credentials: false
+      - name: Validate isolated preview without credentials
+        run: |
+          set -eu
+          node --test test-scanner-edge.mjs test-scanner-market-only.cjs test-public-market-gateway.cjs
+          python3 -m unittest discover -s deploy-stage >/dev/null
+          npm ci --prefix deploy-stage --ignore-scripts --no-audit --no-fund
+          WRANGLER_SEND_METRICS=false deploy-stage/node_modules/.bin/wrangler deploy --dry-run --config wrangler.stage.jsonc
+      - name: Verify zone and deploy only the protected staging route
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          RADAR_SCANNER_KEY: ${{ secrets.RADAR_SCANNER_KEY }}
+        run: python3 deploy-stage/deploy.py
