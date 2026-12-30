@@ -270,7 +270,7 @@ function traderWindow(w,slot,observed,signature){
     !integer(w.opening_slot)||!w.opening_slot||w.opening_slot>=slot||
     ![w.start,w.end].every(v=>typeof v==='string'&&/(Z|\+00:00)$/.test(v))||
     end-start!==600000||end%60000||end!==Math.floor(Date.parse(observed)/60000)*60000||
-    !Array.isArray(rows)||!rows.length||rows.length>32)throw Error('WINDOW_SCOPE');
+    !Array.isArray(rows)||!rows.length||rows.length>64)throw Error('WINDOW_SCOPE');
  const seen=new Set(),proof=[];
  for(const t of rows){
   const at=Date.parse(t.chain_time_utc);

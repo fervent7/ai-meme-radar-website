@@ -153,6 +153,11 @@ test('closed window verifies returning and repeat addresses at the half-open bou
   sellers:{...zero,current:1,transactions:1,new_to_window:1,delta:1}}},activity).window;
  assert.equal(both.walletRatio,1);
  assert.equal(both.swapRatio,2);
+ const expanded=Array.from({length:64},(_,i)=>({...attribution[2],
+   signature:'a'.repeat(86)+String.fromCharCode(65+(i>>3))+String.fromCharCode(65+(i%8))}));
+ const full={...w,attribution:expanded,buyers:{...zero,current:1,new_to_window:1,repeated:1,transactions:64,delta:1}};
+ assert.equal(project({...row,trader_window:full},activity).window.buyers.current,1);
+ assert.throws(()=>project({...row,trader_window:{...full,attribution:[...expanded,sell]}},activity),/WINDOW_SCOPE/);
  for(const change of [{buyers:{...w.buyers,current:2}},{attribution:[...attribution,attribution[0]]},{closing_slot:9},{organic_verified:true}])
   assert.throws(()=>project({...row,trader_window:{...w,...change}},activity));
 });
