@@ -39,13 +39,16 @@ def run():
           os.environ.get('GITHUB_REF')=='refs/heads/review/scanner-cloudflare-staging','Wrong repository or branch')
     check(os.environ.get('CLOUDFLARE_API_TOKEN'),'Cloudflare secret missing')
     check(call('/user/tokens/verify')['status']=='active','Inactive token')
+    print('::notice::Cloudflare user token verified active')
     accounts=call('/accounts?per_page=50')
+    check(accounts,'No visible Cloudflare account')
+    print('::notice::Cloudflare account lookup passed')
     zones=call('/zones?name=aimemeradar.com')
     check(len(zones)==1 and zones[0]['name']=='aimemeradar.com' and zones[0]['status']=='active','Active zone required')
     zone=zones[0]['id']; account=zones[0]['account']['id']
     check(all(re.fullmatch('[a-f0-9]{32}',x) for x in (zone,account)) and
           sum(a['id']==account for a in accounts)==1,'Zone owner mismatch')
-    print('Token active. Verified zone owner for aimemeradar.com. Account suffix '+account[-6:])
+    print('::notice::Verified active aimemeradar.com zone and owning account')
     base='/accounts/'+account+'/workers/scripts/'+SCRIPT
     route='/zones/'+zone+'/workers/routes'
     pattern=HOST+'/*'
@@ -62,8 +65,11 @@ def run():
     if any(x.get('id')==SCRIPT for x in scripts):
         check(existing and not call(base+'/subdomain')['enabled'],'Existing Worker requires manual review')
     key=os.environ.pop('RADAR_SCANNER_KEY','')
+    print('::notice::Scanner binding present' if key else '::warning::RADAR_SCANNER_KEY is missing')
+    ready=protected()
+    print('::notice::Cloudflare Access redirect verified' if ready else '::warning::Protected staging DNS or Access not verified')
     check(re.fullmatch('[a-f0-9]{64}',key) and key!=os.environ['CLOUDFLARE_API_TOKEN'],'Set RADAR_SCANNER_KEY repository secret')
-    check(protected(),'Protected proxied staging hostname required before deployment')
+    check(ready,'Protected proxied staging hostname required before deployment')
     cmd=['deploy-stage/node_modules/.bin/wrangler','deploy','--config','wrangler.stage.jsonc','--keep-vars']
     result=subprocess.run(cmd,env={**os.environ,'CLOUDFLARE_ACCOUNT_ID':account,'WRANGLER_SEND_METRICS':'false'},
                           stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=120)
@@ -84,5 +90,5 @@ def run():
 
 if __name__=='__main__':
     try: run()
-    except Stop as exc: sys.exit(str(exc))
-    except Exception: sys.exit('Staging held. API details suppressed.')
+    except Stop as exc: sys.exit('::error::'+str(exc))
+    except Exception: sys.exit('::error::Staging held. API details suppressed.')
