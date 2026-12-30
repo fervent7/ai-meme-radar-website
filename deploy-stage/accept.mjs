@@ -59,8 +59,9 @@ try{
     const renewed=await page.waitForResponse(r=>r.url()===api(address),{timeout:95000});
     const observation=await renewed.json();
     requirePass(observation.response_mode==='UPSTREAM'&&Date.parse(observation.observed_at_utc)>Date.parse(before.match(/20[0-9T:.Z-]+/)[0]));
-    await page.getByText(observation.observed_at_utc,{exact:false}).waitFor({timeout:4000});
-    console.log('::notice::Mobile automatic refresh from upstream '+observation.observed_at_utc);
+    const iso=new Date(observation.observed_at_utc).toISOString();
+    await page.locator('#source').filter({hasText:iso}).waitFor({timeout:4000});
+    console.log('::notice::Mobile automatic refresh from upstream '+iso);
    }
    await page.close();
    if(first){
