@@ -253,7 +253,8 @@
        headers:{'X-Radar-Research':'1','Content-Type':'application/json'},
        body:JSON.stringify({chain,address,phase:'latest'})});
       d=await response.json();
-      if(!response.ok||d.chain!==chain||!M.same(chain,d.address,address)||d.status!=='UNAVAILABLE')break;
+      if(!response.ok||d.chain!==chain||!M.same(chain,d.address,address)||
+         (d.status!=='UNAVAILABLE'&&!(d.status==='RETRY_LATER'&&d.cached===true)))break;
      }
     }
     if(!active())return;
