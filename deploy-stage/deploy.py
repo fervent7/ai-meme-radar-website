@@ -35,11 +35,12 @@ def protected():
               else '::warning::Staging DNS lookup temporarily unavailable')
         return False
     try:
-        with build_opener(NoRedirect).open('https://'+HOST+'/',timeout=12):
+        with build_opener(NoRedirect).open(Request('https://'+HOST+'/',headers={'Accept':'text/html','User-Agent':'Mozilla/5.0 (compatible; RadarStagingCheck/1.0)'}),timeout=12):
             print('::warning::Staging responds without Access challenge')
             return False
     except HTTPError as e:
         dest=urlsplit(e.headers.get('Location',''))
+        print(f'::notice::Access HTTP {e.code} login domain={str(dest.hostname or "").endswith(".cloudflareaccess.com")} login path={dest.path.startswith("/cdn-cgi/access/login/")}')
         return (e.code in (302,303,307) and dest.scheme=='https' and
             (dest.hostname or '').endswith('.cloudflareaccess.com') and
             dest.path.startswith('/cdn-cgi/access/login/'+HOST))
