@@ -1,5 +1,5 @@
 name: Protected scanner staging
-run-name: Protected scanner route and analytics audit
+run-name: Live four-chain scanner acceptance
 on:
   push:
     branches: [review/scanner-cloudflare-staging]
@@ -18,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 9bd42334971738f54785d262a662a3aaff2e1e31
+          ref: 4d3c680e4146fef2ac3dc492fb6ca2b12cb32348
           persist-credentials: false
       - name: Validate isolated preview without credentials
         run: |
@@ -27,8 +27,7 @@ jobs:
           python3 -m unittest discover -s deploy-stage >/dev/null
           npm ci --prefix deploy-stage --ignore-scripts --no-audit --no-fund
           WRANGLER_SEND_METRICS=false deploy-stage/node_modules/.bin/wrangler deploy --dry-run --config wrangler.stage.jsonc
-      - name: Inspect active deployment without changes
+      - name: Verify live backend with packaged Worker and browser assets
         env:
-          STAGING_AUDIT: '1'
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: python3 deploy-stage/deploy.py
+          RADAR_SCANNER_KEY: ${{ secrets.RADAR_SCANNER_KEY }}
+        run: node deploy-stage/accept.mjs
