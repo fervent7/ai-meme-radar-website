@@ -1,5 +1,5 @@
 """Cloudflare staging only. No raw API bodies or subprocess output in Actions."""
-import json, os, re, subprocess, sys
+import json, os, re, subprocess, sys, socket, ssl
 from urllib.request import build_opener, HTTPRedirectHandler, Request
 from urllib.error import HTTPError
 from urllib.parse import urlsplit
@@ -20,19 +20,39 @@ def call(path,method='GET',body=None):
         with build_opener(NoRedirect).open(req,timeout=20) as res: data=json.load(res)
     except HTTPError as e:
         raise Stop('Cloudflare '+path.split('/')[1]+' HTTP '+str(e.code)) from None
+    if path=='/graphql':
+        check(not data.get('errors'),'Analytics unavailable')
+        return data['data']
     check(data.get('success') is True,'Cloudflare rejected operation')
     check(data.get('result_info',{}).get('total_pages',1)<=1,'Multiple pages require review')
     return data['result']
 
 def protected():
     try:
-        with build_opener(NoRedirect).open('https://'+HOST+'/',timeout=12): return False
+        socket.getaddrinfo(HOST,443,type=socket.SOCK_STREAM)
+    except socket.gaierror as e:
+        print('::warning::Staging hostname does not resolve' if e.errno==socket.EAI_NONAME
+              else '::warning::Staging DNS lookup temporarily unavailable')
+        return False
+    try:
+        with build_opener(NoRedirect).open('https://'+HOST+'/',timeout=12):
+            print('::warning::Staging responds without Access challenge')
+            return False
     except HTTPError as e:
         dest=urlsplit(e.headers.get('Location',''))
         return (e.code in (302,303,307) and dest.scheme=='https' and
             (dest.hostname or '').endswith('.cloudflareaccess.com') and
             dest.path.startswith('/cdn-cgi/access/login/'+HOST))
-    except OSError: return False
+    except OSError as e:
+        print('::warning::Staging TLS not ready' if isinstance(getattr(e,'reason',e),ssl.SSLError)
+              else '::warning::Staging HTTPS unavailable')
+        return False
+
+def analytics_scope(account):
+    from datetime import datetime,timezone,timedelta
+    end=datetime.now(timezone.utc).replace(microsecond=0)
+    return dict(account=account,host=HOST,start=(end-timedelta(hours=1)).strftime('%Y-%m-%dT%H:%M:%SZ'),
+                end=end.strftime('%Y-%m-%dT%H:%M:%SZ'))
 
 def run():
     check(os.environ.get('GITHUB_REPOSITORY')=='fervent7/ai-meme-radar-website' and
@@ -49,6 +69,17 @@ def run():
     check(all(re.fullmatch('[a-f0-9]{32}',x) for x in (zone,account)) and
           sum(a['id']==account for a in accounts)==1,'Zone owner mismatch')
     print('::notice::Verified active aimemeradar.com zone and owning account')
+    try:
+        result=call('/graphql','POST',dict(query='''query($account:String!,$host:String!,$start:Time!,$end:Time!){
+          viewer { accounts(filter:{accountTag:$account}) {
+            rumPageloadEventsAdaptiveGroups(limit:1,filter:{datetime_geq:$start,datetime_lt:$end,requestHost:$host}) { count }
+          } }
+        }''',variables=analytics_scope(account)))
+        rows=result['viewer']['accounts'][0]['rumPageloadEventsAdaptiveGroups']
+        print('::notice::Staging RUM events present in last hour' if rows and rows[0]['count']>0
+              else '::notice::No staging RUM events in last hour')
+    except Exception:
+        print('::warning::Staging RUM query unavailable')
     base='/accounts/'+account+'/workers/scripts/'+SCRIPT
     route='/zones/'+zone+'/workers/routes'
     pattern=HOST+'/*'

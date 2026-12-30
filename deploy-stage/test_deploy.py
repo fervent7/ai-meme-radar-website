@@ -9,6 +9,7 @@ class Deployment(unittest.TestCase):
         routes=[dict(pattern=pattern,script='other')] if conflict else []
         self.writes=[]
         def fake(path,method='GET',body=None):
+            if path=='/graphql':return {}
             if method!='GET': self.writes.append((method,path))
             if path.endswith('/verify'):return dict(status='active')
             if path.startswith('/accounts?'):return [dict(id=org)]
