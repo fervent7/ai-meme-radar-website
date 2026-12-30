@@ -1,5 +1,5 @@
 name: Protected scanner staging
-run-name: Verify owner-configured Access and deploy scanner preview
+run-name: Live four-chain scanner acceptance
 on:
   push:
     branches: [review/scanner-cloudflare-staging]
@@ -18,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: b8e4fa70e5d46f740269e516dc399f28ceafec24
+          ref: 91f1d467d1580aa7e204e9b155f706ad24cfd4e4
           persist-credentials: false
       - name: Validate isolated preview without credentials
         run: |
@@ -27,8 +27,7 @@ jobs:
           python3 -m unittest discover -s deploy-stage >/dev/null
           npm ci --prefix deploy-stage --ignore-scripts --no-audit --no-fund
           WRANGLER_SEND_METRICS=false deploy-stage/node_modules/.bin/wrangler deploy --dry-run --config wrangler.stage.jsonc
-      - name: Verify zone and deploy only the protected staging route
+      - name: Verify live backend with packaged Worker and browser assets
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           RADAR_SCANNER_KEY: ${{ secrets.RADAR_SCANNER_KEY }}
-        run: python3 deploy-stage/deploy.py
+        run: node deploy-stage/accept.mjs
