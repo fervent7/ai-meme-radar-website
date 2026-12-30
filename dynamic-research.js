@@ -283,7 +283,12 @@
       const cross=d.history.overlap;
       if(cross)chainInfo.append(node('p','Birdeye · '+cross.matched+' of '+cross.hints+' transaction references matched transfer logs for blocks '+cross.low+'–'+cross.high+' · Retrieved '+new Date(cross.retrieved*1000).toLocaleString()+'. A matching hash does not verify a swap or identify a buyer.'));
       const batch=d.history.reconciliation;
-      if(batch?.checked)chainInfo.append(node('p','Canonical balance changes reconciled for '+batch.checked+
+      const progress=d.history.balanceProgress;
+      if(progress?.changed)chainInfo.append(node('p','Blocks '+progress.low+'–'+progress.high+
+       ' · Canonical balances reconciled for '+progress.reconciled+' of '+progress.changed+
+       ' addresses with net changes in returned logs. '+(progress.changed===progress.reconciled?
+        'This covers this range only.':(progress.changed-progress.reconciled)+' pending before older blocks.')));
+      else if(batch?.checked)chainInfo.append(node('p','Canonical balance changes reconciled for '+batch.checked+
        ' sampled address'+(batch.checked===1?'':'es')+' · Blocks '+batch.low+'–'+batch.high+' only.'));
       else chainInfo.append(node('p',d.history.checkHeld?'Balance reconciliation held. Transfer logs alone cannot verify balances.':'No reconciled participant balances in this batch.'));
      }else if(d.historyHeld)chainInfo.append(node('p','Historical collection paused. The previous checkpoint is retained.'));

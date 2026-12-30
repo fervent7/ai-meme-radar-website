@@ -180,7 +180,13 @@ function project(d,q){
       overlap.matched_signatures<=Math.min(logs,overlap.unique_hints))
     result.history.overlap={hints:overlap.unique_hints,matched:overlap.matched_signatures,
                             retrieved:overlap.retrieved,low,high};
-   const {checked,balance_check_held:held}=d.history;
+   const {checked,balance_check_held:held,changed,reconciled}=d.history;
+   if(changed!==undefined||reconciled!==undefined){
+    if(integer(changed)&&integer(reconciled)&&reconciled<=changed&&changed<=2*logs&&low>0&&
+       (checked===undefined||checked===reconciled)&&(!held||reconciled===0))
+     result.history.balanceProgress={changed,reconciled,low,high};
+    else result.history.checkHeld=true;
+   }
    if(checked!==undefined||held!==undefined){
     if(held===true&&checked===undefined)result.history.checkHeld=true;
     else if(held===undefined&&integer(checked)&&checked<=Math.min(2,2*logs)&&low>0)
