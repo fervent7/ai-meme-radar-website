@@ -11,10 +11,10 @@ check(protected(),'Staging Access')
 baseline()
 for p in ['/robots.txt','/sitemap.xml','/pages/terminal','/api/public/market','/']:
  s,b,h=read('https://aimemeradar.com'+p)
- print('::notice::Apex',p,s,'WWW destination',h.get('location')=='https://www.aimemeradar.com'+p,'cached',h.get('cf-cache-status'),'render',bool(h.get('rndr-id')))
+ print('Apex',p,s,'WWW destination',h.get('location')=='https://www.aimemeradar.com'+p,'cached',h.get('cf-cache-status'),'render',bool(h.get('rndr-id')))
 from urllib.request import urlopen
 import json
-for host in ('aimemeradar.com','www.aimemeradar.com','scanner-review.aimemeradar.com'):
+for host in ('www.aimemeradar.com','scanner-review.aimemeradar.com'):
     for kind in ('CNAME','A','AAAA'):
         try:
             rows=json.load(urlopen('https://dns.google/resolve?name='+host+'&type='+kind,timeout=10)).get('Answer',[])
