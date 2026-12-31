@@ -80,15 +80,21 @@ def run():
         matches=[s for s in sites if s.get('site_token')==beacon]
         print('::notice::Analytics matching sites '+str(len(matches)))
         for site in matches:
-            print('::notice::Registration fields '+','.join(sorted(k for k in site if re.fullmatch('[a-z_]{1,35}',k))))
-            for k in ('enabled','auto_install','suspended','cors','spa','exclude_eu'):
-                if type(site.get(k)) is bool: print('::notice::Registration '+k+' '+str(site[k]))
-            for rule in (site.get('rules') or []):
-                print('::notice::Rule staging='+str(HOST in json.dumps(rule))+' apex='+str('aimemeradar.com' in json.dumps(rule))+' enabled='+str(rule.get('enabled') is True))
-            print('::notice::Analytics configuration exact='+str(site.get('host')==HOST)
-                  +' apex='+str(site.get('host')=='aimemeradar.com')
-                  +' enabled='+str(site.get('enabled','unknown') if type(site.get('enabled')) is bool else 'unknown')
-                  +' zone='+str(site.get('zone_tag')==zone))
+            rs=site.get('ruleset') or {}
+            print('::notice::Analytics auto_install='+str(site.get('auto_install') is True)
+                  +' zone match='+str(rs.get('zone_tag')==zone))
+            for k in ('enabled','exclude_eu','is_paused'):
+                if type(rs.get(k)) is bool: print('::notice::Ruleset '+k+' '+str(rs[k]))
+            rid=rs.get('id')
+            if isinstance(rid,str) and re.fullmatch('[a-f0-9]{32}',rid):
+                rules=call('/accounts/'+account+'/rum/v2/'+rid+'/rules')
+                if isinstance(rules,dict): rules=rules.get('rules',[])
+                print('::notice::Analytics rules '+str(len(rules)))
+                for rule in rules:
+                    print('::notice::Rule staging='+str(HOST in json.dumps(rule))
+                          +' domain='+str('aimemeradar.com' in json.dumps(rule))
+                          +' enabled='+str(rule.get('enabled') is True)
+                          +' EU exclusion='+str(rule.get('exclude_eu') is True))
     except Stop as exc:
         print('::warning::Analytics registration '+str(exc))
     except Exception:
