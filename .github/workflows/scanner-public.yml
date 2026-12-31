@@ -11,13 +11,13 @@ concurrency:
   cancel-in-progress: false
 jobs:
   verify:
-    if: github.repository == 'fervent7/ai-meme-radar-website' && github.event.before == '0ea71a9a45d01a522c481d7b90b26ad4d5e2d735' && github.run_attempt == 1
+    if: github.repository == 'fervent7/ai-meme-radar-website' && github.event.before == 'f2dde55d6d435d0e071f0d0419969bc9780aeecb' && github.run_attempt == 1
     runs-on: ubuntu-24.04
     timeout-minutes: 7
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 4c8de89e96accae6bde64a0203ca78b433fcc207
+          ref: cd3d7074ca4b116d68ac0058a687c79a3c385856
           fetch-depth: 0
           persist-credentials: false
       - name: Require pinned four-chain browser, security, rollback, protected staging and quota CI
@@ -25,8 +25,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
-          test "$(gh api repos/$GITHUB_REPOSITORY/actions/runs/52893117301 --jq '[.head_sha,.conclusion,.workflow_id]|@csv')" = '"dde6762326376ee90f0be9f6a6562b6200042d90","success",474493807'
-          test "$(git diff --name-only d42e193439a5b268320c05fd98ce58b230eaa459 HEAD | grep -vE '^(.github/workflows/scanner-stage.yml|release/(test_)?switch.py)$' || true)" = ""
+          test "$(gh api repos/$GITHUB_REPOSITORY/actions/runs/52894187862 --jq '[.head_sha,.conclusion,.workflow_id]|@csv')" = '"f2dde55d6d435d0e071f0d0419969bc9780aeecb","success",474493807'
+          test "$(git diff --name-only cd3d7074ca4b116d68ac0058a687c79a3c385856 HEAD | grep -vE '^(.github/workflows/scanner-stage.yml|release/(test_)?switch.py)$' || true)" = ""
           test "$(git rev-parse refs/remotes/origin/main)" = 1bb90c25d72aa3268a5e0d72130a35a437357ad9
           python3 release/build.py
           python3 release/preflight.py
@@ -70,7 +70,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 4c8de89e96accae6bde64a0203ca78b433fcc207
+          ref: cd3d7074ca4b116d68ac0058a687c79a3c385856
           fetch-depth: 0
           persist-credentials: false
       - run: |
