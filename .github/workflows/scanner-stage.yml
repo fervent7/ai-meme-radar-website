@@ -23,11 +23,13 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 1e2a4475e01c133a34cc59de03bce77f05a1c29a
+          ref: abec0b7921facfab03c647324010bcf086edc0c5
+          fetch-depth: 0
           persist-credentials: false
       - name: Validate isolated preview without credentials
         run: |
           set -eu
+          python3 deploy-stage/origin.py
           node --test test-scanner-edge.mjs test-scanner-market-only.cjs test-public-market-gateway.cjs
           python3 -m unittest discover -s deploy-stage >/dev/null
           npm ci --prefix deploy-stage --ignore-scripts --no-audit --no-fund
