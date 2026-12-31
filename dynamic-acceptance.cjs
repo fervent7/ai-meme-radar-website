@@ -181,6 +181,7 @@ module.exports.schedule=async function(server,e){
  if(e.RENDER_SERVICE_NAME!=='ai-meme-radar-research-gateway-test'||e.RADAR_DYNAMIC_RESEARCH!=='1'||
    !/^[0-9a-f]{40}$/.test(e.RENDER_GIT_COMMIT)||e.SCHEDULE_TEST_REVISION!==e.RENDER_GIT_COMMIT||
    !(remaining>0&&remaining<1800))return;
+ if(e.SCHEDULE_TEST_SUPPLEMENT==='discovery-only')return verifyDiscovery(server,e);
  const resume=e.SCHEDULE_TEST_RESUME;
  if(resume&&!M.valid('solana',resume))return;
  if(e.SCHEDULE_TEST_SUPPLEMENT==='stored'){
@@ -330,5 +331,36 @@ async function verifyStored(server,e,mint){
    }catch{console.warn('SCHEDULE_TEST stored held',view,stage);}
    finally{await ctx.close();}
   }
+ }finally{await browser.close();}
+}
+
+// Revision- and time-bound TEST check. No market lookup, RPC, billing or research job.
+async function verifyDiscovery(server,e){
+ const origin='http://127.0.0.1:'+server.address().port;
+ const chromium=(await import('@sparticuz/chromium')).default;
+ chromium.setGraphicsMode=false;
+ const browser=await require('playwright-core').chromium.launch({executablePath:await chromium.executablePath(),
+  args:chromium.args.filter(a=>a!=='--single-process'),env:{HOME:'/tmp',PATH:e.PATH,LD_LIBRARY_PATH:e.LD_LIBRARY_PATH||''}});
+ try{
+  const path='/frontend-v4-review/pages/terminal.html';
+  const page=await browser.newPage({viewport:{width:768,height:960},serviceWorkers:'block',
+   httpCredentials:{origin,username:'reviewer',password:e.RADAR_WEBSITE_TEST_PASSWORD}});
+  let errors=0;
+  page.on('pageerror',()=>errors++);
+  await page.route('**/*',route=>{
+   const r=route.request(),u=new URL(r.url());
+   const asset=/\.(css|js|png|svg|webp|woff2)$/.test(u.pathname)&&!u.pathname.startsWith('/api/');
+   const allowed=u.pathname===path||asset||u.pathname==='/api/radar/snapshot'&&!u.search;
+   return u.origin===origin&&r.method()==='GET'&&allowed?route.continue():route.abort();
+  });
+  const reply=page.waitForResponse(r=>r.url()===origin+'/api/radar/snapshot'&&r.status()!==401,{timeout:18000});
+  const [response]=await Promise.all([reply,page.goto(origin+path)]);
+  const d=await response.json();
+  await page.waitForFunction(()=>document.querySelector('#radarRows button')&&!document.querySelector('#radarRows').innerText.includes('Checking discovery'),null,{timeout:9000});
+  const status=['READY','EMPTY','STALE','DEGRADED','RETRY_LATER','BACKEND_TIMEOUT'].includes(d.status)?d.status:'HELD';
+  const count=await page.locator('#radarRows button:has-text("Research")').count();
+  const expected=status==='READY'?new Set(d.tokens.filter(t=>M.valid(t.chain,t.address)).map(t=>t.chain+':'+(t.chain==='solana'?t.address:t.address.toLowerCase()))).size:0;
+  if(errors||count!==expected||await page.isChecked('#demoMode'))throw Error('DISCOVERY_HELD');
+  console.info('SCHEDULE_TEST discovery',response.status(),status,count,'errors',errors);
  }finally{await browser.close();}
 }
