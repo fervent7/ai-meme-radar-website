@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: b94af47fdf5952d65c584750429d71517bbb23f8
+          ref: 9b8316cf0b94c6925ddd9e49769b0a0e6d472bd7
           fetch-depth: 0
           persist-credentials: false
       - run: python3 release/build.py
