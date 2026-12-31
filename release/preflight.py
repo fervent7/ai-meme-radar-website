@@ -4,7 +4,7 @@ def baseline():
  for host in ['aimemeradar.com','www.aimemeradar.com']:
     for path in ['/','/app.js','/config.js','/styles.css']:
         status,body,h=read('https://'+host+path)
-        print('::notice::Baseline',host,path,status,'proxied',bool(h.get('cf-ray')))
+        print('Baseline',host,path,status,'proxied',bool(h.get('cf-ray')))
         require(h.get('cf-ray'),'Cloudflare proxy required on '+host)
         if status in [301,302,307,308]:
             location=h.get('location')
