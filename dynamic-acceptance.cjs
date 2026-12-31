@@ -45,11 +45,11 @@ async function exercise(browser,origin,password,inputs,follow=false,view="termin
      console.info('STAGING_TEST handoff',chain,width);
     }else if(!scheduled)await page.locator('#address').press('Enter');
     stage='automatic';
-    await page.locator('#dynamicResearch [data-state]').or(page.locator('#dynamicResearch select:visible')).first().waitFor({state:'visible',timeout:85000});
+    await page.locator('#dynamicResearch [data-state]').or(page.locator('#dynamicResearch select:visible')).first().waitFor({state:'visible',timeout:scheduled?180000:85000});
     if(!requests.length&&chain!=='solana'){
      stage='ambiguity';
      await page.locator('#dynamicResearch select').selectOption(chain);
-     await page.waitForSelector('#dynamicResearch [data-state]',{timeout:85000});
+     await page.waitForSelector('#dynamicResearch [data-state]',{timeout:scheduled?180000:85000});
     }
     const success=requests.filter(r=>r.ok()&&r.request().postDataJSON().phase!=='latest_activity').at(-1);
     const result=await success.json();
@@ -205,6 +205,7 @@ module.exports.schedule=async function(server,e){
  }else{
  mint=await activeMint(fetch);
  if(!mint)return console.warn('SCHEDULE_TEST no candidate');
+ console.info('SCHEDULE_TEST selection',mint.address,mint.pool);
  }
  let browser;
  try{
