@@ -23,6 +23,11 @@ jobs:
             for path in ['/','/app.js','/config.js','/styles.css']:
               s,b,h=read('https://'+host+path)
               orig=subprocess.check_output(['git','show','1bb90c25d72aa3268a5e0d72130a35a437357ad9:'+(path[1:] or 'index.html')])
+              if host.startswith('www') and path=='/':
+                import re
+                i=next((k for k in range(min(len(b),len(orig))) if b[k]!=orig[k]),len(orig))
+                extra=b[i:i+len(b)-len(orig)]
+                print('::notice::Delta',i,b[:i]+b[i+len(extra):]==orig,re.sub(rb'[a-zA-Z0-9_-]{12,}',b'...',extra)[:700])
               print('::notice::',host,path,s,len(b),len(orig),b==orig,h.get('cf-cache-status'),h.get('location','')[:50],b'cf-beacon' in b,b'email-protection' in b,hashlib.sha256(b).hexdigest())
           verify_public_dns()
           PY
