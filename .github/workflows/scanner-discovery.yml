@@ -12,25 +12,9 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: b005331ad02eb11aa11989954cdf8cdfbf2ca0b3
+          ref: ec451d6fd57ef646e50886e197d9582c35a31cb7
           fetch-depth: 0
           persist-credentials: false
-      - run: |
-          PYTHONPATH=release python3 - <<'PY'
-          from preflight import *
-          import hashlib,difflib
-          for host in ['aimemeradar.com','www.aimemeradar.com']:
-            for path in ['/','/app.js','/config.js','/styles.css']:
-              s,b,h=read('https://'+host+path)
-              orig=subprocess.check_output(['git','show','1bb90c25d72aa3268a5e0d72130a35a437357ad9:'+(path[1:] or 'index.html')])
-              if host.startswith('www') and path=='/':
-                import re
-                i=next((k for k in range(min(len(b),len(orig))) if b[k]!=orig[k]),len(orig))
-                extra=b[i:i+len(b)-len(orig)]
-                print('::notice::Delta',i,b[:i]+b[i+len(extra):]==orig,re.sub(rb'[a-zA-Z0-9_-]{12,}',b'...',extra)[:700])
-              print('::notice::',host,path,s,len(b),len(orig),b==orig,h.get('cf-cache-status'),h.get('location','')[:50],b'cf-beacon' in b,b'email-protection' in b,hashlib.sha256(b).hexdigest())
-          verify_public_dns()
-          PY
       - run: python3 release/route_state.py
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
