@@ -1,0 +1,11 @@
+{
+ "name":"radar-v4-public",
+ "main":"release/public.mjs",
+ "compatibility_date":"2026-12-01",
+ "compatibility_flags":["nodejs_compat"],
+ "workers_dev":false,
+ "preview_urls":false,
+ "observability":{"enabled":false},
+ "assets":{"directory":"./public-v4","binding":"ASSETS","run_worker_first":true},
+ "vars":{"RADAR_SCANNER_ENABLED":"1","RADAR_SCANNER_ORIGIN":"https://aimemeradar.com","RADAR_SCANNER_ENDPOINT":"https://radar-market-staging.onrender.com/api/research/public-market"}
+}

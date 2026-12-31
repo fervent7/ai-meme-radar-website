@@ -1,6 +1,7 @@
 import {chromium} from 'playwright-core';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+const root=process.env.PUBLIC_BUILD?'public-v4':'scanner-static';
 const browser=await chromium.launch(process.env.CHROME_BIN?{executablePath:process.env.CHROME_BIN}:{channel:'chrome'});
 try{
 for(const width of [390,1440]){
@@ -10,11 +11,11 @@ for(const width of [390,1440]){
  await page.route('**/*',route=>{
   const u=new URL(route.request().url());
   if(u.hostname==='static.cloudflareinsights.com')return route.abort();
-  const file='scanner-static'+(u.pathname==='/'?'/index.html':u.pathname);
+  const file=root+(u.pathname==='/'?'/index.html':u.pathname);
   if(u.hostname!=='layout.invalid'||!fs.existsSync(file)){errors.push(u.pathname);return route.abort();}
   return route.fulfill({path:file});
  });
- for(const path of ['/',...fs.readdirSync('scanner-static/pages').map(f=>'/pages/'+f)]){
+ for(const path of ['/',...fs.readdirSync(root+'/pages').map(f=>'/pages/'+f)]){
   await page.goto('https://layout.invalid'+path);
   assert.equal(await page.locator('h1').count(),1,path);
   assert.equal(await page.locator('.main-nav a').count(),7);
