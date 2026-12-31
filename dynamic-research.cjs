@@ -307,9 +307,10 @@ function createDynamic(key,request=fetch){
    q=target(JSON.parse(Buffer.concat(chunks).toString()));
   }catch{return json(400,{status:'INVALID_INPUT'});}
   let r;
+  const deadline=AbortSignal.timeout(48000);
   try{
    r=await request(endpoint,{method:'POST',headers:{'Content-Type':'application/json','X-Radar-Test-Key':key},
-    redirect:'error',body:JSON.stringify(q),signal:AbortSignal.timeout(48000)});
+    redirect:'error',body:JSON.stringify(q),signal:deadline});
   }catch{return json(503,{status:'UNAVAILABLE'});}
   if(!r.ok){
    await r.body?.cancel().catch(()=>{});
@@ -317,9 +318,11 @@ function createDynamic(key,request=fetch){
    return [502,503,504].includes(r.status)
     ?json(503,{status:'UNAVAILABLE'}):json(422,{status:'UPSTREAM_REJECTED'});
   }
+  let chunks=[],size=0;
   try{
-   const chunks=[];let size=0;
-   for await(const part of r.body){size+=part.length;if(size>1500000)throw Error();chunks.push(part);}
+   for await(const part of r.body){size+=part.length;if(size>1500000)return json(422,{status:'INVALID_EVIDENCE'});chunks.push(part);}
+  }catch{return json(503,{status:'UNAVAILABLE'});}
+  try{
    return json(200,project(JSON.parse(Buffer.concat(chunks).toString()),q));
   }catch{return json(422,{status:'INVALID_EVIDENCE'});}
  };
