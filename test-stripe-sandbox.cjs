@@ -552,3 +552,17 @@ for(const endpoint of ['invoices','portal'])test('withholds delayed '+endpoint+'
  assert.equal(response.status,503);
  assert.doesNotMatch(await response.text(),/in_fixture|billing\.stripe\.com/);
 });
+test('expanded sandbox invoice must cover the active item and interval after a change',async t=>{
+ const f=await fixture(t),now=f.state.now,sub=f.state.sub,item=sub.items.data[0];
+ item.id='si_test';
+ const line={amount:3900,currency:item.price.currency,period:{start:now,end:item.current_period_end},
+  pricing:{price_details:{price:item.price.id}},parent:{subscription_item_details:{subscription:sub.id,subscription_item:item.id}}};
+ const old={...line,pricing:{price_details:{price:'price_previous'}}};
+ const cases=[[old],[{...line,amount:-3900}],[{...line,period:{start:now-10,end:now}}],[{...line,subscription_item:'si_other'}],[line],[old,line]];
+ for(const [i,data] of cases.entries()){
+  sub.latest_invoice.lines={data,has_more:i===4};
+  assert.equal((await f.event('evt_lines'+i,'customer.subscription.updated',now+i)).status,200);
+  f.restart();
+  assert.equal(f.store.access('alice',now+i),i===5?'pro':'free');
+ }
+});

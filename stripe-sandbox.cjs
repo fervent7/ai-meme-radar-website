@@ -86,6 +86,25 @@ function createSandboxBilling({env,store,resolveUser,clock=()=>Math.floor(Date.n
    const modern=invoice?.parent?.subscription_details?.subscription;
    const legacy=invoice?.subscription;
    const bound=(modern===sub.id||legacy===sub.id)&&(modern==null||modern===sub.id)&&(legacy==null||legacy===sub.id);
+   // The previous plan's paid invoice must not unlock an unbilled upgrade.
+   // Stripe can include a credit for the prior price and a new-price line.
+   if(invoice?.lines!==undefined){
+    const lines=invoice.lines;
+    const billed=Array.isArray(lines?.data)&&lines.has_more===false&&lines.data.some(line=>{
+     const details=line?.parent?.subscription_item_details;
+     const id=line?.pricing?.price_details?.price;
+     const old=line?.price?.id;
+     return (id===price?.id||old===price?.id)&&price?.id&&
+      (id==null||id===price.id)&&(old==null||old===price.id)&&
+      (details?.subscription==null||details.subscription===sub.id)&&
+      (details?.subscription_item==null||details.subscription_item===item.id)&&
+      (line.subscription_item==null||line.subscription_item===item.id)&&
+      Number.isSafeInteger(line.amount)&&line.amount>=0&&line.currency===price.currency&&
+      Number.isSafeInteger(line.period?.start)&&line.period.start<=now&&
+      line.period.end===item.current_period_end;
+    });
+    if(!billed)return {plan:'free',until:0};
+   }
    // A paid label cannot override contradictory collection or currency evidence.
    if(invoice&&((invoice.amount_remaining!==undefined&&invoice.amount_remaining!==0)||
        (invoice.paid!==undefined&&invoice.paid!==true)||
