@@ -1,0 +1,23 @@
+name: Public discovery and aggregate reporting
+on:
+  push:
+    branches: [review/scanner-cloudflare-staging]
+    paths: [.github/workflows/scanner-discovery.yml]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 3bec9e25a7a165bf8ee75c1e97013dc90269d41c
+          fetch-depth: 0
+          persist-credentials: false
+      - run: python3 release/metrics.py
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - run: python3 release/route_state.py
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
