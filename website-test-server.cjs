@@ -90,6 +90,8 @@ const TEST_HEADERS = {
 function testServer({ password, radarKey, request, revision, billing=null, historyCacheMs=3000, dynamic=false, publicMarketGateway=null }) {
   if (!password || !radarKey || password === radarKey) throw Error('Set distinct website and Radar test credentials');
   const loadSnapshot = createSnapshotLoader({ request });
+  const supplement=dynamic&&process.env.RENDER_SERVICE_NAME==='ai-meme-radar-research-gateway-test'
+    ?require('./radar-snapshot.cjs').profileFallback({request}):null;
   const intelligence=dynamic?require('./dynamic-research.cjs').createDynamic(radarKey,request):null;
   const scanToken = createTokenScan({key:radarKey,request});
   const developerMarket=createDeveloperMarket({billing,gateway:publicMarketGateway});
@@ -163,7 +165,8 @@ function testServer({ password, radarKey, request, revision, billing=null, histo
       if (url.pathname === '/api/radar/snapshot') {
         if (req.method !== 'GET') return json(405, { status: 'METHOD_NOT_ALLOWED' });
         if (url.search) return json(400, { status: 'INVALID_TARGET' });
-        const snapshot = await loadSnapshot(radarKey);
+        const cached = await loadSnapshot(radarKey);
+        const snapshot = supplement ? await supplement(cached) : cached;
         const code = {READY:200, STALE:200, EMPTY:200, DEGRADED:200, RETRY_LATER:429, BACKEND_TIMEOUT:504}[snapshot.status] ?? 503;
         return json(code, {...snapshot,gateway_revision:commit}, code === 429 ? {'Retry-After':String(snapshot.retry_after_seconds)} : undefined);
       }

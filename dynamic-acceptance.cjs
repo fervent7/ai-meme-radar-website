@@ -361,6 +361,6 @@ async function verifyDiscovery(server,e){
   const count=await page.locator('#radarRows button:has-text("Research")').count();
   const expected=status==='READY'?new Set(d.tokens.filter(t=>M.valid(t.chain,t.address)).map(t=>t.chain+':'+(t.chain==='solana'?t.address:t.address.toLowerCase()))).size:0;
   if(errors||count!==expected||await page.isChecked('#demoMode'))throw Error('DISCOVERY_HELD');
-  console.info('SCHEDULE_TEST discovery',response.status(),status,count,'errors',errors);
+  console.info('SCHEDULE_TEST discovery',response.status(),status,count,'errors',errors,d.source==='DEXSCREENER_PROFILE_METADATA_ONLY'?'profiles':'cache');
  }finally{await browser.close();}
 }

@@ -586,10 +586,10 @@
     if(d.status==='EMPTY'&&response.ok){state='No cached candidates';return;}
     if(d.status==='STALE'){state='Expired discovery'+stamp;return;}
     if(!response.ok||d.status!=='READY'||d.security_clearance!==false||d.transaction_authorized!==false||
-       d.source!=='AUTHENTICATED_RADAR_CACHE_NOT_INDEPENDENT_CHAIN_VERIFICATION'||
+       !['AUTHENTICATED_RADAR_CACHE_NOT_INDEPENDENT_CHAIN_VERIFICATION','DEXSCREENER_PROFILE_METADATA_ONLY'].includes(d.source)||
        !Array.isArray(d.tokens)||d.tokens.length>100||!(at<=Date.now()&&expires>Date.now()&&expires-at<=300000))
      throw Error('DISCOVERY_HELD');
-    rows=d.tokens;until=expires;state='Cached candidates · Metadata only'+stamp;
+    rows=d.tokens;until=expires;state=(d.source==='DEXSCREENER_PROFILE_METADATA_ONLY'?'DexScreener profiles · Unverified leads · Retrieved':'Cached candidates · Metadata only')+stamp;
     setTimeout(()=>root.renderRadarTable(),until-Date.now()+50);
    }catch{state='Standby — Live Feed Disconnected';}
    finally{pending=false;root.renderRadarTable();}
