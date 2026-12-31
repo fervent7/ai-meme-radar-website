@@ -183,6 +183,14 @@ module.exports.schedule=async function(server,e){
    !(remaining>0&&remaining<1800))return;
  const resume=e.SCHEDULE_TEST_RESUME;
  if(resume&&!M.valid('solana',resume))return;
+ if(e.SCHEDULE_TEST_SUPPLEMENT==='stored'){
+  if(!resume)return;
+  const wait=Number(e.SCHEDULE_TEST_OBSERVE_AFTER)-Date.now()/1000;
+  if(!Number.isFinite(wait)||wait>900||wait+120>=remaining)return;
+  if(wait>0)await new Promise(resolve=>setTimeout(resolve,wait*1000));
+  if(Date.now()/1000>=Number(e.SCHEDULE_TEST_UNTIL))return;
+  return verifyStored(server,e,resume);
+ }
  let mint;
  if(resume){
   // Resume an admitted test after a restart. No live discovery or new job while waiting.
@@ -270,3 +278,57 @@ async function activeMint(request){
  }
 }
 module.exports.activeMint=activeMint;
+
+// Observe the completed durable job through V4. No acquisition request is permitted.
+function storedRequest(method,path,body,mint){
+ if(path==='/api/radar/intelligence')return method==='POST'&&body?.chain==='solana'&&body.address===mint&&
+  ['latest','latest_activity'].includes(body.phase)&&Object.keys(body).length===3;
+ return method==='GET'&&(!path.startsWith('/api/')||path==='/api/radar/holder-history');
+}
+module.exports.storedRequest=storedRequest;
+async function verifyStored(server,e,mint){
+ const origin='http://127.0.0.1:'+server.address().port;
+ const chromium=(await import('@sparticuz/chromium')).default;
+ chromium.setGraphicsMode=false;
+ const browser=await require('playwright-core').chromium.launch({executablePath:await chromium.executablePath(),
+  args:chromium.args.filter(a=>a!=='--single-process'),env:{HOME:'/tmp',PATH:e.PATH,LD_LIBRARY_PATH:e.LD_LIBRARY_PATH||''}});
+ try{
+  for(const [view,width] of [['passport',390],['wallet',1440]]){
+   const ctx=await browser.newContext({viewport:{width,height:900},isMobile:width===390,hasTouch:width===390,
+     serviceWorkers:'block',httpCredentials:{origin,username:'reviewer',password:e.RADAR_WEBSITE_TEST_PASSWORD}});
+   let stage='open';
+   try{
+    await ctx.route('**/*',route=>{
+     const r=route.request(),u=new URL(r.url());
+     let body;
+     try{if(r.method()==='POST')body=r.postDataJSON();}catch{return route.abort();}
+     return u.origin===origin&&storedRequest(r.method(),u.pathname,body,mint)?route.continue():route.abort();
+    });
+    const page=await ctx.newPage();
+    await page.addInitScript(address=>sessionStorage.setItem('radar.research.next.v1',
+     JSON.stringify({chain:'solana',address,path:location.pathname,at:Date.now()})),mint);
+    const replies={};
+    page.on('response',r=>{
+     if(r.ok()&&r.url()===origin+'/api/radar/intelligence')replies[r.request().postDataJSON().phase]=r;
+    });
+    await page.goto(origin+'/frontend-v4-review/pages/'+view+'.html');
+    stage='saved activity';
+    const panel=page.locator('#dynamicActivity[data-state]');
+    await panel.waitFor({state:'attached',timeout:60000});
+    const h=await replies.latest.json(),a=await replies.latest_activity.json();
+    if(!a.cached||!h.cached||a.address!==mint||h.address!==mint||a.slot!==h.slot||a.pool!==h.pool||
+      a.supply!==h.supply||a.status!=='SAMPLED'||h.status!=='FINALIZED'||await panel.getAttribute('data-state')!=='SAMPLED')throw Error();
+    stage='projection';
+    const text=await panel.textContent();
+    if(!text.includes('Slot '+a.slot)||!text.includes(a.window?'Closed five-minute intervals':'buyer growth unverified'))throw Error();
+    if(view==='passport'){
+     const box=page.locator('#dynamicResearch .selected-passport');
+     await box.locator('[data-metric=unique_buyers_5m]').click({timeout:20000});
+     if(!(await box.locator('.passport-reading').textContent()).includes(a.window?a.window.buyers.current+' distinct buyers':'Partial transaction sample'))throw Error();
+    }
+    console.info('SCHEDULE_TEST stored',view,width,a.slot,h.count,a.matched,a.events.length,a.indexed?.gap||'-',Boolean(a.window));
+   }catch{console.warn('SCHEDULE_TEST stored held',view,stage);}
+   finally{await ctx.close();}
+  }
+ }finally{await browser.close();}
+}

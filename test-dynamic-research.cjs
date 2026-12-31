@@ -267,3 +267,11 @@ test('bounded discovery moves past inactive pools but stops on throttling',async
  assert.equal(await activeMint(async()=>{count++;return new Response(null,{status:429})}),undefined);
  assert.equal(count,1);
 });
+test('post-schedule browser replay cannot admit acquisition, mismatched targets or market traffic',()=>{
+ const {storedRequest}=require('./dynamic-acceptance.cjs');
+ const path='/api/radar/intelligence',intent={chain:'solana',address:'mint',phase:'latest'};
+ for(const phase of ['latest','latest_activity'])assert.equal(storedRequest('POST',path,{...intent,phase},'mint'),true);
+ for(const patch of [{phase:'activity'},{phase:undefined},{address:'different'},{pool:'p'},{chain:'base'}])
+  assert.equal(storedRequest('POST',path,{...intent,...patch},'mint'),false);
+ assert.equal(storedRequest('GET','/api/public/market',null,'mint'),false);
+});
