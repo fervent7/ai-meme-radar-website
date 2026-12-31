@@ -7,10 +7,10 @@ env.RADAR_SCANNER_KEY=process.env.RADAR_SCANNER_KEY;
 delete process.env.RADAR_SCANNER_KEY;
 const origin=env.RADAR_SCANNER_ORIGIN;
 const targets={
- solana:'JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN',
- base:'0x940181a94a35a4569e4529a3cdfb74e38fd98631',
- ethereum:'0x6982508145454ce325ddbe47a25d4ec3d2311933',
- bsc:'0x0e09fabb73bd3ade0a17ecc321fd13a19e81ce82'
+ solana:'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
+ base:'0x532f27101965dd16442e59d40670faf5ebb142e4',
+ ethereum:'0x95ad61b0a150d79219dcf64e1e6cc01f0b64c4ce',
+ bsc:'0x7130d2a12b9bcbfae4f2634d864a1ee1ce3ead9c'
 };
 const api=(address)=>origin+'/api/public/market?chain=auto&address='+address;
 const headers={'X-Radar-Public-Market':'1'};
@@ -38,8 +38,8 @@ try{
    await page.route('**/*',async route=>{
     const u=new URL(route.request().url());
     if(u.origin!==origin)return route.abort();
-    if(['/', '/styles.css','/public-scanner.js','/pages/terminal.html','/nav.js','/brand-wordmark.webp'].includes(u.pathname))
-     return route.fulfill({path:'scanner-static'+(u.pathname==='/'?'/index.html':u.pathname)});
+    if(u.pathname.startsWith('/assets/')||['/', '/context.js','/styles.css','/public-scanner.js','/pages/terminal.html','/nav.js','/brand-wordmark.webp'].includes(u.pathname))
+     return route.fulfill({path:'public-v4'+(u.pathname==='/'?'/index.html':u.pathname)});
     if(u.href!==api(address))return route.abort();
     const res=await serve(new Request(u,{headers:route.request().headers()}),env);
     const body=await res.text();
@@ -47,6 +47,8 @@ try{
     if(body.includes(env.RADAR_SCANNER_KEY)||body.includes('onrender.com'))return route.abort();
     return route.fulfill({body,status:res.status,headers:Object.fromEntries(res.headers)});
    });
+   const errors=[];
+   page.on('pageerror',err=>errors.push(err.name));
    await page.goto(origin+'/pages/terminal.html');
    await page.fill('#scan [name=address]',address);
    await page.click('#scan button');
@@ -63,6 +65,9 @@ try{
     await page.locator('#source').filter({hasText:iso}).waitFor({timeout:4000});
     console.log('::notice::Mobile automatic refresh from upstream '+iso);
    }
+   await page.click('#recent');
+   requirePass(await page.locator('#records details').count()>0);
+   requirePass(errors.length===0);
    await page.close();
    if(first){
     first=false;

@@ -572,3 +572,27 @@ body{background:#050a14}.nav-inner{max-width:1600px;gap:22px;padding:16px 3vw}.b
 #result dd{margin:8px 0;color:#5eeaff;font-size:clamp(16px,2vw,24px)}
 article[id],.card[id]{scroll-margin-top:100px}
 @media(max-width:720px){#scan,#result dl{grid-template-columns:1fr}.container h1{overflow-wrap:anywhere;font-size:clamp(30px,8vw,42px)}}
+@font-face{font-family:Inter;src:url('/assets/inter.woff2') format('woff2');font-weight:100 900;font-display:swap}
+@font-face{font-family:'JetBrains Mono';src:url('/assets/jetbrains-mono.woff2') format('woff2');font-weight:100 800;font-display:swap}
+body{background:#02050e}body .hero-section{background:radial-gradient(ellipse at 70% 40%,#0b2445,#060d21 55%,#02050e)}
+body .hero-grid h1 span,.tools a:not(.btn),summary{color:#00e5ff}
+figure{margin:0}figcaption{text-align:center;padding:12px}
+.tools{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:18px 0}
+.tools .btn,.tools a{overflow-wrap:anywhere;white-space:normal;max-width:100%}
+details{border-top:1px solid #204260;padding:14px 0;margin-top:12px}
+summary{cursor:pointer;font:500 14px/1.6 var(--font-mono)}
+#retry[hidden],#archive[hidden]{display:none}
+#retry{border-color:#f59e0b;color:#060d21;background:#f59e0b}
+#context{margin:18px 0}#records,#context,#dossier{overflow-wrap:anywhere}
+.card table{width:100%;margin:16px 0;text-align:left;border-collapse:collapse}
+.card td,.card th{padding:10px 4px;border-bottom:1px solid #204260}
+.card pre{white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:600px){.card table{font-size:12px;table-layout:fixed}.card td,.card th{overflow-wrap:anywhere}.tools{gap:8px}.tools .btn{font-size:13px}}
+@media(min-width:1200px){body .hero-grid h1{font-size:clamp(44px,3.55vw,60px)}}
+@media(max-width:800px){
+ body .hero-grid{padding:30px 20px;gap:22px}
+ .hero-grid .v4-inline-2{gap:10px;margin-top:18px;padding-top:12px;justify-content:space-between}
+ .hero-grid .v4-inline-3{font-size:11px}.hero-grid .v4-inline-4{font-size:10px}
+ .hero-grid .v4-inline-1{gap:8px;margin-top:10px}
+ .hero-grid .lead{font-size:15px;line-height:1.55}
+}

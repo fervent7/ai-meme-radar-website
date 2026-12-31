@@ -17,7 +17,7 @@ for(const f of files)assert.deepEqual(fs.readFileSync(root+'/prior/'+f),run('git
    if(url.hostname==='static.cloudflareinsights.com'){beacon++;return r.fulfill({body:'',contentType:'text/javascript'});}
    if(file==='public-scanner.js')scanner++;
    if(file.startsWith('api/research/'))privateCalls++;
-   if(url.origin!==origin||![...files,'public-scanner.js','pages/terminal.html','brand-wordmark.webp','nav.js','assets/network-globe.svg'].includes(file))return r.abort();
+   if(url.origin!==origin||![...files,'context.js','public-scanner.js','pages/terminal.html','brand-wordmark.webp','nav.js','assets/network-globe.svg'].includes(file))return r.abort();
    return r.fulfill({path:root+'/'+site+'/'+file});
   });
   await page.goto(origin);

@@ -23,7 +23,13 @@ function networkChoice(show){
  form.querySelector('label[for="chain"]').hidden=!show;
  if(!show)form.chain.value='auto';
 }
-function reset(){remaining=0;stop();current++;result.hidden=true;button.disabled=false;status.textContent='';}
+const retry=document.getElementById('retry');
+function standby(){
+ stop();remaining=0;retry.hidden=false;
+ status.textContent='Standby — Live Feed Disconnected';
+ set('liveResearchStatus','Refresh paused · Check saved history or retry.');
+}
+function reset(){retry.hidden=true;set('liveResearchStatus','Refresh paused');remaining=0;stop();current++;result.hidden=true;button.disabled=false;status.textContent='';}
 form.address.addEventListener('input',()=>{reset();networkChoice(false);});
 form.chain.addEventListener('change',reset);
 function age(d){
@@ -37,12 +43,14 @@ form.addEventListener('submit',async e=>{
  if(Date.now()<blockedUntil){status.textContent='Scanner cooling down. Try again after '+new Date(blockedUntil).toLocaleTimeString()+'.';return;}
  if(button.disabled)return;
  if(!automatic)remaining=2;
- stop();const n=++current;result.hidden=true;button.disabled=true;status.textContent='Requesting market observation…';
+ retry.hidden=true;set('liveResearchStatus','Checking feed…');stop();const n=++current;result.hidden=true;button.disabled=true;status.textContent='Requesting market observation…';
  const q=new URLSearchParams({chain:form.chain.value,address:form.address.value.trim()});
  try{
   const r=await fetch('/api/public/market?'+q,{headers:{'X-Radar-Public-Market':'1'},cache:'no-store',signal:AbortSignal.timeout(25000)});
+  if(r.status>=500)throw Error();
   const d=await r.json();if(n!==current)return;
   if(!r.ok||d.status!=='OBSERVED'){
+   set('liveResearchStatus','Refresh paused');
    if(r.status===429){
     const value=Number(r.headers.get('Retry-After'));
     const wait=Number.isSafeInteger(value)&&value>0&&value<=86400?value:60;
@@ -74,7 +82,7 @@ form.addEventListener('submit',async e=>{
   set('source','Provider-reported · '+new Date(d.observed_at_utc).toISOString()+' · '+d.source+(d.response_mode==='CACHED'?' · Cached observation':''));
   set('venue',d.venue?.dex||'Unavailable');set('age',age(d));
   set('liquidity',usd(d.market.liquidity_usd));set('volume',usd(d.market.volume_5m_usd));set('price',usd(d.market.price_usd));set('trades',count(d.market.buys_5m)+' / '+count(d.market.sells_5m));
-  status.textContent='Market observation loaded.';result.hidden=false;schedule();
- }catch{if(n===current)status.textContent='Market research is unavailable. Try again later.';}
+  status.textContent='Market observation loaded.';result.hidden=false;schedule();window.saveReport?.(d);
+ }catch{if(n===current)standby();}
  finally{if(n===current)button.disabled=false;}
 });

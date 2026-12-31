@@ -1,4 +1,5 @@
 """Public-only V4 build. Keep the protected preview tree unchanged."""
+from platform_v4 import integrate
 import json,re,shutil
 from pathlib import Path
 from html import escape
@@ -59,6 +60,7 @@ for name,(title,desc) in pages.items():
   <article class="card"><h2>Compare observations</h2><p>Record the source, chain, contract, block or slot, finality and pagination state. Keep incomplete coverage separate from totals. Reject conflicting records with the same transaction and event index. Recheck the block hash before extending an EVM history.</p></article>
   </section></main>"""
   s=re.sub('<main>.*?</main>',guide,s,flags=re.S)
+ s=integrate(name,s)
  s=re.sub(r'href="(?:/pages/)?([a-z-]+)\.html','href="/pages/\\1',s)
  title+=' | AI Meme Radar'
  image=origin+'/brand-wordmark.webp'
