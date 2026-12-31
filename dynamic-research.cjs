@@ -104,7 +104,7 @@ function project(d,q){
   const seen=new Set();
   const anchored=(slot,stamp)=>integer(slot)&&slot>0&&slot<=d.slot&&typeof stamp==='string'&&
    /(Z|\+00:00)$/.test(stamp)&&Date.parse(stamp)<=Date.parse(d.observed);
-  const events=d.events.map(({signature:s,kind,slot,observed,owner,vaults})=>{
+  const parseEvent=({signature:s,kind,slot,observed,owner,vaults})=>{
    if(!signature(s)||seen.has(s)||!['DEPOSIT','WITHDRAW'].includes(kind)||!integer(slot)||slot<1||slot>d.slot)throw Error('EVENT');
    seen.add(s);
    if(vaults===undefined)return {signature:s,kind,slot};
@@ -118,7 +118,28 @@ function project(d,q){
     }
    }
    return {signature:s,kind,slot,observed,owner,vaults:pair};
-  });
+  };
+  const events=d.events.map(parseEvent);
+  if(result.window&&d.trader_window.liquidity!==undefined){
+   const w=d.trader_window,lp=w.liquidity;
+   if(!Array.isArray(lp)||lp.length+w.attribution.length>64)throw Error('WINDOW_EVENTS');
+   const swaps=new Set(w.attribution.map(t=>t.signature));
+   if(events.some(e=>swaps.has(e.signature)))throw Error('EVENT_SWAP');
+   const known=new Map(events.map(e=>[e.signature,e]));
+   const included=new Set();
+   for(const row of lp){
+    const prev=known.get(row.signature);
+    if(prev)seen.delete(row.signature);
+    const e=parseEvent(row);
+    if(included.has(e.signature)||swaps.has(e.signature)||e.slot<=w.opening_slot||
+       !e.vaults?.every(v=>v.before_raw!==undefined&&v.after_raw!==undefined)||
+       Date.parse(e.observed)<Date.parse(w.start)||Date.parse(e.observed)>=Date.parse(w.end)||
+       (prev&&JSON.stringify(prev)!==JSON.stringify(e)))throw Error('WINDOW_EVENT');
+    included.add(e.signature);
+    if(!prev)events.push(e);
+   }
+   result.window.liquidityCount=included.size;
+  }
   if(d.trades!==undefined){
    if(!Array.isArray(d.trades)||d.trades.length!==c.matched)throw Error('TRADES');
    result.trades=d.trades.map(({signature:s,owner,direction,slot,chain_time_utc,token_amount_raw,quote_mint,quote_amount_raw})=>{

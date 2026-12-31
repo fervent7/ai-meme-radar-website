@@ -175,6 +175,7 @@
     }
     if(d.window){
      const w=d.window;
+     if(w.liquidityCount!==undefined)details.append(node('p','Verified deposits and withdrawals across both five-minute windows · '+w.liquidityCount));
      details.append(node('strong','Closed five-minute intervals · '+time(w.start)+' to '+time(w.end)+' · Pool and two vaults'));
      for(const [label,x] of [['Buyers',w.buyers],['Sellers',w.sellers]]){
       details.append(node('p',label+' · '+x.previous+' → '+x.current+' distinct addresses · Growth '+(x.growth_pct===null?'undefined':x.growth_pct.toFixed(2)+'%')+
