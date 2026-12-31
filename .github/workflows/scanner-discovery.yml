@@ -12,9 +12,11 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 9a34bbe0e0b06d2672ff8e04ace109c2abff300a
+          ref: e79a24bbc6ce45f622afdb9b5e768df1870f9526
           fetch-depth: 0
           persist-credentials: false
       - run: python3 release/route_state.py
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - name: Confirm the canonical host runs through the zone proxy
+        run: PYTHONPATH=release python3 -c 'from preflight import verify_public_dns; verify_public_dns()'
