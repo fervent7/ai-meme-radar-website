@@ -544,7 +544,7 @@
    const expired=until>0&&Date.now()>=until;
    line.textContent=(expired?'Historical · ':'' )+state;
    const reload=node('button','Refresh discovery');reload.type='button';reload.className='btn btn-outline';
-   reload.disabled=pending||Date.now()<cooldown;reload.onclick=load;line.append(' ',reload);
+   reload.disabled=pending||Date.now()<cooldown;reload.onclick=()=>load();line.append(' ',reload);
    if(expired||!rows.length)return;
    if(risk!=='ALL'){line.prepend('No verified risk classifications. ');return;}
    const seen=new Set();
@@ -570,11 +570,14 @@
    }
    if(!seen.size)line.prepend('No matching candidates. ');
   };
-  async function load(){
+  let retryTimer;
+  async function load(retried=false){
    if(pending||Date.now()<cooldown)return;
+   clearTimeout(retryTimer);
    pending=true;rows=[];until=0;state='Checking discovery…';root.renderRadarTable();
    try{
-    const response=await fetch('/api/radar/snapshot',{cache:'no-store',signal:AbortSignal.timeout(9000)});
+    const response=await fetch('/api/radar/snapshot',{cache:'no-store',signal:AbortSignal.timeout(12500)});
+    if(response.status===504)throw new DOMException('Discovery timeout','TimeoutError');
     const d=await response.json();
     if(response.status===429){
      const seconds=Number(response.headers.get('Retry-After'));
@@ -591,7 +594,16 @@
      throw Error('DISCOVERY_HELD');
     rows=d.tokens;until=expires;state=(d.source==='DEXSCREENER_PROFILE_METADATA_ONLY'?'DexScreener profiles · Unverified leads · Retrieved':'Cached candidates · Metadata only')+stamp;
     setTimeout(()=>root.renderRadarTable(),until-Date.now()+50);
-   }catch{state='Standby — Live Feed Disconnected';}
+   }catch(error){
+    state='Standby — Live Feed Disconnected';
+    if(!retried&&error.name==='TimeoutError'){
+     state+=' · One retry scheduled';
+     retryTimer=setTimeout(()=>{
+      if(!doc.hidden)load(true);
+      else{state='Standby — Live Feed Disconnected';root.renderRadarTable();}
+     },11000);
+    }
+   }
    finally{pending=false;root.renderRadarTable();}
   }
   load();

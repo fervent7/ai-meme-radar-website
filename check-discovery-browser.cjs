@@ -26,12 +26,16 @@ const {once}=require('node:events');
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1&&[...document.images].every(img=>img.loading==='lazy'||img.naturalWidth>0)));
    if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/gateway-'+width+'.png'});
   }
+  let attempts=0;
+  await page.route(origin+'/api/radar/snapshot',route=>++attempts===1?
+    route.fulfill({status:504,json:{status:'BACKEND_TIMEOUT'}}):route.fallback());
   await page.fill('#address',address);
   await page.click('#scan button');
   await page.waitForURL(origin+'/frontend-v4-review/pages/terminal.html',{timeout:5000});
   assert.equal(await page.inputValue('#address'),address);
   assert.equal(await page.evaluate(()=>sessionStorage.getItem('radar.staging.next.v1')),null);
-  await page.waitForSelector('#radarRows button:has-text("Research")',{timeout:4000});
+  await page.waitForSelector('#radarRows button:has-text("Research")',{timeout:16000});
+  assert.equal(attempts,2);
   assert.equal(await page.locator('#radarRows button:has-text("Research")').count(),1);
   assert.doesNotMatch(await page.innerText('#radarRows'),/999/);
   await page.click('[data-v4-action="chain-SOL"]');

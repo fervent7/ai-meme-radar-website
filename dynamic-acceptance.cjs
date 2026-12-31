@@ -357,9 +357,13 @@ async function verifyDiscovery(server,e){
   const home=await page.goto(origin+'/platform/');
   if(home.status()!==200||!home.headers()['x-robots-tag']?.includes('noindex')||
       await page.locator('#address:visible').count()!==1)throw Error('ENTRY_HELD');
-  const [response]=await Promise.all([reply,page.locator('.hero-grid a[href="'+path+'"]').first().click({timeout:6000})]);
+  let [response]=await Promise.all([reply,page.locator('.hero-grid a[href="'+path+'"]').first().click({timeout:6000})]);
   if(new URL(page.url()).pathname!==path)throw Error('ENTRY_ROUTE');
   console.info('SCHEDULE_TEST authenticated V4 entry verified');
+  if(response.status()===504){
+   console.info('SCHEDULE_TEST discovery timeout, awaiting bounded browser retry');
+   response=await page.waitForResponse(r=>r.url()===origin+'/api/radar/snapshot',{timeout:26000});
+  }
   const d=await response.json();
   await page.waitForFunction(()=>document.querySelector('#radarRows button')&&!document.querySelector('#radarRows').innerText.includes('Checking discovery'),null,{timeout:9000});
   const status=['READY','EMPTY','STALE','DEGRADED','RETRY_LATER','BACKEND_TIMEOUT'].includes(d.status)?d.status:'HELD';
