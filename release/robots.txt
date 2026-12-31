@@ -1,37 +1,37 @@
 User-agent: *
-Allow: /
 Disallow: /api/
 Disallow: /frontend-v4-review/
 Disallow: /account/
 Disallow: /private/
 Disallow: /admin/
 Disallow: /subscriber/
+Allow: /
 
 User-agent: OAI-SearchBot
-Allow: /
 Disallow: /api/
 Disallow: /frontend-v4-review/
 Disallow: /account/
 Disallow: /private/
 Disallow: /admin/
 Disallow: /subscriber/
+Allow: /
 
 User-agent: Googlebot
-Allow: /
 Disallow: /api/
 Disallow: /frontend-v4-review/
 Disallow: /account/
 Disallow: /private/
 Disallow: /admin/
 Disallow: /subscriber/
+Allow: /
 
 User-agent: bingbot
-Allow: /
 Disallow: /api/
 Disallow: /frontend-v4-review/
 Disallow: /account/
 Disallow: /private/
 Disallow: /admin/
 Disallow: /subscriber/
+Allow: /
 
 Sitemap: https://aimemeradar.com/sitemap.xml

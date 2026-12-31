@@ -8,7 +8,7 @@ shutil.copytree('scanner-static',root)
 pages={
 'index':('Independent Multichain Blockchain Intelligence','Research Before Risk. Explore AI Meme Radar’s free token scanner and learn how to assess market reports, ownership and pool activity.'),
 'terminal':('Free Multichain Token Scanner','Enter one token address to check reported price, liquidity and recent trades on Solana, Ethereum, Base or BNB Chain.'),
-'developers':('Developer Guide to Blockchain Evidence','Read the proposed evidence schema and learn how to preserve raw balances, timestamps and verification scope. Public API access is in development.'),
+'developers':('Developer Guide to Blockchain Evidence','Read the proposed evidence model and learn how to preserve raw balances, timestamps and verification scope. Public API access is in development.'),
 'intelligence':('Token Research and Wallet DNA','Explore the research roadmap for wallet relationships, holder concentration, liquidity and token risk. Advanced intelligence is in development.'),
 'company':('Evidence Standards and Disclosures','Learn how AI Meme Radar distinguishes reported market data from verified observations and handles research limitations.'),
 'automation':('Research Automation Roadmap','Explore planned monitoring and research alerts. The public scanner does not execute trades or deliver paid alerts.'),
@@ -46,6 +46,19 @@ for name,(title,desc) in pages.items():
  urls.append(url)
  file=root/('index.html' if name=='index' else 'pages/'+name+'.html')
  s=file.read_text().replace('available in this preview','available on the public site')
+ s=s.replace('For API provisioning, custom risk schemas, or institutional onboarding, reach our engineering desk at','For research questions or feedback on planned developer services, contact').replace('desk@aimemeradar.com','aimemeradar@gmail.com')
+ s=s.replace('Full Wallet DNA funding trees','Proposed Wallet DNA funding trees').replace('High-throughput REST/WebSocket feeds','Planned REST/WebSocket feeds')
+ s=s.replace('All metrics, cluster classifications, and PVI scores are informational research outputs only.','Scanner values are provider reports. The public scanner issues no PVI credentials.')
+ if name=='developers':
+  guide="""<main><section class="container"><div class="section-kicker">DEVELOPER GUIDE</div>
+  <h1>Working with blockchain evidence</h1>
+  <p class="lead">The free scanner is available in the browser. Developer subscriptions and programmatic access are in development.</p>
+  <article class="card"><h2>Read a market observation</h2><p>The chain, token and pool identify the observation. Compare reports for the same pool. Keep the original observation time in UTC when a cached result is returned. A buy count describes transactions. It cannot identify unique buyers.</p></article>
+  <article class="card"><h2>Represent holder balances</h2><p>Proposed data model for research tools. Store raw balances and supply as decimal strings to avoid floating-point rounding. Use verified mint decimals for display. Sum each owner’s accounts at one finalized checkpoint before calculating ownership.</p>
+  <p>Illustrative arithmetic only. An owner with 125 raw units out of 10,000 holds 1.25% of supply. For an unknown denominator, leave the percentage unavailable.</p></article>
+  <article class="card"><h2>Compare observations</h2><p>Record the source, chain, contract, block or slot, finality and pagination state. Keep incomplete coverage separate from totals. Reject conflicting records with the same transaction and event index. Recheck the block hash before extending an EVM history.</p></article>
+  </section></main>"""
+  s=re.sub('<main>.*?</main>',guide,s,flags=re.S)
  s=re.sub(r'href="(?:/pages/)?([a-z-]+)\.html','href="/pages/\\1',s)
  title+=' | AI Meme Radar'
  image=origin+'/brand-wordmark.webp'
