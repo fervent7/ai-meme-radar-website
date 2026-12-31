@@ -23,7 +23,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 4b282a710bae80dcdb19834618a66a381b5f1e42
+          ref: d42e193439a5b268320c05fd98ce58b230eaa459
           fetch-depth: 0
           persist-credentials: false
       - name: Validate isolated preview without credentials
@@ -34,6 +34,7 @@ jobs:
           python3 -m unittest discover -s deploy-stage >/dev/null
           npm ci --prefix deploy-stage --ignore-scripts --no-audit --no-fund
           python3 release/build.py
+          python3 release/preflight.py
           PUBLIC_BUILD=1 node deploy-stage/layout.mjs
           node deploy-stage/rollback.cjs
           WRANGLER_SEND_METRICS=false deploy-stage/node_modules/.bin/wrangler deploy --dry-run --config wrangler.public.jsonc
