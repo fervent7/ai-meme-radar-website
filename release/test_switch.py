@@ -30,3 +30,10 @@ class DNSAdmission(unittest.TestCase):
     verify_proxy(records,networks)
     for blocked in ([],[dict(type=1,data='216.24.57.18')],records+[dict(type=5,data='ai-meme-radar-website.onrender.com.')],records+[dict(type=1,data='216.24.57.18')]):
         with self.assertRaises(RuntimeError):verify_proxy(blocked,networks)
+
+class Baseline(unittest.TestCase):
+ def test_unknown_injection_is_rejected(self):
+    from preflight import rollback_matches
+    self.assertTrue(rollback_matches('/',b'original',b'original'))
+    self.assertFalse(rollback_matches('/',b'original<script></script>',b'original'))
+    self.assertFalse(rollback_matches('/app.js',b'changed',b'original'))
