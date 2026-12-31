@@ -725,10 +725,10 @@ test('Wallet DNA retries only the saved endpoint once after a timeout and honour
 });
 
 test('Passport keeps transaction-bound vault evidence separate from reported USD and rejects stale scope',()=>{
- function element(tag){return {tag,children:[],setAttribute(){},addEventListener(){},append(...a){this.children.push(...a)},replaceChildren(...a){this.children=a}}}
+ function element(tag){return {tag,children:[],setAttribute(){},addEventListener(k,f){this[k]=f},append(...a){this.children.push(...a)},replaceChildren(...a){this.children=a}}}
  const window={RADAR_CACHED_HISTORY_ENABLED:true};
  vm.runInNewContext(readFileSync(require.resolve('./cached-history.js'),'utf8'),{document:{createElement:element},window});
- const panel=window.RadarCachedHistory.demandPassport({chain,token:address,pool},null,null);
+ const panel=window.RadarCachedHistory.demandPassport({chain:'solana',token:address,pool},null,null);
  const ledger={slot:30,supply:'50'};
  const sample={address,pool,...ledger,events:[{slot:29,kind:'WITHDRAW',observed:first,signature:'signature',
   vaults:[address,pool].map(mint=>({mint,before_raw:'32',after_raw:'30'}))}]};
@@ -740,4 +740,15 @@ test('Passport keeps transaction-bound vault evidence separate from reported USD
   panel.bindEvidence(ledger,{observedSample:{...sample,...patch}});
   assert.doesNotMatch(text(panel),/32 → 30 raw units/);
  }
+
+ const side={transactions:4,current:2,previous:1,returning:1,repeated:1};
+ const proof={...sample,window:{end:first,buyers:side,sellers:{...side,transactions:3}}};
+ const buttons=panel.children.find(c=>c.className==='saved-window-controls passport-metrics').children;
+ panel.bindEvidence(ledger,{observedSample:proof});
+ buttons[2].click();
+ assert.match(text(panel),/4 transactions · 2 distinct buyers/);
+ buttons[3].click();
+ assert.match(text(panel),/3 transactions · 2 distinct sellers/);
+ panel.bindEvidence(ledger,{observedSample:{...proof,slot:29}});
+ assert.doesNotMatch(text(panel),/Historical finalized swaps/);
 });

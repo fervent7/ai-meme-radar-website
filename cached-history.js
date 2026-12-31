@@ -185,6 +185,15 @@
         if(buys.length)sourceDetails.append(create('p',new Set(buys.map(x=>x.initiating_signer)).size+' historical BUY signers in incomplete saved swaps.'));
         sourceDetails.append(create('p','Verified five-minute buyer coverage and buyer growth unavailable. Trade counts cannot identify distinct wallets.'));
       }else{
+        const proof=chainEvidence?.observedSample;
+        const side=name==='buys_5m'?'buyers':name==='sells_5m'?'sellers':null;
+        if(side&&identity.chain==='solana'&&proof?.window?.[side]&&ledger&&
+           proof.address===identity.token&&proof.pool===identity.pool&&proof.slot===ledger.slot&&proof.supply===ledger.supply){
+          const w=proof.window,a=w[side];
+          sourceDetails.append(create('strong','Historical finalized swaps · '+a.transactions+' transactions · '+a.current+' distinct '+side),
+            create('p','Five minutes ending '+w.end+' · Prior interval '+a.previous+' distinct '+side+
+              ' · Returning '+a.returning+' · Repeat '+a.repeated+' · Pool and both vaults · Slot '+ledger.slot));
+        }
         if(report&&report.identity.chain===identity.chain&&report.identity.token===identity.token&&report.identity.pool===identity.pool&&Number.isFinite(report.market[name])){
           const stamp=Date.parse(report.observed_at_utc);
           const fresh=Date.now()>=stamp&&Date.now()-stamp<120000;
