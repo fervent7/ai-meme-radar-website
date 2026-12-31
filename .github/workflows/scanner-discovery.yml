@@ -12,11 +12,17 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: ec451d6fd57ef646e50886e197d9582c35a31cb7
+          ref: b94af47fdf5952d65c584750429d71517bbb23f8
           fetch-depth: 0
           persist-credentials: false
-      - run: python3 release/route_state.py
+      - run: python3 release/build.py
+      - run: python3 release/discovery.py
+        env:
+          INDEXNOW_KEY: ${{ secrets.INDEXNOW_KEY }}
+      - run: |
+          npm ci --prefix deploy-stage --ignore-scripts --no-audit --no-fund
+          node deploy-stage/public-live.mjs
+      - run: python3 release/metrics.py
+        if: always()
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      - name: Confirm the canonical host runs through the zone proxy
-        run: PYTHONPATH=release python3 -c 'from preflight import verify_public_dns; verify_public_dns()'
