@@ -16,3 +16,8 @@ class Routes(unittest.TestCase):
         switch.remove('/routes',switch.patterns)
         baseline.assert_called_once()
     self.assertEqual(deleted,['/routes/'+'0'*32])
+ def test_zone_is_distinct_from_canonical_host(self):
+    zone=dict(name='aimemeradar.com',status='active',id='a'*32,account={'id':'b'*32})
+    with patch.dict(switch.os.environ,GITHUB_REPOSITORY='fervent7/ai-meme-radar-website',GITHUB_REF='refs/heads/review/scanner-cloudflare-staging'),patch.object(switch.sys,'argv',['switch.py','rollback']),patch.object(switch,'call',return_value=[zone]),patch.object(switch,'remove') as remove:
+        switch.run()
+        remove.assert_called_once_with('/zones/'+'a'*32+'/workers/routes',['www.aimemeradar.com/*'])

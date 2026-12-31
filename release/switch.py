@@ -20,7 +20,7 @@ def remove(routes,selected):
 def run():
     check(os.getenv('GITHUB_REPOSITORY')=='fervent7/ai-meme-radar-website' and os.getenv('GITHUB_REF')=='refs/heads/review/scanner-cloudflare-staging','Repository mismatch')
     z=call('/zones?name=aimemeradar.com')
-    check(len(z)==1 and z[0]['name']==hosts[0] and z[0]['status']=='active','Wrong zone')
+    check(len(z)==1 and z[0]['name']=='aimemeradar.com' and z[0]['status']=='active','Wrong zone')
     zone=z[0]['id'];account=z[0]['account']['id']
     check(all(re.fullmatch('[a-f0-9]{32}',x) for x in (zone,account)),'Unexpected id')
     routes='/zones/'+zone+'/workers/routes'
