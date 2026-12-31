@@ -14,3 +14,23 @@ def baseline():
 if __name__=='__main__':
  validate()
  baseline()
+
+def verify_proxy(records, networks):
+    """Render also emits cf-ray. Require the zone proxy, not the origin CDN."""
+    from ipaddress import ip_address,ip_network
+    require(not any(r['type']==5 for r in records),'Public www still exposes an origin CNAME')
+    addresses=[ip_address(r['data']) for r in records if r['type'] in (1,28)]
+    nets=[ip_network(n) for n in networks]
+    require(addresses and all(any(a in net for net in nets) for a in addresses),
+            'Canonical www does not resolve exclusively to Cloudflare proxy addresses')
+
+def verify_public_dns():
+    from urllib.request import urlopen
+    network=json.load(urlopen('https://api.cloudflare.com/client/v4/ips',timeout=12))['result']
+    rows=[]
+    for kind in ('A','AAAA'):
+        response=json.load(urlopen('https://dns.google/resolve?name=www.aimemeradar.com&type='+kind,timeout=12))
+        require(response['Status']==0,'DNS lookup failed')
+        rows.extend(response.get('Answer',[]))
+    verify_proxy(rows,network['ipv4_cidrs']+network['ipv6_cidrs'])
+    print('::notice::Verified proxied www DNS before public route changes')

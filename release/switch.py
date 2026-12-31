@@ -1,5 +1,5 @@
 """One-way gated public route addition. Rollback removes only this script's exact routes."""
-from preflight import baseline
+from preflight import baseline,verify_public_dns
 from check import read,validate,origin
 import sys,os,re,subprocess,json,time
 sys.path.insert(0,'deploy-stage')
@@ -29,6 +29,7 @@ def run():
         return remove(routes,patterns)
     check(sys.argv[1:]==['publish'],'No authorized operation')
     validate()
+    verify_public_dns()
     baseline()
     check(protected() and protected('/api/public/market'),'Access challenge missing')
     for r in call(routes):
@@ -38,7 +39,7 @@ def run():
     check(sum(w['id']==script for w in call(base))==1,'Expected detached release Worker')
     old=call(base+'/'+script+'/settings')['bindings']
     check({b['name'] for b in old}=={'ASSETS','RADAR_SCANNER_KEY','RADAR_SCANNER_ENABLED','RADAR_SCANNER_ORIGIN','RADAR_SCANNER_ENDPOINT'}
-          and any(b.get('text')=='https://aimemeradar.com' and b['name']=='RADAR_SCANNER_ORIGIN' for b in old),
+          and any(b.get('text')==origin and b['name']=='RADAR_SCANNER_ORIGIN' for b in old),
           'Detached Worker identity mismatch')
     key=os.environ.pop('RADAR_SCANNER_KEY')
     check(re.fullmatch('[0-9a-f]{64}',key) and key!=os.environ['CLOUDFLARE_API_TOKEN'],'Invalid scanner binding')

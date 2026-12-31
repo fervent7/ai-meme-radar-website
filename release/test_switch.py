@@ -21,3 +21,12 @@ class Routes(unittest.TestCase):
     with patch.dict(switch.os.environ,GITHUB_REPOSITORY='fervent7/ai-meme-radar-website',GITHUB_REF='refs/heads/review/scanner-cloudflare-staging'),patch.object(switch.sys,'argv',['switch.py','rollback']),patch.object(switch,'call',return_value=[zone]),patch.object(switch,'remove') as remove:
         switch.run()
         remove.assert_called_once_with('/zones/'+'a'*32+'/workers/routes',['www.aimemeradar.com/*'])
+
+class DNSAdmission(unittest.TestCase):
+ def test_upstream_cloudflare_headers_are_insufficient(self):
+    from preflight import verify_proxy
+    networks=['104.16.0.0/13','2606:4700::/32']
+    records=[dict(type=1,data='104.21.9.136'),dict(type=28,data='2606:4700:3036::ac43:82e0')]
+    verify_proxy(records,networks)
+    for blocked in ([],[dict(type=1,data='216.24.57.18')],records+[dict(type=5,data='ai-meme-radar-website.onrender.com.')],records+[dict(type=1,data='216.24.57.18')]):
+        with self.assertRaises(RuntimeError):verify_proxy(blocked,networks)
