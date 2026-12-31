@@ -80,9 +80,14 @@ def run():
         matches=[s for s in sites if s.get('site_token')==beacon]
         print('::notice::Analytics matching sites '+str(len(matches)))
         for site in matches:
+            print('::notice::Registration fields '+','.join(sorted(k for k in site if re.fullmatch('[a-z_]{1,35}',k))))
+            for k in ('enabled','auto_install','suspended','cors','spa','exclude_eu'):
+                if type(site.get(k)) is bool: print('::notice::Registration '+k+' '+str(site[k]))
+            for rule in (site.get('rules') or []):
+                print('::notice::Rule staging='+str(HOST in json.dumps(rule))+' apex='+str('aimemeradar.com' in json.dumps(rule))+' enabled='+str(rule.get('enabled') is True))
             print('::notice::Analytics configuration exact='+str(site.get('host')==HOST)
                   +' apex='+str(site.get('host')=='aimemeradar.com')
-                  +' enabled='+str(site.get('enabled') is True)
+                  +' enabled='+str(site.get('enabled','unknown') if type(site.get('enabled')) is bool else 'unknown')
                   +' zone='+str(site.get('zone_tag')==zone))
     except Stop as exc:
         print('::warning::Analytics registration '+str(exc))
