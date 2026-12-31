@@ -52,7 +52,7 @@ def protected(path="/"):
 def analytics_scope(account):
     from datetime import datetime,timezone,timedelta
     end=datetime.now(timezone.utc).replace(microsecond=0)
-    start=os.getenv('AUDIT_START_UTC') or (end-timedelta(hours=4)).strftime('%Y-%m-%dT%H:%M:%SZ')
+    start=os.getenv('AUDIT_START_UTC') or (end-timedelta(hours=23)).strftime('%Y-%m-%dT%H:%M:%SZ')
     check(end-timedelta(hours=24)<=datetime.strptime(start,'%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=timezone.utc)<end,'Invalid audit interval')
     return dict(account=account,host=HOST,start=start,
                 end=end.strftime('%Y-%m-%dT%H:%M:%SZ'))
@@ -85,7 +85,7 @@ def run():
                   +' zone match='+str(rs.get('zone_tag')==zone))
             for k in ('enabled','exclude_eu','is_paused'):
                 if type(rs.get(k)) is bool: print('::notice::Ruleset '+k+' '+str(rs[k]))
-            rid=rs.get('id')
+            rid=rs.get('id') or rs.get('tag') or rs.get('ruleset_tag')
             if isinstance(rid,str) and re.fullmatch('[a-f0-9]{32}',rid):
                 rules=call('/accounts/'+account+'/rum/v2/'+rid+'/rules')
                 if isinstance(rules,dict): rules=rules.get('rules',[])
@@ -102,6 +102,12 @@ def run():
     try:
         scope=analytics_scope(account)
         print('::notice::Analytics interval '+scope['start']+' to '+scope['end'])
+        totals=call('/graphql','POST',dict(query="""query($account:String!,$start:Time!,$end:Time!){
+          viewer { accounts(filter:{accountTag:$account}) {
+            rumPageloadEventsAdaptiveGroups(limit:1,filter:{datetime_geq:$start,datetime_lt:$end}) { count }
+          } }
+        }""",variables={k:v for k,v in scope.items() if k!='host'}))
+        print('::notice::Account page loads '+str(sum(int(r['count']) for r in totals['viewer']['accounts'][0]['rumPageloadEventsAdaptiveGroups'])))
         for host in (HOST,'aimemeradar.com','www.aimemeradar.com'):
             result=call('/graphql','POST',dict(query='''query($account:String!,$host:String!,$start:Time!,$end:Time!){
               viewer { accounts(filter:{accountTag:$account}) {
