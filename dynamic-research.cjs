@@ -15,14 +15,16 @@ const raw=v=>typeof v==='string'&&/^\d{1,20}$/.test(v)&&BigInt(v)<2n**64n;
 function vaultPair(rows,mint,balances){
  if(!Array.isArray(rows)||rows.length!==2||rows[0].address===rows[1].address||
     rows[0].mint===rows[1].mint||!rows.some(r=>r.mint===mint))throw Error('PAIR');
- return rows.map(({address,mint,decimals,reserve_raw,amount_raw})=>{
+ return rows.map(({address,mint,decimals,reserve_raw,amount_raw,balance_raw})=>{
   if(!ownerAddress(address)||!ownerAddress(mint))throw Error('VAULT');
   if(!balances){
    if(!raw(amount_raw)||!BigInt(amount_raw))throw Error('AMOUNT');
    return {address,mint,amount_raw};
   }
   if(!integer(decimals)||decimals>255||!raw(reserve_raw))throw Error('RESERVE');
-  return {address,mint,decimals,reserve_raw};
+  if(balance_raw===undefined)return {address,mint,decimals,reserve_raw};
+  if(!raw(balance_raw)||BigInt(balance_raw)<BigInt(reserve_raw))throw Error('VAULT_BALANCE');
+  return {address,mint,decimals,reserve_raw,balance_raw,fee_raw:String(BigInt(balance_raw)-BigInt(reserve_raw))};
  });
 }
 function project(d,q){

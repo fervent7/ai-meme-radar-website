@@ -275,3 +275,16 @@ test('post-schedule browser replay cannot admit acquisition, mismatched targets 
   assert.equal(storedRequest('POST',path,{...intent,...patch},'mint'),false);
  assert.equal(storedRequest('GET','/api/public/market',null,'mint'),false);
 });
+test('separate fee balances from usable CPMM reserves and avoid classifying a vault decrease as a withdrawal',()=>{
+ const pool='G1aTxqFyW17qnet9J4THEuziimELEvPgnibNurHd9PJo',other='11111111111111111111111111111111';
+ const current=[{address:pool,mint:q.address,decimals:9,reserve_raw:'96974188764',balance_raw:'97025532402'},
+  {address:q.address,mint:other,decimals:6,reserve_raw:'9007199254740992',balance_raw:'9007199254740993'}];
+ const previous=[{...current[0],balance_raw:'97037317921'},current[1]];
+ const projectFrame=rows=>project({...body,pool,reserves:{current:rows,previous,previous_slot:14,previous_time:'2026-01-01T09:00:00Z'}},q);
+ const d=projectFrame(current);
+ assert.equal(d.vaults[1].fee_raw,'1');
+ assert.equal(d.vaults[0].reserve_raw,d.prior.vaults[0].reserve_raw);
+ assert.equal(BigInt(d.vaults[0].fee_raw)-BigInt(d.prior.vaults[0].fee_raw),-11785519n);
+ assert.equal(d.events,undefined);
+ assert.throws(()=>projectFrame([{...current[0],balance_raw:'1'},current[1]]),/VAULT_BALANCE/);
+});

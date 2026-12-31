@@ -81,9 +81,18 @@
     panel.append(node('summary','Finalized pool reserves · Slot '+d.slot));
     for(const [i,v] of d.vaults.entries()){
      panel.append(node('p',v.mint+' · '+D.tokenUnits(v.reserve_raw,v.decimals)+' · Vault '+v.address));
+     if(v.balance_raw!==undefined)panel.append(node('p','Gross vault balance '+D.tokenUnits(v.balance_raw,v.decimals)+
+      ' · Fees excluded from usable reserves '+D.tokenUnits(v.fee_raw,v.decimals)));
      if(d.prior){
       const delta=BigInt(v.reserve_raw)-BigInt(d.prior.vaults[i].reserve_raw);
-      panel.append(node('p','Change since '+time(d.prior.observed)+' · '+delta+' raw units'));
+      panel.append(node('p','Usable reserve change since '+time(d.prior.observed)+' · '+delta+' raw units'));
+      const prior=d.prior.vaults[i];
+      if(v.balance_raw!==undefined&&prior.balance_raw!==undefined){
+       const gross=BigInt(v.balance_raw)-BigInt(prior.balance_raw);
+       const fees=BigInt(v.fee_raw)-BigInt(prior.fee_raw);
+       panel.append(node('p','Vault change '+gross+' · Excluded fee change '+fees+' raw units.'));
+       if(gross!==0n&&delta===0n)panel.append(node('strong','The vault change matches the change in excluded fees. No net change to usable reserves. Transaction cause unverified.'));
+      }
      }
     }
     panel.append(node('p','Reserve changes can reflect swaps or other activity. Deposits and withdrawals require separate transaction evidence.'));
