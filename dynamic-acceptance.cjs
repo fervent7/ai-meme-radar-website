@@ -203,7 +203,7 @@ module.exports.schedule=async function(server,e){
    await new Promise(resolve=>setTimeout(resolve,30000));
   }
  }else{
- const response=await fetch('https://api-v3.raydium.io/pools/info/list?poolType=standard&poolSortField=volume24h&sortType=desc&pageSize=100&page=13',
+ const response=await fetch('https://api-v3.raydium.io/pools/info/list?poolType=standard&poolSortField=volume24h&sortType=desc&pageSize=100&page=3',
    {signal:AbortSignal.timeout(12000),redirect:'error'});
  const rows=(await response.json()).data.data;
  const native='So11111111111111111111111111111111111111112';
