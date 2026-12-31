@@ -191,19 +191,24 @@ function project(d,q){
    matched:c.matched,unresolved:c.unresolved,events,links};
  }
  if(q.chain==='solana'&&d.status==='FINALIZED'&&integer(d.slot)&&d.slot>0&&integer(d.count)&&d.count>0&&d.count<=2000&&
-    BigInt(d.supply)>0n&&BigInt(d.supply)<2n**64n&&(!d.pool||ownerAddress(d.pool))){
-  if(d.reserves&&d.pool){
-   const {current,previous,previous_time,previous_slot}=d.reserves;
-   result.vaults=vaultPair(current,q.address,true);
-   if(previous){
+    BigInt(d.supply)>0n&&BigInt(d.supply)<2n**64n){
+  const pool=ownerAddress(d.pool)?d.pool:null;
+  if(d.reserves&&pool){
+   try{
+    result.vaults=vaultPair(d.reserves.current,q.address,true);
+   }catch{
+    return {...result,slot:d.slot,count:d.count,pool};
+   }
+   const {previous,previous_time,previous_slot}=d.reserves;
+   if(previous)try{
     const old=vaultPair(previous,q.address,true);
     if(!integer(previous_slot)||previous_slot<=0||previous_slot>=d.slot||
        !/(Z|\+00:00)$/.test(previous_time)||!(Date.parse(previous_time)<=Date.parse(d.observed))||
        old.some((v,i)=>['address','mint','decimals'].some(k=>v[k]!==result.vaults[i][k])))throw Error('HISTORY');
     result.prior={vaults:old,slot:previous_slot,observed:previous_time};
-   }
+   }catch{ /* Keep the valid current frame. */ }
   }
-  return {...result,slot:d.slot,count:d.count,pool:d.pool||null};
+  return {...result,slot:d.slot,count:d.count,pool};
  }
  if(q.chain!=='solana'&&d.status==='CONTRACT'&&integer(d.block)&&/^0x[0-9a-f]{64}$/i.test(d.block_hash)&&
     integer(d.decimals)&&d.decimals<=255&&typeof d.source==='string'&&/^[a-z0-9.-]{3,70}$/.test(d.source)){
