@@ -203,20 +203,7 @@ module.exports.schedule=async function(server,e){
    await new Promise(resolve=>setTimeout(resolve,30000));
   }
  }else{
- const response=await fetch('https://api-v3.raydium.io/pools/info/list?poolType=standard&poolSortField=volume24h&sortType=desc&pageSize=100&page=3',
-   {signal:AbortSignal.timeout(12000),redirect:'error'});
- const rows=(await response.json()).data.data;
- const native='So11111111111111111111111111111111111111112';
- const candidates=rows.filter(p=>p.programId==='CPMMoo8L3F4NbTegBCKVNunggL7H1ZpdTHKxQB5qKP1C'&&
-   p.tvl>=1000&&p.day?.volume>0&&[p.mintA.address,p.mintB.address].includes(native))
-   .sort((a,b)=>a.tvl-b.tvl).map(p=>({... [p.mintA,p.mintB].find(m=>m.address!==native),pool:p.id}))
-   .filter(m=>M.valid('solana',m.pool)&&m?.programId==='TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA'&&M.valid('solana',m.address)).slice(0,20);
- if(candidates.length){
-  // Selection hint only. Never forward provider counts to the evidence pipeline.
-  const pairs=await fetch('https://api.dexscreener.com/latest/dex/pairs/solana/'+candidates.map(m=>m.pool).join(','),
-    {signal:AbortSignal.timeout(10000),redirect:'error'});
-  if(pairs.ok)mint=recentCandidate(candidates,(await pairs.json()).pairs);
- }
+ mint=await activeMint(fetch);
  if(!mint)return console.warn('SCHEDULE_TEST no candidate');
  }
  let browser;
@@ -257,3 +244,28 @@ function recentCandidate(candidates,pairs){
  }));
 }
 module.exports.recentCandidate=recentCandidate;
+
+// Two public index reads per bounded batch. No RPC, authentication or evidence writes.
+async function activeMint(request){
+ const native='So11111111111111111111111111111111111111112';
+ const options=()=>({signal:AbortSignal.timeout(12000),redirect:'error'});
+ for(const page of [2,5]){
+  const response=await request('https://api-v3.raydium.io/pools/info/list?poolType=standard&poolSortField=volume24h&sortType=desc&pageSize=100&page='+page,options());
+  if(!response.ok)return;
+  const rows=(await response.json()).data?.data;
+  if(!Array.isArray(rows)||rows.length>100)return;
+  const candidates=rows.filter(p=>p?.programId==='CPMMoo8L3F4NbTegBCKVNunggL7H1ZpdTHKxQB5qKP1C'&&
+   p.tvl>=1000&&p.day?.volume>0&&[p.mintA?.address,p.mintB?.address].includes(native))
+   .sort((a,b)=>a.tvl-b.tvl).map(p=>({... [p.mintA,p.mintB].find(m=>m?.address!==native),pool:p.id}))
+   .filter(m=>M.valid('solana',m.pool)&&m.programId==='TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA'&&M.valid('solana',m.address)).slice(0,20);
+  console.info('SCHEDULE_TEST pool candidates',page,candidates.length);
+  if(!candidates.length)continue;
+  const pairs=await request('https://api.dexscreener.com/latest/dex/pairs/solana/'+candidates.map(m=>m.pool).join(','),options());
+  if(!pairs.ok)return;
+  const hints=(await pairs.json()).pairs;
+  const selected=recentCandidate(candidates,hints);
+  console.info('SCHEDULE_TEST market hints',page,Array.isArray(hints)?hints.length:0,Boolean(selected));
+  if(selected)return selected;
+ }
+}
+module.exports.activeMint=activeMint;

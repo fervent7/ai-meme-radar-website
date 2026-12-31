@@ -253,3 +253,17 @@ test('scheduled acceptance hints require both sides on the exact Raydium pool an
   assert.equal(recentCandidate([mint],[{...p,...bad}]),undefined);
  }
 });
+test('bounded discovery moves past inactive pools but stops on throttling',async()=>{
+ const {activeMint}=require('./dynamic-acceptance.cjs');
+ const pool='A'.repeat(44),address='B'.repeat(44);
+ const row={programId:'CPMMoo8L3F4NbTegBCKVNunggL7H1ZpdTHKxQB5qKP1C',id:pool,tvl:1200,day:{volume:300},
+  mintA:{address,programId:'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA'},mintB:{address:'So11111111111111111111111111111111111111112'}};
+ const hint={chainId:'solana',dexId:'raydium',pairAddress:pool,baseToken:{address},txns:{m5:{buys:2,sells:1}}};
+ const sources=[{data:{data:[row]}},{pairs:[]},{data:{data:[row]}},{pairs:[hint]}];
+ const mint=await activeMint(async()=>Response.json(sources.shift()));
+ assert.equal(mint.address,address);
+ assert.equal(sources.length,0);
+ let count=0;
+ assert.equal(await activeMint(async()=>{count++;return new Response(null,{status:429})}),undefined);
+ assert.equal(count,1);
+});
