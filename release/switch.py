@@ -72,7 +72,8 @@ def run():
                 status,_,headers=read('https://aimemeradar.com'+path)
                 check(status in (301,302,307,308) and headers.get('location')==origin+path,'Apex redirect '+path)
         check(protected() and protected('/api/public/market'),'Staging protection failed')
-        check(read(origin+'/pages/terminal.html')[0] in (301,302,307,308),'Terminal canonical redirect')
+        code,_,headers=read(origin+'/pages/terminal.html')
+        check(code==308 and headers.get('Location')==origin+'/pages/terminal','Terminal canonical redirect')
         addr='JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN'
         status,body,h=read(origin+'/api/public/market?chain=auto&address='+addr,extra={'X-Radar-Public-Market':'1'})
         check(status==200 and key.encode() not in body and b'onrender.com' not in body and json.loads(body)['identity']['token']==addr,'Public market failed HTTP '+str(status))
