@@ -23,7 +23,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: cd3d7074ca4b116d68ac0058a687c79a3c385856
+          ref: d1e816186dadb1bc8cf59f8fbc5caeb5da840053
           fetch-depth: 0
           persist-credentials: false
       - name: Validate isolated preview without credentials
@@ -34,6 +34,7 @@ jobs:
           python3 -m unittest discover -s deploy-stage >/dev/null
           npm ci --prefix deploy-stage --ignore-scripts --no-audit --no-fund
           python3 release/build.py
+          node --test release/canonical.test.mjs
           python3 release/preflight.py
           PUBLIC_BUILD=1 node deploy-stage/layout.mjs
           node deploy-stage/rollback.cjs
