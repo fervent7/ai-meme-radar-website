@@ -23,7 +23,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 8c8a746f9ebff530ad56e57e3a89e1fd50e91416
+          ref: ab3e56e7985ec9466ac9dbd225bab0969aec55da
           persist-credentials: false
       - name: Validate isolated preview without credentials
         run: |
