@@ -2,7 +2,7 @@
 import json,re,shutil
 from pathlib import Path
 from html import escape
-origin='https://aimemeradar.com'
+origin='https://www.aimemeradar.com'
 root=Path('public-v4')
 shutil.copytree('scanner-static',root)
 pages={

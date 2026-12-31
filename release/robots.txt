@@ -34,4 +34,4 @@ Disallow: /admin/
 Disallow: /subscriber/
 Allow: /
 
-Sitemap: https://aimemeradar.com/sitemap.xml
+Sitemap: https://www.aimemeradar.com/sitemap.xml

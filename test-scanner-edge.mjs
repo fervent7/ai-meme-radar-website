@@ -50,7 +50,7 @@ test('isolated preview permits the isolated market backend only on approved orig
  const stage='https://scanner-review.aimemeradar.com';
  const endpoint='https://radar-market-staging.onrender.com/api/research/public-market';
  let calls=0;
- for(const [host,target,status] of [[stage,endpoint,429],['https://aimemeradar.com',endpoint,429],['https://other.aimemeradar.com',endpoint,503],
+ for(const [host,target,status] of [[stage,endpoint,429],['https://www.aimemeradar.com',endpoint,429],['https://other.aimemeradar.com',endpoint,503],
   [stage,endpoint.replace('market-staging','other-staging'),503],[stage,endpoint+'?extra',503]]){
   const res=await serve(new Request(host+route,{headers:{'X-Radar-Public-Market':'1'}}),
    {...env,RADAR_SCANNER_ORIGIN:host,RADAR_SCANNER_ENDPOINT:target},async url=>{

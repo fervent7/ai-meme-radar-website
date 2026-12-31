@@ -8,12 +8,12 @@ def prepare(key=None):
     require(status==200,'sitemap')
     urls=[e.text for e in ET.fromstring(xml).findall('.//{http://www.sitemaps.org/schemas/sitemap/0.9}loc')]
     require(len(urls)==len(set(urls))==12 and all(u.startswith(origin+'/') and '?' not in u for u in urls),'URL scope')
-    if not key:return dict(host='aimemeradar.com',urlList=urls)
+    if not key:return dict(host='www.aimemeradar.com',urlList=urls)
     require(re.fullmatch('[a-zA-Z0-9-]{8,128}',key),'key format')
     location=origin+'/'+key+'.txt'
     code,value,_=read(location)
     require(code==200 and value.strip()==key.encode(),'public ownership file missing')
-    return dict(host='aimemeradar.com',key=key,keyLocation=location,urlList=urls)
+    return dict(host='www.aimemeradar.com',key=key,keyLocation=location,urlList=urls)
 if __name__=='__main__':
     payload=prepare(os.getenv('INDEXNOW_KEY'))
     with open('indexnow-prepared.json','x') as out:json.dump(payload,out,indent=2)

@@ -1,6 +1,6 @@
 import {chromium} from 'playwright-core';
 import assert from 'node:assert/strict';
-const origin='https://aimemeradar.com';
+const origin='https://www.aimemeradar.com';
 const browser=await chromium.launch({channel:'chrome'});
 try{
  for(const width of [1440,390]){

@@ -15,4 +15,4 @@ class Routes(unittest.TestCase):
     with patch.object(switch,'call',api),patch.object(switch.time,'sleep'),patch.object(switch,'baseline') as baseline:
         switch.remove('/routes',switch.patterns)
         baseline.assert_called_once()
-    self.assertEqual(deleted,['/routes/'+'1'*32,'/routes/'+'0'*32])
+    self.assertEqual(deleted,['/routes/'+'0'*32])

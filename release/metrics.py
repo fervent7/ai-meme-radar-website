@@ -7,7 +7,7 @@ def report():
     check(len(zones)==1 and zones[0]['name']=='aimemeradar.com','zone')
     account=zones[0]['account']['id']
     window=analytics_scope(account)
-    window['host']='aimemeradar.com'
+    window['host']='www.aimemeradar.com'
     for label,field in [('all',''),('scanner',',requestPath:"/pages/terminal"')]+[(h,',refererHost:"'+h+'"') for h in ('www.google.com','www.bing.com','chatgpt.com','t.co')]:
         try:
             q="""query($account:String!,$host:String!,$start:Time!,$end:Time!){

@@ -6,7 +6,7 @@ sys.path.insert(0,'deploy-stage')
 from deploy import call,check,Stop,protected
 from urllib.parse import urlsplit
 script='radar-v4-public'
-hosts=['aimemeradar.com','www.aimemeradar.com']
+hosts=['www.aimemeradar.com']
 patterns=[h+'/*' for h in hosts]
 def remove(routes,selected):
     for p in reversed(selected):
@@ -35,7 +35,11 @@ def run():
         host=r['pattern'].split('://')[-1].split('/')[0]
         check(host not in hosts and '*' not in host and r.get('script')!=script,'Existing route overlap')
     check(not any(d['hostname'] in hosts or d['service']==script for d in call('/accounts/'+account+'/workers/domains')),'Custom domain conflict')
-    check(all(w['id']!=script for w in call(base)),'Existing public script requires verification')
+    check(sum(w['id']==script for w in call(base))==1,'Expected detached release Worker')
+    old=call(base+'/'+script+'/settings')['bindings']
+    check({b['name'] for b in old}=={'ASSETS','RADAR_SCANNER_KEY','RADAR_SCANNER_ENABLED','RADAR_SCANNER_ORIGIN','RADAR_SCANNER_ENDPOINT'}
+          and any(b.get('text')=='https://aimemeradar.com' and b['name']=='RADAR_SCANNER_ORIGIN' for b in old),
+          'Detached Worker identity mismatch')
     key=os.environ.pop('RADAR_SCANNER_KEY')
     check(re.fullmatch('[0-9a-f]{64}',key) and key!=os.environ['CLOUDFLARE_API_TOKEN'],'Invalid scanner binding')
     result=subprocess.run(['deploy-stage/node_modules/.bin/wrangler','deploy','--config','wrangler.public.jsonc'],
@@ -59,10 +63,13 @@ def run():
                 time.sleep(delay)
                 status,body,h=read('https://'+hosts[i]+'/')
                 if i==0 and status==200 and b'Independent Multichain Blockchain Intelligence' in body:break
-                if i==1 and status in [301,302,307,308] and h.get('location')==origin+'/':break
+
             else:raise Stop('Route acceptance failed '+p+' HTTP '+str(status))
             print('::notice::Verified route '+p)
-            if not i:validate(True)
+            validate(True)
+            for path in ['/','/pages/terminal','/robots.txt','/sitemap.xml']:
+                status,_,headers=read('https://aimemeradar.com'+path)
+                check(status in (301,302,307,308) and headers.get('location')==origin+path,'Apex redirect '+path)
         check(protected() and protected('/api/public/market'),'Staging protection failed')
         check(read(origin+'/pages/terminal.html')[0] in (301,302,307,308),'Terminal canonical redirect')
         addr='JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN'

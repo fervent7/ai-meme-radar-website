@@ -13,7 +13,7 @@ def read(url,agent='RadarReleaseCheck/1.0',extra=None):
     with r:return r.status,r.read(3000000),r.headers
 def require(valid,label):
     if not valid:raise RuntimeError(label)
-origin='https://aimemeradar.com'
+origin='https://www.aimemeradar.com'
 def validate(live=False):
     root=Path('public-v4')
     def data(path,agent='RadarReleaseCheck/1.0'):
