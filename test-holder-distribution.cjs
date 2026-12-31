@@ -103,3 +103,17 @@ test('SPL controls require the same mint, supply and slot independent of market 
  delete p.mint_facts.mintAuthority;
  assert.deepEqual((await project()).authorities,{});
 });
+test('earlier activity only binds to its own reconciled snapshot while a newer holder slot waits',async()=>{
+ const {historicalActivity,finalizedSummary}=require('./holder-distribution.js');
+ const {holders}=await run(structuredClone(fixture));
+ const s=finalizedSummary(holders);
+ const sample={status:'SAMPLED',chain:'solana',address:fixture.token_address,pool:'11111111111111111111111111111111',
+  cached:true,slot:s.slot,supply:s.supply,observed:s.blockTime};
+ const current={...sample,status:'FINALIZED',slot:s.slot+100,observed:new Date(Date.parse(s.blockTime)+60000).toISOString()};
+ assert.equal(historicalActivity(sample,current,holders).slot,s.slot);
+ for(const patch of [{cached:false},{address:sample.pool},{pool:sample.address},{chain:'base'},{supply:'1'},{slot:current.slot},{observed:current.observed}]){
+  assert.equal(historicalActivity({...sample,...patch},current,holders),null);
+ }
+ assert.equal(historicalActivity(sample,current,[...holders,...holders]),null);
+ assert.equal(historicalActivity(sample,current,[]),null);
+});

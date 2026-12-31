@@ -153,9 +153,14 @@
      headers:{'X-Radar-Research':'1','Content-Type':'application/json'},body:JSON.stringify({chain:'solana',address,phase:holder.scheduled?'latest_activity':'activity'})},activity);
     const d=await response.json();
     if(!active())return;
-    if(d.status!=='SAMPLED'||d.slot!==holder.slot||d.pool!==holder.pool||d.supply!==holder.supply||d.address!==address)throw Error();
+    const history=root.RadarMintHistory(address);
+    const prior=D.historicalActivity(d,holder,history?.holders);
+    if(d.status!=='SAMPLED'||d.pool!==holder.pool||d.address!==address||
+       (!prior&&(d.slot!==holder.slot||d.supply!==holder.supply)))throw Error();
     const details=node('details');
-    details.append(node('summary','Wallet DNA and liquidity · Partial transaction sample · Slot '+d.slot));
+    details.append(node('summary',(prior?'Historical · ':'')+'Wallet DNA and liquidity · Partial transaction sample · Slot '+d.slot));
+    if(prior)details.append(node('p','Transaction evidence from '+time(d.observed)+' · Holder snapshot '+holder.slot+
+     ' is newer. All wallet balances below belong to slot '+d.slot+'.'));
     if(d.birdeye?.hints!==undefined)details.append(node('p','Birdeye · '+d.birdeye.matched+' of '+d.birdeye.hints+' scoped transaction references also in saved evidence. This does not verify trade type or coverage.'));
     if(d.indexed){
      const x=d.indexed;
@@ -227,7 +232,6 @@
     }
     if(d.flows_truncated)details.append(node('p','First 64 movements shown.'));
     if(!d.events.length)details.append(node('p','No verified liquidity event in this sample. Activity outside the sample is unknown.'));
-    const history=root.RadarMintHistory(address);
     const owners=history?.holders.find(h=>h.slot===d.slot)?.owner_distribution?.owners||[];
     walletGraph(d,owners);
     for(const edge of d.links){
@@ -239,9 +243,13 @@
      if(close)details.append(node('strong','Review · Both transfer-linked addresses sold within 60 seconds. Timing alone cannot establish coordination.'));
      details.append(node('p','Transfer relationship · '+edge.members.join(' ↔ ')+' · Combined supply '+D.percent(edge.balance_raw,d.supply)+' · Common control unverified · '+edge.reference));
     }
-    observedSample=d;
-    bindSample?.();
-    activity.replaceChildren(details);activity.dataset.state='SAMPLED';
+    if(prior){
+     graph.prepend(node('strong','Historical wallet evidence · Slot '+d.slot+' · '+time(d.observed)));
+    }else{
+     observedSample=d;
+     bindSample?.();
+    }
+    activity.replaceChildren(details);activity.dataset.state=prior?'HISTORICAL':'SAMPLED';
    }catch{if(active()){activity.textContent='Transaction sample unavailable. No zero activity inferred.';activity.dataset.state='HELD';}}
   }
   async function coldFetch(url,options,display){

@@ -68,6 +68,19 @@ function finalizedSummary(holders){
   developer:share(d.totals?.developer),supply:d.total_supply_raw,largest:share(d.owners[0]?.balance_raw),top:share(d.top_10_balance_raw),pool:share(d.totals?.liquidity_pool),
   unknown:share(d.totals?.unknown),ordinary:share(d.ordinary_top_raw),owners:d.owners.length};
 }
+// A scheduled holder update can arrive before its transaction follow-up.
+function historicalActivity(sample,current,holders){
+ if(sample?.status!=='SAMPLED'||sample.cached!==true||current?.status!=='FINALIZED'||
+    sample.chain!=='solana'||current.chain!==sample.chain||sample.address!==current.address||
+    !ownerAddress(current.address)||!ownerAddress(current.pool)||sample.pool!==current.pool||
+    !Number.isSafeInteger(sample.slot)||sample.slot<=0||!Number.isSafeInteger(current.slot)||
+    sample.slot>=current.slot||!(Date.parse(sample.observed)<Date.parse(current.observed))||
+    !Array.isArray(holders))return null;
+ const matches=holders.filter(h=>h.slot===sample.slot);
+ if(matches.length!==1)return null;
+ const summary=finalizedSummary(matches);
+ return summary&&summary.supply===sample.supply&&Date.parse(summary.blockTime)===Date.parse(sample.observed)?summary:null;
+}
 function balanceChanges(holders){
  const [a,b]=holders.filter(r=>r.verification==='VERIFIED'&&r.owner_distribution?.status==='SAVED_RECONCILED')
   .sort((x,y)=>y.slot-x.slot);
@@ -220,5 +233,5 @@ function mount(container,history){
  jump.addEventListener('change',()=>{selected=Number(jump.value);page=Math.floor(selected/20);draw();body.querySelector('[data-owner-index="'+selected+'"]')?.focus();});
  previous.addEventListener('click',()=>{page--;selected=page*20;draw();});next.addEventListener('click',()=>{page++;selected=page*20;draw();});select.addEventListener('change',()=>{page=0;selected=0;draw();});container.append(host);draw();
 }
-const api={balanceChanges,tokenUnits,outsidePool,outsideShare,utc,finalizedSummary,summaryPanel,ownerAddress,validateSnapshot,classifyDistribution,percent,walletShares,mount};if(typeof module==='object'&&module.exports)module.exports=api;else root.RadarHolderDistribution=api;
+const api={historicalActivity,balanceChanges,tokenUnits,outsidePool,outsideShare,utc,finalizedSummary,summaryPanel,ownerAddress,validateSnapshot,classifyDistribution,percent,walletShares,mount};if(typeof module==='object'&&module.exports)module.exports=api;else root.RadarHolderDistribution=api;
 })(typeof window==='object'?window:globalThis);
