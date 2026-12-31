@@ -85,6 +85,11 @@ function project(d,q){
    if(!integer(reused)||reused>32||(reused&&transactions))throw Error('INDEX_REPLAY');
    cap=transactions+reused;
    result.indexed={method,pages,transactions,elapsed_ms,more,requests,reused};
+   const gap=d.indexed.gap;
+   if(!d.trader_window&&['OPENING_REQUIRED','SIGNATURE_COVERAGE','PAGINATION_PENDING','ATTRIBUTION_GAP',
+       'NO_VERIFIED_SWAPS','RESERVE_GAP','INCOMPLETE_PROOF'].includes(gap)){
+    result.indexed.gap=gap;
+   }
   }
   if(c.anchor_slot!==d.slot||c.complete!==false||c.buyer_growth_verified!==false||
      ![c.matched,c.sampled_buying_owners,c.sampled_selling_owners,c.unresolved].every(integer)||

@@ -159,6 +159,16 @@
     if(d.birdeye?.hints!==undefined)details.append(node('p','Birdeye · '+d.birdeye.matched+' of '+d.birdeye.hints+' scoped transaction references also in saved evidence. This does not verify trade type or coverage.'));
     if(d.indexed){
      const x=d.indexed;
+     const reason={
+      OPENING_REQUIRED:'A comparable opening reserve observation is needed before two five-minute intervals can be verified.',
+      SIGNATURE_COVERAGE:'The pool and both vault histories do not yet cover the same complete interval.',
+      PAGINATION_PENDING:'More indexed transactions are needed to check missing wallet movements.',
+      ATTRIBUTION_GAP:'At least one pool transaction lacks independent classification or transfer proof.',
+      NO_VERIFIED_SWAPS:'No swaps could be verified for this comparison. Buyer totals remain unavailable.',
+      RESERVE_GAP:'Observed movements could not reconcile both reserve balances.',
+      INCOMPLETE_PROOF:'The available records cannot establish continuous transaction coverage.'
+     }[x.gap];
+     if(reason&&!d.window)details.append(node('p',reason));
      if(x.reused)details.append(node('p','Empty continuation · Showing prior verified records for '+x.reused+' transaction signatures at this slot.'));
      details.append(node('p','Helius · '+x.transactions+' candidate transactions · '+x.pages+' indexed pages · '+
       x.elapsed_ms+' ms index time · '+x.requests+' total RPC requests · '+
