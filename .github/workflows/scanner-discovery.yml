@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: e63e2f5052281ee04a1e4bc3668818a08063a958
+          ref: 9a34bbe0e0b06d2672ff8e04ace109c2abff300a
           fetch-depth: 0
           persist-credentials: false
       - run: python3 release/route_state.py
