@@ -10,13 +10,13 @@ concurrency:
   cancel-in-progress: false
 jobs:
   preview:
-    if: github.repository == 'fervent7/ai-meme-radar-website' && github.event.before == '6615867e7b24d728f37442775da1e26326df242a' && github.run_attempt == 1
+    if: github.repository == 'fervent7/ai-meme-radar-website' && github.event.before == '201ba5150445c002818332ad2747bb880cc3c56a' && github.run_attempt == 1
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 33965bd38e65303d0da5e2b3dee7df7b7d4b80af
+          ref: 426fde259c8e74090cf69850206d7a4b81bb42db
           fetch-depth: 0
           persist-credentials: false
       - run: |
@@ -29,6 +29,7 @@ jobs:
           node deploy-stage/rollback.cjs
           python3 release/stage_platform.py
           PUBLIC_BUILD=1 node deploy-stage/layout.mjs
+          node deploy-stage/platform-check.mjs
       - name: Four networks with existing durable admission
         env:
           RADAR_SCANNER_KEY: ${{ secrets.RADAR_SCANNER_KEY }}
