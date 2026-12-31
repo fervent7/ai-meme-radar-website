@@ -116,7 +116,12 @@ function setRisk(risk, btn) {
 function renderRadarTable() {
   const tbody = document.getElementById('radarRows');
   if (!tbody) return;
-  if (!document.getElementById('demoMode')?.checked) { tbody.innerHTML='<tr><td colspan="8">No live evidence connected. Enable fictional examples to explore the interface.</td></tr>'; return; }
+  if (!document.getElementById('demoMode')?.checked) {
+    tbody.replaceChildren();
+    if(window.renderCachedDiscovery)window.renderCachedDiscovery(tbody,selectedChain,selectedRisk);
+    else {const cell=tbody.insertRow().insertCell();cell.colSpan=8;cell.textContent='Discovery unavailable. Research an address above.';}
+    return;
+  }
   const query = (document.getElementById('assetSearch')?.value || '').toLowerCase();
 
   const rows = SAMPLE_ASSETS.filter(a => {

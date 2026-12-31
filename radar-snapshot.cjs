@@ -18,6 +18,7 @@ function projectSnapshot(data,now=Date.now()){
  base.scan_completed_at_utc=stamp;base.scan_age_seconds=age;
  if(data.status!=='READY'||data.stale||age>ttl){base.status=data.status==='DEGRADED'?'DEGRADED':'STALE';return base;}
  const safeText=value=>typeof value==='string'&&/^[\p{L}\p{N} ._$+\-]{1,64}$/u.test(value)?value:'Unknown';
+ base.expires_at_utc=new Date(time+ttl*1000).toISOString();
  for(const row of data.tokens.slice(0,100)){
   if(!row||!CHAINS.has(row.chain)||!validAddress(row.chain,row.address))continue;
   // Token metadata alone does not establish a fresh token observation.

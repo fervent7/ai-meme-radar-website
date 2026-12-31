@@ -535,6 +535,67 @@
   }
   start(true);
  },true);
+ // Reviewer-only metadata. Never merge cache candidates into fictional examples.
+ if(doc.getElementById('radarRows')&&typeof root.renderRadarTable==='function'){
+  const chains={solana:'SOL',base:'BASE',ethereum:'ETH',bsc:'BNB'};
+  let state='Loading cached discovery…',rows=[],until=0,pending=false,cooldown=0;
+  root.renderCachedDiscovery=(body,chain,risk)=>{
+   const line=body.insertRow().insertCell();line.colSpan=8;
+   const expired=until>0&&Date.now()>=until;
+   line.textContent=(expired?'Historical · ':'' )+state;
+   const reload=node('button','Refresh discovery');reload.type='button';reload.className='btn btn-outline';
+   reload.disabled=pending||Date.now()<cooldown;reload.onclick=load;line.append(' ',reload);
+   if(expired||!rows.length)return;
+   if(risk!=='ALL'){line.prepend('No verified risk classifications. ');return;}
+   const seen=new Set();
+   for(const asset of rows){
+    if(asset?.source!=='CACHED_CANDIDATE_METADATA_ONLY'||asset.safety_status!=='UNVERIFIED'||
+       !Object.hasOwn(chains,asset.chain)||!M.valid(asset.chain,asset.address)||
+       (chain!=='ALL'&&chains[asset.chain]!==chain))continue;
+    const address=asset.address,key=asset.chain+':'+(asset.chain==='solana'?address:address.toLowerCase());
+    if(seen.has(key))continue;
+    seen.add(key);
+    const tr=body.insertRow();
+    const label=tr.insertCell();label.textContent=asset.symbol+' · '+address.slice(0,6)+'…'+address.slice(-5);label.title=address;
+    for(const text of [chains[asset.chain],'Unavailable','Unavailable','Unavailable','Unissued','Unverified'])
+     tr.insertCell().textContent=text;
+    const inspect=node('button','Research');inspect.type='button';inspect.className='btn btn-outline';
+    inspect.onclick=()=>{
+     if(Date.now()>=until)return root.renderRadarTable();
+     clearTimeout(timer);reset();field.value=address;
+     if(asset.chain!=='solana')choose.value=asset.chain;
+     form.requestSubmit(scan);form.scrollIntoView({block:'start'});
+    };
+    tr.insertCell().append(inspect);
+   }
+   if(!seen.size)line.prepend('No matching candidates. ');
+  };
+  async function load(){
+   if(pending||Date.now()<cooldown)return;
+   pending=true;rows=[];until=0;state='Checking discovery…';root.renderRadarTable();
+   try{
+    const response=await fetch('/api/radar/snapshot',{cache:'no-store',signal:AbortSignal.timeout(9000)});
+    const d=await response.json();
+    if(response.status===429){
+     const seconds=Number(response.headers.get('Retry-After'));
+     cooldown=Date.now()+1000*(Number.isSafeInteger(seconds)&&seconds>0&&seconds<=86400?seconds:60);
+     setTimeout(()=>root.renderRadarTable(),cooldown-Date.now()+100);
+    }
+    const at=Date.parse(d.scan_completed_at_utc),expires=Date.parse(d.expires_at_utc);
+    const stamp=Number.isFinite(at)?' · '+new Date(at).toISOString():'';
+    if(d.status==='EMPTY'&&response.ok){state='No cached candidates';return;}
+    if(d.status==='STALE'){state='Expired discovery'+stamp;return;}
+    if(!response.ok||d.status!=='READY'||d.security_clearance!==false||d.transaction_authorized!==false||
+       d.source!=='AUTHENTICATED_RADAR_CACHE_NOT_INDEPENDENT_CHAIN_VERIFICATION'||
+       !Array.isArray(d.tokens)||d.tokens.length>100||!(at<=Date.now()&&expires>Date.now()&&expires-at<=300000))
+     throw Error('DISCOVERY_HELD');
+    rows=d.tokens;until=expires;state='Cached candidates · Metadata only'+stamp;
+    setTimeout(()=>root.renderRadarTable(),until-Date.now()+50);
+   }catch{state='Standby — Live Feed Disconnected';}
+   finally{pending=false;root.renderRadarTable();}
+  }
+  load();
+ }
  try{
   const fromScanner='radar.staging.next.v1';
   const intent=sessionStorage.getItem(fromScanner);
