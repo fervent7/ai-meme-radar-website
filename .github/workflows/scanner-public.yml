@@ -11,13 +11,13 @@ concurrency:
   cancel-in-progress: false
 jobs:
   verify:
-    if: github.repository == 'fervent7/ai-meme-radar-website' && github.event.before == 'f1509bb0deb45b7fa92903e7f1e4b7cbdd295edf' && github.run_attempt == 1
+    if: github.repository == 'fervent7/ai-meme-radar-website' && github.event.before == '1f3f64668f15f8150124526fcfeb5867ddf5fdf7' && github.run_attempt == 1
     runs-on: ubuntu-24.04
     timeout-minutes: 7
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: f1509bb0deb45b7fa92903e7f1e4b7cbdd295edf
+          ref: 1f3f64668f15f8150124526fcfeb5867ddf5fdf7
           fetch-depth: 0
           persist-credentials: false
       - name: Require pinned four-chain browser, security, rollback, protected staging and quota CI
@@ -26,7 +26,7 @@ jobs:
         run: |
           set -eu
           test "$(gh api repos/$GITHUB_REPOSITORY/actions/runs/52894187862 --jq '[.head_sha,.conclusion,.workflow_id]|@csv')" = '"f2dde55d6d435d0e071f0d0419969bc9780aeecb","success",474493807'
-          test "$(git diff --name-only cd3d7074ca4b116d68ac0058a687c79a3c385856 HEAD | grep -vE '^(.github/workflows/scanner-(stage|public).yml|release/(test_)?(switch|discovery).py)$' || true)" = ""
+          test "$(git diff --name-only cd3d7074ca4b116d68ac0058a687c79a3c385856 HEAD | grep -vE '^(.github/workflows/scanner-(stage|public|discovery).yml|release/(test_)?(preflight|route_state|switch|discovery).py)$' || true)" = ""
           test "$(git rev-parse refs/remotes/origin/main)" = 1bb90c25d72aa3268a5e0d72130a35a437357ad9
           python3 release/build.py
           python3 release/preflight.py
@@ -70,7 +70,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: f1509bb0deb45b7fa92903e7f1e4b7cbdd295edf
+          ref: 1f3f64668f15f8150124526fcfeb5867ddf5fdf7
           fetch-depth: 0
           persist-credentials: false
       - run: |
