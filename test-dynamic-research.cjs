@@ -241,3 +241,12 @@ test('direct concentration is bounded by unique observed peers and supply',()=>{
  flows[1].destination_owner=pool;
  assert.throws(()=>check({}),/DIRECT_SCOPE/);
 });
+test('scheduled acceptance hints require both sides on the exact Raydium pool and stay bounded',()=>{
+ const {recentCandidate}=require('./dynamic-acceptance.cjs');
+ const mint={address:'mint',pool:'pair'};
+ const p={chainId:'solana',dexId:'raydium',pairAddress:'pair',baseToken:{address:'mint'},txns:{m5:{buys:2,sells:1}}};
+ assert.equal(recentCandidate([mint],[p]),mint);
+ for(const bad of [{chainId:'base'},{pairAddress:'other'},{baseToken:null},{txns:{m5:{buys:0,sells:2}}},{txns:{m5:{buys:10,sells:1}}}]){
+  assert.equal(recentCandidate([mint],[{...p,...bad}]),undefined);
+ }
+});

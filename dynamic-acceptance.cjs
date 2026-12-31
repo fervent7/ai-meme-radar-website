@@ -207,10 +207,16 @@ module.exports.schedule=async function(server,e){
    {signal:AbortSignal.timeout(12000),redirect:'error'});
  const rows=(await response.json()).data.data;
  const native='So11111111111111111111111111111111111111112';
- mint=rows.filter(p=>p.programId==='CPMMoo8L3F4NbTegBCKVNunggL7H1ZpdTHKxQB5qKP1C'&&
+ const candidates=rows.filter(p=>p.programId==='CPMMoo8L3F4NbTegBCKVNunggL7H1ZpdTHKxQB5qKP1C'&&
    p.tvl>=1000&&p.day?.volume>0&&[p.mintA.address,p.mintB.address].includes(native))
-   .sort((a,b)=>a.tvl-b.tvl).map(p=>[p.mintA,p.mintB].find(m=>m.address!==native))
-   .find(m=>m?.programId==='TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA'&&M.valid('solana',m.address));
+   .sort((a,b)=>a.tvl-b.tvl).map(p=>({... [p.mintA,p.mintB].find(m=>m.address!==native),pool:p.id}))
+   .filter(m=>M.valid('solana',m.pool)&&m?.programId==='TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA'&&M.valid('solana',m.address)).slice(0,20);
+ if(candidates.length){
+  // Selection hint only. Never forward provider counts to the evidence pipeline.
+  const pairs=await fetch('https://api.dexscreener.com/latest/dex/pairs/solana/'+candidates.map(m=>m.pool).join(','),
+    {signal:AbortSignal.timeout(10000),redirect:'error'});
+  if(pairs.ok)mint=recentCandidate(candidates,(await pairs.json()).pairs);
+ }
  if(!mint)return console.warn('SCHEDULE_TEST no candidate');
  }
  let browser;
@@ -241,3 +247,13 @@ module.exports.schedule=async function(server,e){
   console.info('SCHEDULE_TEST read',phase,d.status,d.slot,d.count,d.matched,d.events?.length,d.links?.length);
  }
 };
+
+function recentCandidate(candidates,pairs){
+ if(!Array.isArray(pairs)||pairs.length>20)return;
+ return candidates.find(m=>pairs.some(p=>{
+  const a=p?.txns?.m5;
+  return p?.chainId==='solana'&&p.dexId==='raydium'&&p.pairAddress===m.pool&&p.baseToken?.address===m.address&&
+   Number.isSafeInteger(a?.buys)&&Number.isSafeInteger(a.sells)&&a.buys>0&&a.sells>0&&a.buys+a.sells<=10;
+ }));
+}
+module.exports.recentCandidate=recentCandidate;
