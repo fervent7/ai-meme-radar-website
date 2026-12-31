@@ -1,0 +1,70 @@
+name: V4 public scanner release
+on:
+  push:
+    branches: [review/scanner-cloudflare-staging]
+    paths: [.github/workflows/scanner-public.yml]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: scanner-cloudflare-staging
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'fervent7/ai-meme-radar-website' && github.event.before == '4c8de89e96accae6bde64a0203ca78b433fcc207' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 4c8de89e96accae6bde64a0203ca78b433fcc207
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Require pinned four-chain browser, security, rollback, protected staging and quota CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          test "$(gh api repos/$GITHUB_REPOSITORY/actions/runs/52893117301 --jq '[.head_sha,.conclusion,.workflow_id]|@csv')" = '"dde6762326376ee90f0be9f6a6562b6200042d90","success",474493807'
+          test "$(git diff --name-only d42e193439a5b268320c05fd98ce58b230eaa459 HEAD | grep -vE '^(.github/workflows/scanner-stage.yml|release/(test_)?switch.py)$' || true)" = ""
+          test "$(git rev-parse refs/remotes/origin/main)" = 1bb90c25d72aa3268a5e0d72130a35a437357ad9
+          python3 release/build.py
+          python3 release/preflight.py
+          python3 -m unittest discover -s release >/dev/null
+          node --test test-scanner-edge.mjs test-scanner-market-only.cjs test-public-market-gateway.cjs
+      - name: Scan the checked-out tree for secrets
+        run: |
+          archive=gitleaks_8.24.3_linux_x64.tar.gz
+          curl --fail --silent --show-error --location --max-time 90 \
+            "https://github.com/gitleaks/gitleaks/releases/download/v8.24.3/$archive" \
+            --output "$RUNNER_TEMP/$archive"
+          (
+            cd "$RUNNER_TEMP"
+            echo "9991e0b2903da4c8f6122b5c3186448b927a5da4deef1fe45271c3793f4ee29c  $archive" | sha256sum --check
+            tar -xzf "$archive" gitleaks
+          )
+          report="$RUNNER_TEMP/gitleaks-report.json"
+          scan_status=0
+          "$RUNNER_TEMP/gitleaks" dir public-v4 --redact=100 --no-banner --report-format json --report-path "$report" || scan_status=$?
+          if test "$scan_status" -ne 0 && test -f "$report"; then
+            python3 -c 'import json, sys; data = json.load(open(sys.argv[1])); print(json.dumps([{key: finding.get(key) for key in ("File", "StartLine", "RuleID")} for finding in data or []]))' "$report"
+          fi
+          exit "$scan_status"
+  publish:
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 4c8de89e96accae6bde64a0203ca78b433fcc207
+          fetch-depth: 0
+          persist-credentials: false
+      - run: |
+          python3 release/build.py
+          npm ci --prefix deploy-stage --ignore-scripts --no-audit --no-fund
+      - name: Route only the accepted scanner and verify live pages
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          RADAR_SCANNER_KEY: ${{ secrets.RADAR_SCANNER_KEY }}
+        run: python3 release/switch.py publish
