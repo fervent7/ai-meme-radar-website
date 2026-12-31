@@ -596,3 +596,5 @@ summary{cursor:pointer;font:500 14px/1.6 var(--font-mono)}
  .hero-grid .v4-inline-1{gap:8px;margin-top:10px}
  .hero-grid .lead{font-size:15px;line-height:1.55}
 }
+.card .report-note,#dossier p{padding:12px;margin:12px 0;background:#060d21;border-left:2px solid #00e5ff;color:#c5daef;overflow-wrap:anywhere}
+nav.tools a{border:1px solid #245068;border-radius:6px;padding:8px 12px;font-size:14px}

@@ -35,6 +35,9 @@ try{
   await p.click('a[href="/pages/intelligence#token-passport"] >> text=Passport evidence');
   await p.waitForSelector('#dossier p',{timeout:4000});
   assert.match(await p.innerText('#dossier'),/PVI unissued/);
+  assert.equal(await p.locator('.report-note').count(),7);
+  assert.match(await p.innerText('#buyers'),/Buys 2 .*sells Unavailable/);
+  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   assert.equal(calls,2);assert.deepEqual(errors,[]);
   console.log('Offline recovery, partial report, history and Passport',width);
   await p.close();
