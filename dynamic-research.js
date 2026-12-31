@@ -209,6 +209,11 @@
      details.append(node('p','Latest five minutes · Unique buyer / seller wallets '+ratio(w.walletRatio)+
       ' · Buy / sell swaps '+ratio(w.swapRatio)));
      details.append(node('p','Historical on-chain activity. Organic activity and common control remain unverified.'));
+     for(const f of w.claims||[]){
+      details.append(node('p','Raydium creator fee collected · Slot '+f.slot+' · Excluded from swaps and LP exits'));
+      for(const [vault,amount] of f.amounts)details.append(node('p','Vault '+vault+' · '+amount+' raw units'));
+      explorer(details,f.signature,f.time);
+     }
      for(const t of w.proof){
       details.append(node('p',t.direction+' · '+t.owner+' · Slot '+t.slot));
       explorer(details,t.signature,t.chain_time_utc);
