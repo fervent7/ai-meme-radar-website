@@ -2,11 +2,14 @@
 from check import validate,read,origin,require
 from xml.etree import ElementTree as ET
 import json,re,os
+from pathlib import Path
 def prepare(key=None):
     validate(True)
     status,xml,_=read(origin+'/sitemap.xml')
     require(status==200,'sitemap')
     urls=[e.text for e in ET.fromstring(xml).findall('.//{http://www.sitemaps.org/schemas/sitemap/0.9}loc')]
+    allowed={origin+'/'}|{origin+'/pages/'+p.stem for p in Path('public-v4/pages').glob('*.html')}
+    require(set(urls)==allowed,'Unexpected publication target')
     require(len(urls)==len(set(urls))==12 and all(u.startswith(origin+'/') and '?' not in u for u in urls),'URL scope')
     if not key:return dict(host='www.aimemeradar.com',urlList=urls)
     require(re.fullmatch('[a-zA-Z0-9-]{8,128}',key),'key format')
