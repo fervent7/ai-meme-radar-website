@@ -350,11 +350,16 @@ async function verifyDiscovery(server,e){
   await page.route('**/*',route=>{
    const r=route.request(),u=new URL(r.url());
    const asset=/\.(css|js|png|svg|webp|woff2)$/.test(u.pathname)&&!u.pathname.startsWith('/api/');
-   const allowed=u.pathname===path||asset||u.pathname==='/api/radar/snapshot'&&!u.search;
+   const allowed=u.pathname===path||u.pathname==='/platform/'||asset||u.pathname==='/api/radar/snapshot'&&!u.search;
    return u.origin===origin&&r.method()==='GET'&&allowed?route.continue():route.abort();
   });
   const reply=page.waitForResponse(r=>r.url()===origin+'/api/radar/snapshot'&&r.status()!==401,{timeout:18000});
-  const [response]=await Promise.all([reply,page.goto(origin+path)]);
+  const home=await page.goto(origin+'/platform/');
+  if(home.status()!==200||!home.headers()['x-robots-tag']?.includes('noindex')||
+      await page.locator('#address:visible').count()!==1)throw Error('ENTRY_HELD');
+  const [response]=await Promise.all([reply,page.locator('.hero-grid a[href="'+path+'"]').first().click({timeout:6000})]);
+  if(new URL(page.url()).pathname!==path)throw Error('ENTRY_ROUTE');
+  console.info('SCHEDULE_TEST authenticated V4 entry verified');
   const d=await response.json();
   await page.waitForFunction(()=>document.querySelector('#radarRows button')&&!document.querySelector('#radarRows').innerText.includes('Checking discovery'),null,{timeout:9000});
   const status=['READY','EMPTY','STALE','DEGRADED','RETRY_LATER','BACKEND_TIMEOUT'].includes(d.status)?d.status:'HELD';

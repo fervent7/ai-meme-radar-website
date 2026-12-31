@@ -16,7 +16,21 @@ const {once}=require('node:events');
   const page=await browser.newPage({httpCredentials:{username:'reviewer',password:'website-fixture'}});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
-  await page.goto(origin+'/frontend-v4-review/pages/terminal.html');
+  assert.equal((await fetch(origin+'/platform/')).status,401);
+  for(const width of [1440,768,390]){
+   await page.setViewportSize({width,height:900});
+   const home=await page.goto(origin+'/platform/');
+   assert.equal(home.status(),200);
+   assert.match(home.headers()['x-robots-tag'],/noindex/);
+   await page.evaluate(()=>document.fonts.ready);
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1&&[...document.images].every(img=>img.loading==='lazy'||img.naturalWidth>0)));
+   if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/gateway-'+width+'.png'});
+  }
+  await page.fill('#address',address);
+  await page.click('#scan button');
+  await page.waitForURL(origin+'/frontend-v4-review/pages/terminal.html',{timeout:5000});
+  assert.equal(await page.inputValue('#address'),address);
+  assert.equal(await page.evaluate(()=>sessionStorage.getItem('radar.staging.next.v1')),null);
   await page.waitForSelector('#radarRows button:has-text("Research")',{timeout:4000});
   assert.equal(await page.locator('#radarRows button:has-text("Research")').count(),1);
   assert.doesNotMatch(await page.innerText('#radarRows'),/999/);
