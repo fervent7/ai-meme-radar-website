@@ -76,7 +76,17 @@ async function exercise(browser,origin,password,inputs,follow=false,view="termin
      if(summary.slot!==result.slot||summary.owners!==result.count||summary.supply!==result.supply)throw Error();
      console.info('DYNAMIC_TEST reconciled',summary.slot,summary.count,summary.top,summary.pool||'unverified',summary.blockTime);
      if(scheduled){
-      const metrics=await box.locator('.selected-passport [data-metric]').count();
+      stage='scheduled-'+view;
+      const controls=box.locator('.selected-passport [data-metric]');
+      if(['passport','pvi'].includes(view)){
+       // Market and holder lookups finish independently of the initial holder paint.
+       await controls.nth(6).waitFor({state:'attached',timeout:45000});
+       for(const control of await controls.all()){
+        await control.click({timeout:5000});
+        if(await control.getAttribute('aria-pressed')!=='true')throw Error();
+       }
+      }
+      const metrics=await controls.count();
       if(!result.scheduled||!await box.locator('[data-scheduled=true]').count()||
          (['passport','pvi'].includes(view)&&metrics!==7))throw Error();
       console.info('SCHEDULE_TEST verified',view,address,result.slot,result.count,metrics);
@@ -210,7 +220,7 @@ module.exports.schedule=async function(server,e){
   browser=await require('playwright-core').chromium.launch({executablePath:await chromium.executablePath(),
    args:chromium.args.filter(a=>a!=='--single-process'),env:{HOME:'/tmp',PATH:e.PATH,LD_LIBRARY_PATH:e.LD_LIBRARY_PATH||''}});
 
-  for(const view of resume&&e.SCHEDULE_TEST_SUPPLEMENT==='1'?['pvi','monitor']:['terminal','passport','holders','wallet','risk','liquidity','pvi','monitor']){
+  for(const view of resume&&e.SCHEDULE_TEST_SUPPLEMENT==='dossier'?['passport','pvi']:resume&&e.SCHEDULE_TEST_SUPPLEMENT==='1'?['pvi','monitor']:['terminal','passport','holders','wallet','risk','liquidity','pvi','monitor']){
    if(Date.now()/1000>=Number(e.SCHEDULE_TEST_UNTIL))break;
    const ok=await exercise(browser,'http://127.0.0.1:'+server.address().port,e.RADAR_WEBSITE_TEST_PASSWORD,
     [['solana',mint.address]],false,view,true);
