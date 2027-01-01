@@ -238,6 +238,11 @@ function project(d,q){
      result.history.balanceProgress={changed,reconciled,low,high};
     else result.history.checkHeld=true;
    }
+   if(d.history.transitions!==undefined&&result.history.balanceProgress&&reconciled>0){
+    const t=d.history.transitions,keys=['entered','exited','increased','decreased'];
+    if(keys.every(k=>integer(t?.[k])&&t[k]<=reconciled)&&keys.reduce((sum,k)=>sum+t[k],0)===reconciled)
+     result.history.transitions=Object.fromEntries(keys.map(k=>[k,t[k]]));
+   }
    if(checked!==undefined||held!==undefined){
     if(held===true&&checked===undefined)result.history.checkHeld=true;
     else if(held===undefined&&integer(checked)&&checked<=Math.min(2,2*logs)&&low>0)

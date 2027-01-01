@@ -349,6 +349,11 @@
       else if(batch?.checked)chainInfo.append(node('p','Canonical balance changes reconciled for '+batch.checked+
        ' sampled address'+(batch.checked===1?'':'es')+' · Blocks '+batch.low+'–'+batch.high+' only.'));
       else chainInfo.append(node('p',d.history.checkHeld?'Balance reconciliation held. Transfer logs alone cannot verify balances.':'No reconciled participant balances in this batch.'));
+      const transitions=d.history.transitions;
+      if(transitions)chainInfo.append(node('p','Verified address changes in blocks '+progress.low+'–'+progress.high+
+       ' · Became positive '+transitions.entered+' · Reached zero '+transitions.exited+
+       ' · Remaining positive balances increased '+transitions.increased+' / decreased '+transitions.decreased+
+       ' · Reconciled addresses only. Overall holder growth unavailable.'));
      }else if(d.historyHeld)chainInfo.append(node('p','Historical collection paused. The previous checkpoint is retained.'));
      if(d.transfers){
       const panel=node('details');
