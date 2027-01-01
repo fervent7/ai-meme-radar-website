@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [radar-website-research-test]
   push:
-    branches: [review/verified-research-terminal, frontend-v3-integration, review/public-market-scanner-dec27, review/developer-market-quota-dec27]
+    branches: [review/verified-research-terminal, frontend-v3-integration, review/public-market-scanner-dec27, review/developer-market-quota-dec27, review/explicit-research-submit-dec31]
 
 permissions:
   contents: read
