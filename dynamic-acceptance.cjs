@@ -268,10 +268,15 @@ function recentCandidate(candidates,pairs){
 module.exports.recentCandidate=recentCandidate;
 
 // Two public index reads per bounded batch. No RPC, authentication or evidence writes.
+function discoveryPages(now){
+ const phase=Math.floor(now/900000)%3;
+ return [1+phase,4+phase];
+}
+module.exports.discoveryPages=discoveryPages;
 async function activeMint(request){
  const native='So11111111111111111111111111111111111111112';
  const options=()=>({signal:AbortSignal.timeout(12000),redirect:'error'});
- for(const page of [2,5]){
+ for(const page of discoveryPages(Date.now())){
   const response=await request('https://api-v3.raydium.io/pools/info/list?poolType=standard&poolSortField=volume24h&sortType=desc&pageSize=100&page='+page,options());
   if(!response.ok)return;
   const rows=(await response.json()).data?.data;

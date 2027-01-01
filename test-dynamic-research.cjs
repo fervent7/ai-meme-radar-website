@@ -296,3 +296,10 @@ test('separate fee balances from usable CPMM reserves and avoid classifying a va
  assert.equal(d.events,undefined);
  assert.throws(()=>projectFrame([{...current[0],balance_raw:'1'},current[1]]),/VAULT_BALANCE/);
 });
+test('discovery rotates pool coverage without growing the two-batch budget',()=>{
+ const {discoveryPages}=require('./dynamic-acceptance.cjs');
+ const batches=[0,1,2].map(n=>discoveryPages(n*900000));
+ assert.equal(new Set(batches.flat()).size,6);
+ assert.ok(batches.every(b=>b.length===2));
+ assert.deepEqual(discoveryPages(2700000),batches[0]);
+});
