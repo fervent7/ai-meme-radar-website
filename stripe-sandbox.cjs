@@ -88,12 +88,21 @@ function createSandboxBilling({env,store,resolveUser,clock=()=>Math.floor(Date.n
    const bound=(modern===sub.id||legacy===sub.id)&&(modern==null||modern===sub.id)&&(legacy==null||legacy===sub.id);
    // The previous plan's paid invoice must not unlock an unbilled upgrade.
    // Stripe can include a credit for the prior price and a new-price line.
+   // Real sandbox responses must prove the current invoice item. Legacy
+   // isolated fixtures can omit the collection but cannot bypass a contradiction.
+   const strict=store.scope==='PRIVATE_SANDBOX';
+   if(strict&&(!invoice?.lines||!/^si_[A-Za-z0-9]+$/.test(item.id||'')||
+       !Number.isSafeInteger(item.current_period_start)||invoice.amount_remaining!==0||
+       invoice.currency!==price?.currency))return {plan:'free',until:0};
    if(invoice?.lines!==undefined){
     const lines=invoice.lines;
     const billed=Array.isArray(lines?.data)&&lines.has_more===false&&lines.data.some(line=>{
      const details=line?.parent?.subscription_item_details;
      const id=line?.pricing?.price_details?.price;
      const old=line?.price?.id;
+     if(strict&&((details?.subscription_item??line.subscription_item)!==item.id||
+         line.period?.start<item.current_period_start||line.livemode!==false||
+         line.quantity!==1||line.amount<=0))return false;
      return (id===price?.id||old===price?.id)&&price?.id&&
       (id==null||id===price.id)&&(old==null||old===price.id)&&
       (details?.subscription==null||details.subscription===sub.id)&&
@@ -246,7 +255,7 @@ function createSandboxBilling({env,store,resolveUser,clock=()=>Math.floor(Date.n
    }
    const checkout=url.pathname.endsWith('/checkout');
    const cus=checkout?store.customer(uid):customer(uid);
-   if(['/api/billing/account','/api/billing/invoices'].includes(url.pathname)){
+   if(url.pathname==='/api/billing/invoices'){
     if(req.method!=='GET')return json(405,{status:'METHOD_NOT_ALLOWED'});
     const result=await stripe.invoices.list({customer:cus,limit:10});
     if(store.customer(uid)!==cus||!Array.isArray(result.data)||result.data.length>10||result.data.some(i=>i.livemode!==false||i.customer!==cus))throw Error('TEST_INVOICES_REQUIRED');

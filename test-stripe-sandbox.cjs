@@ -566,3 +566,18 @@ test('expanded sandbox invoice must cover the active item and interval after a c
   assert.equal(f.store.access('alice',now+i),i===5?'pro':'free');
  }
 });
+test('private sandbox refuses unsupported paid labels and restores from item-bound invoices',async t=>{
+ const f=await fixture(t),now=f.state.now,sub=f.state.sub,item=sub.items.data[0];
+ Object.assign(item,{id:'si_current',current_period_start:now-10});
+ Object.assign(sub.latest_invoice,{amount_remaining:0,currency:item.price.currency});
+ const line={amount:1999,quantity:1,livemode:false,currency:item.price.currency,
+   subscription_item:item.id,period:{start:now-10,end:item.current_period_end},price:{id:item.price.id}};
+ for(const [i,change] of [null,{amount:0},{subscription_item:'si_previous'},{quantity:2},{livemode:true},{},null].entries()){
+  f.store.scope='PRIVATE_SANDBOX';
+  if(change)sub.latest_invoice.lines={data:[{...line,...change}],has_more:false};
+  else delete sub.latest_invoice.lines;
+  assert.equal((await f.event('evt_private'+i,'customer.subscription.updated',now+i)).status,200);
+  f.restart();
+  assert.equal(f.store.access('alice',now+i),i===5?'pro':'free');
+ }
+});
