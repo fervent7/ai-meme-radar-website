@@ -1,0 +1,16 @@
+{
+  "recorded_at_utc": "2026-11-29T07:21:29.036791+00:00",
+  "source": "DexScreener public search API",
+  "target_chain": "bsc",
+  "physical_http_attempts": 1,
+  "fresh_chain_verification": false,
+  "holder_verification": false,
+  "security_clearance": false,
+  "transaction_authorized": false,
+  "status": "HTTP_UNAVAILABLE",
+  "http_status": 403,
+  "elapsed_seconds": 6.253543,
+  "asset_address": "0x539ae81a166e5e80aed211731563e549c411b140",
+  "original_capture_metadata_sha256": "37029cdc25bb3d9ac254a40db66bccb5f9a2f5460fabe8b3a4656fff00ff4d46",
+  "metadata_normalization": "Public asset identifier label clarified; source result and original timestamp unchanged."
+}

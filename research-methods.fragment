@@ -1,0 +1,19 @@
+<article class="page-intro research-methods">
+<h1>How to read token ownership and liquidity evidence</h1>
+<p>AI Meme Radar is an independent multichain blockchain intelligence project. This guide describes the research methods behind our work. The public preview includes a <a href="research.html">holder comparison worksheet</a>. Hosted analysis, continuous monitoring and research alerts remain in development.</p>
+<h2 id="wallet-dna">What can Wallet DNA establish?</h2>
+<p>A finalized transfer connects two token accounts. To identify the owners, check the account authority at the transfer slot. A transfer between accounts of the same owner can be a balance rearrangement. A transfer between different owners can also involve a custodian or liquidity vault. Neither proves that two addresses belong to the same person.</p>
+<h2 id="holder-growth">How is verified holder growth calculated?</h2>
+<p>Group token accounts by owner at each finalized slot. Sum their balances and count owners with a positive total once. Compare complete snapshots of the same mint, chain and counting method. Record the source, original UTC times and slots. An incomplete page leaves the count unknown.</p>
+<p>For example, a change from 67 owners to 66 gives a net change of −1. Divide −1 by 67 and multiply by 100 to get −1.49%. A zero baseline leaves percentage growth undefined. The worksheet cannot independently verify its inputs.</p>
+<h2 id="concentration">Which supply belongs in the denominator?</h2>
+<p>Raw top-ten concentration divides the ten largest owner balances by total mint supply. Keep unknown owners in view. For a separate non-pool measure, subtract only balances tied to verified pool vaults from the denominator and exclude those vaults from the numerator. State whether the remaining owners have been classified.</p>
+<p>In an illustrative supply of 1,000 tokens, a verified pool holds 900 and a wallet holds 40. The wallet owns 4% of total supply and 40% of non-pool supply. Both figures describe the same balance.</p>
+<h2 id="liquidity">What distinguishes a withdrawal from a swap?</h2>
+<p>Verify the pool program, authority, vaults and token mints at the same slot. A gross vault balance can include fees. For supported Raydium pools, check movements in both vaults and the matching LP token mint or burn before classifying a deposit or withdrawal. A price change can move a USD estimate without a withdrawal. Missing market listings leave USD liquidity unknown.</p>
+<h2 id="activity">When do wallet movements suggest coordination?</h2>
+<p>Trace transfers from distinct owners into a receiving address, then look for a later verified sale from that address. Check the signature, time order, amount and destination vault. Repeated activity can warrant investigation. Shared routers, exchanges and scheduled distributions can create similar patterns. Leave control and intent unresolved without corroborating evidence.</p>
+<h2 id="risk">What should a token-risk report disclose?</h2>
+<p>Record the chain, mint or contract, exact pool, finalized height, evidence source and gaps. Separate mint and freeze permissions from liquidity depth. A transaction count cannot identify unique buyers. Compare complete consecutive windows before reporting buyer growth. Show historical findings with their original timestamps and withhold current conclusions when coverage expires.</p>
+<p><a href="developers.html">Inspect the local comparison schema</a> · <a href="community.html#support">Send a research question</a></p>
+</article>

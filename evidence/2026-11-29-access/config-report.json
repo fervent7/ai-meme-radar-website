@@ -1,0 +1,10 @@
+{
+  "recorded_at_utc": "2026-11-29T11:21:39.170389+00:00",
+  "service": "ai-meme-radar-website-test",
+  "path": "/config.js",
+  "method": "GET",
+  "status": 200,
+  "content_type": "application/javascript",
+  "body_bytes": 271,
+  "elapsed_seconds": 4.875
+}

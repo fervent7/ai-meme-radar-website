@@ -1,0 +1,10 @@
+{
+  "recorded_at_utc": "2026-11-29T11:21:32.952212+00:00",
+  "service": "ai-meme-radar-website-test",
+  "path": "/",
+  "method": "GET",
+  "status": 200,
+  "content_type": "text/html; charset=utf-8",
+  "body_bytes": 15552,
+  "elapsed_seconds": 6.218
+}
