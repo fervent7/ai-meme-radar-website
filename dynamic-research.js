@@ -205,6 +205,12 @@
       details.append(node('p',label+' · '+x.previous+' → '+x.current+' distinct addresses · Growth '+(x.growth_pct===null?'undefined':x.growth_pct.toFixed(2)+'%')+
        ' · Returning '+x.returning+' · New to interval '+x.new_to_window+' · Repeat '+x.repeated+' · Transactions '+x.transactions));
      }
+     if(w.participants?.length===2){
+      const [prior,current]=w.participants;
+      details.append(node('p','Distinct trading addresses · '+prior.distinct+' → '+current.distinct+
+       ' · Latest interval · Buy only '+current.buy_only+' · Sell only '+current.sell_only+
+       ' · Both sides '+current.both+' (counted once)'));
+     }
      const ratio=n=>Number.isFinite(n)?n.toFixed(2)+' : 1':'undefined (no sells)';
      details.append(node('p','Latest five minutes · Unique buyer / seller wallets '+ratio(w.walletRatio)+
       ' · Buy / sell swaps '+ratio(w.swapRatio)));

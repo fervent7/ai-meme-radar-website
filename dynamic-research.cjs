@@ -368,7 +368,18 @@ function traderWindow(w,slot,observed,signature){
   seen.add(f.signature);
   if(at>=start&&at<end)claims.push({signature:f.signature,slot:f.slot,time:f.chain_time_utc,amounts});
  }
- return {start:w.start,end:w.end,buyers,sellers,proof,claims,
+ const participants=[start,start+300000].map(left=>{
+  const active=new Map();
+  for(const t of proof){
+   const at=Date.parse(t.chain_time_utc);
+   if(at>=left&&at<left+300000)active.set(t.owner,(active.get(t.owner)||0)|(t.direction==='BUY'?1:2));
+  }
+  const count=mask=>[...active.values()].filter(x=>x===mask).length;
+  return {distinct:active.size,both:count(3),buy_only:count(1),sell_only:count(2)};
+ });
+ if(w.participants!==undefined&&(!Array.isArray(w.participants)||w.participants.length!==2||
+    participants.some((v,i)=>Object.keys(v).some(k=>v[k]!==w.participants[i]?.[k]))))throw Error('WINDOW_PARTICIPANTS');
+ return {start:w.start,end:w.end,buyers,sellers,proof,claims,participants,
   walletRatio:sellers.current?buyers.current/sellers.current:null,
   swapRatio:sellers.transactions?buyers.transactions/sellers.transactions:null};
 }

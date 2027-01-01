@@ -171,6 +171,8 @@ test('closed window verifies returning and repeat addresses at the half-open bou
  for(const bad of [[lp,lp],[{...lp,observed:w.end}],[{...lp,signature:attribution[0].signature}],[{...lp,kind:'DEPOSIT'}]])assert.throws(()=>merge(bad));
  const both=project({...row,trader_window:{...w,attribution:[...attribution,sell],
   sellers:{...zero,current:1,transactions:1,new_to_window:1,delta:1}}},activity).window;
+ assert.deepEqual(both.participants,[{distinct:1,both:0,buy_only:1,sell_only:0},{distinct:1,both:1,buy_only:0,sell_only:0}]);
+ assert.throws(()=>project({...row,trader_window:{...w,participants:both.participants}},activity),/WINDOW_PARTICIPANTS/);
  assert.equal(both.walletRatio,1);
  assert.equal(both.swapRatio,2);
  const expanded=Array.from({length:64},(_,i)=>({...attribution[2],
