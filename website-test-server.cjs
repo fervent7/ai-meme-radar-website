@@ -89,7 +89,7 @@ const TEST_HEADERS = {
   'Referrer-Policy': 'no-referrer'
 };
 
-function testServer({ password, radarKey, request, revision, billing=null, historyCacheMs=3000, dynamic=false, publicMarketGateway=null }) {
+function testServer({ password, radarKey, request, revision, access=null, billing=null, historyCacheMs=3000, dynamic=false, publicMarketGateway=null }) {
   if (!password || !radarKey || password === radarKey) throw Error('Set distinct website and Radar test credentials');
   const loadSnapshot = createSnapshotLoader({ request });
   const supplement=dynamic&&process.env.RENDER_SERVICE_NAME==='ai-meme-radar-research-gateway-test'
@@ -126,7 +126,10 @@ function testServer({ password, radarKey, request, revision, billing=null, histo
     if(url.pathname==='/robots.txt' && ['GET','HEAD'].includes(req.method))return send(200,'text/plain; charset=utf-8',require('./discovery.cjs').deny);
     if(url.pathname==='/api/billing/stripe-webhook')return billing?billing.handle(req,res,url,json):json(503,{status:'SANDBOX_DISABLED',access_granted:false});
     if (url.pathname === '/healthz' && ['GET', 'HEAD'].includes(req.method)) return json(200, { status: 'OK', revision: commit });
-    if (!timingSafeEqual(expected, digest(req.headers.authorization || ''))) {
+    const basic=timingSafeEqual(expected,digest(req.headers.authorization||''));
+    const assertion=req.headers['cf-access-jwt-assertion'];
+    delete req.headers['cf-access-jwt-assertion'];
+    if (!basic&&!(dynamic&&access?.(req.method,url.pathname,assertion))) {
       return send(401, 'text/plain', 'Sign in to the website test environment.', {
         'WWW-Authenticate': 'Basic realm="AI Meme Radar website test", charset="UTF-8"'
       });
@@ -243,8 +246,11 @@ if (require.main === module) {
   let billing=null;
   try{billing=require('./sandbox-account.cjs').sandboxAdapter(process.env);}
   catch{console.warn('Sandbox billing held. Check isolated identity, storage and test configuration.');}
+  let access=null;
+  try{access=require('./review-access.cjs').reviewerAccess(process.env);}
+  catch{console.warn('Reviewer Access configuration held');}
   const server = testServer({
-    billing,
+    billing,access,
     dynamic:process.env.RADAR_DYNAMIC_RESEARCH==='1'&&process.env.RENDER_SERVICE_NAME==='ai-meme-radar-research-gateway-test',
     publicMarketGateway,
     password: process.env.RADAR_WEBSITE_TEST_PASSWORD,
