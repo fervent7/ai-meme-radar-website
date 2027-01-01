@@ -1,0 +1,33 @@
+name: Public beacon presence and aggregate ingestion
+on:
+  push:
+    branches: [feat/indexnow-verified]
+    paths: [.github/workflows/public-analytics-audit.yml]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 307cb998e7ca4255ab9c1c4bed205df6b2c11736
+          persist-credentials: false
+      - run: |
+          python release/build.py
+          PYTHONPATH=release python - <<'PY'
+          import re
+          from check import origin,read,Path
+          from collections import Counter
+          counts=Counter()
+          for path in ['']+['pages/'+p.stem for p in Path('public-v4/pages').glob('*.html')]:
+              code,body,_=read(origin+'/'+path)
+              assert code==200
+              scripts=re.findall(rb'<script\b[^>]*static\.cloudflareinsights\.com/beacon\.min\.js[^>]*>',body,re.I)
+              counts[len(scripts)]+=1
+          print('::notice::Public pages by number of beacon tags',dict(counts))
+          PY
+      - run: python release/metrics.py
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
