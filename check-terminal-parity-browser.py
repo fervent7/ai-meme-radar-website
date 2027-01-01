@@ -73,8 +73,11 @@ try:
    expect(comparison.locator('.liquidity-comparison-result')).to_contain_text('Net reported change -100 USD')
    comparison.get_by_label('Baseline liquidity observation',exact=True).focus();expect(comparison.get_by_label('Baseline liquidity observation',exact=True)).to_be_focused()
    if width<=600:
-    baseline=comparison.get_by_label('Baseline liquidity observation',exact=True).bounding_box()
-    endpoint=comparison.get_by_label('Comparison liquidity observation',exact=True).bounding_box()
+    # Keyboard focus can scroll between two browser round trips. Capture both
+    # viewport-relative rectangles in the same animation frame.
+    controls=[comparison.get_by_label(label+' liquidity observation',exact=True).element_handle()
+              for label in ('Baseline','Comparison')]
+    baseline,endpoint=page.evaluate('els=>els.map(el=>el.getBoundingClientRect().toJSON())',controls)
     assert baseline['y']+baseline['height']<=endpoint['y'],'Mobile time selectors must stack'
     assert baseline['width']>=comparison.bounding_box()['width']*.75,'Mobile time selector must use available width'
    assert len(requests)==before,requests[before:]
