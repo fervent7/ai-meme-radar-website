@@ -32,14 +32,14 @@ async function exercise(browser,origin,password,inputs,follow=false,view="termin
    let stage='open';
    const page=await ctx.newPage();
    try{
-    await page.goto(origin+(staging?'/staging/':'/frontend-v4-review/pages/'+view+'.html'));
+    await page.goto(origin+(staging==='platform'?'/platform/':staging?'/staging/':'/frontend-v4-review/pages/'+view+'.html'));
     stage='address';
     const requests=[];
     page.on('response',r=>{if(r.url()===origin+'/api/radar/intelligence'&&r.status()!==401)requests.push(r);});
     await page.locator('#address').fill(address);
     if(staging){
      if(!await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))throw Error();
-     await page.locator('#open-intelligence').click();
+     await page.locator(staging==='platform'?'#scan button':'#open-intelligence').click();
      await page.waitForURL(origin+'/frontend-v4-review/pages/terminal.html');
      if(await page.locator('#address').inputValue()!==address)throw Error();
      console.info('STAGING_TEST handoff',chain,width);
@@ -51,7 +51,7 @@ async function exercise(browser,origin,password,inputs,follow=false,view="termin
      await page.locator('#dynamicResearch select').selectOption(chain);
      await page.waitForSelector('#dynamicResearch [data-state]',{timeout:scheduled?180000:85000});
     }
-    const success=requests.filter(r=>r.ok()&&r.request().postDataJSON().phase!=='latest_activity').at(-1);
+    const success=requests.filter(r=>r.ok()&&!['latest_activity','activity'].includes(r.request().postDataJSON().phase)).at(-1);
     const result=await success.json();
     if(!scheduled)console.info('SUBMIT_TEST mobile',view,chain,result.status,result.pool||'-',requests.length,result.scheduled);
     if(result.chain!==chain||!M.same(chain,address,result.address))throw Error();
@@ -223,6 +223,18 @@ module.exports.schedule=async function(server,e){
   browser=await require('playwright-core').chromium.launch({executablePath:await chromium.executablePath(),
    args:chromium.args.filter(a=>a!=='--single-process'),env:{HOME:'/tmp',PATH:e.PATH,LD_LIBRARY_PATH:e.LD_LIBRARY_PATH||''}});
 
+  if(!resume&&e.SCHEDULE_TEST_SUPPLEMENT==='closed-window'){
+   const accepted=await exercise(browser,'http://127.0.0.1:'+server.address().port,e.RADAR_WEBSITE_TEST_PASSWORD,
+       [['solana',mint.address]],false,'terminal',true,false,'platform');
+   if(!accepted)return;
+   await browser.close();browser=null;
+   console.info('SCHEDULE_TEST unattended observation started');
+   // No client polling or admission during the bounded collection window.
+   if(Number(e.SCHEDULE_TEST_UNTIL)-Date.now()/1000<1100)return;
+   await new Promise(resolve=>setTimeout(resolve,980000));
+   if(Date.now()/1000<Number(e.SCHEDULE_TEST_UNTIL))await verifyStored(server,e,mint.address);
+   return;
+  }
   for(const view of resume&&e.SCHEDULE_TEST_SUPPLEMENT==='dossier'?['passport','pvi']:resume&&e.SCHEDULE_TEST_SUPPLEMENT==='1'?['pvi','monitor']:['terminal','passport','holders','wallet','risk','liquidity','pvi','monitor']){
    if(Date.now()/1000>=Number(e.SCHEDULE_TEST_UNTIL))break;
    const ok=await exercise(browser,'http://127.0.0.1:'+server.address().port,e.RADAR_WEBSITE_TEST_PASSWORD,
