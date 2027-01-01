@@ -17,6 +17,8 @@ try:
    context.route('**/*',route);page=context.new_page();page.on('request',lambda r:requests.append(r.url))
    page.goto(origin+'/roadmap.html');page.get_by_role('link',name='Inspect independent chain and optional token requirements',exact=True).click()
    expect(page.locator('h1')).to_have_text('Multichain Trading & Token Utility')
+   # Chromium can request the linked brand icon after the heading renders.
+   page.wait_for_load_state("networkidle")
    before=len(requests)
    for chain in ('solana','ethereum','base','bsc'):
     page.get_by_label('Independent execution network',exact=True).select_option(chain)
