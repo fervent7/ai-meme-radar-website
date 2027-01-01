@@ -1,0 +1,26 @@
+name: Read the IndexNow response without sending more URLs
+on:
+  push:
+    branches: [feat/indexnow-verified]
+    paths: [.github/workflows/indexnow-receipt.yml]
+permissions:
+  actions: read
+jobs:
+  receipt:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Extract only the numeric response and verified count from the original job
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/fervent7/ai-meme-radar-website/actions/jobs/164479609013/logs > "$RUNNER_TEMP/receipt.log"
+          python - <<'PY'
+          import json,os,pathlib
+          lines=pathlib.Path(os.environ['RUNNER_TEMP'],'receipt.log').read_text(encoding='utf-8-sig').splitlines()
+          rows=[json.loads(line[line.index('{"http_status"'):]) for line in lines if '{"http_status"' in line]
+          assert len(rows)==1
+          r=rows[0]
+          assert r['host']=='www.aimemeradar.com' and r['submitted_url_count']==12 and r['http_status'] in (200,202)
+          print('::notice::IndexNow HTTP',r['http_status'],'for 12 canonical public URLs')
+          PY
