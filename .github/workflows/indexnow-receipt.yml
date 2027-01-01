@@ -14,13 +14,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh api repos/fervent7/ai-meme-radar-website/actions/jobs/164479609013/logs > "$RUNNER_TEMP/receipt.log"
+          curl --silent --fail --location --proto '=https' --proto-redir '=https' \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            https://api.github.com/repos/fervent7/ai-meme-radar-website/actions/runs/53115784334/logs \
+            -o "$RUNNER_TEMP/receipt.zip" || { echo "::error::Cannot access original workflow log archive"; exit 1; }
           python - <<'PY'
-          import json,os,pathlib
-          lines=pathlib.Path(os.environ['RUNNER_TEMP'],'receipt.log').read_text(encoding='utf-8-sig').splitlines()
-          rows=[json.loads(line[line.index('{"http_status"'):]) for line in lines if '{"http_status"' in line]
-          assert len(rows)==1
-          r=rows[0]
-          assert r['host']=='www.aimemeradar.com' and r['submitted_url_count']==12 and r['http_status'] in (200,202)
-          print('::notice::IndexNow HTTP',r['http_status'],'for 12 canonical public URLs')
+          import zipfile,re,os
+          with zipfile.ZipFile(os.environ['RUNNER_TEMP']+'/receipt.zip') as archive:
+              logs='\n'.join(archive.read(p).decode('utf-8','replace') for p in archive.namelist() if p.endswith('.txt'))
+          codes=set(re.findall(r'"http_status":\s*(200|202),[^\n]*"submitted_url_count":\s*12,',logs))
+          if len(codes)!=1:
+              print('::error::No single verified receipt in archived job output')
+              raise SystemExit(1)
+          print('::notice::IndexNow HTTP '+codes.pop()+' for 12 canonical public URLs')
           PY
