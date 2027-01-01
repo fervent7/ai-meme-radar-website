@@ -18,6 +18,7 @@ function projectSnapshot(data,now=Date.now()){
  base.scan_completed_at_utc=stamp;base.scan_age_seconds=age;
  if(data.status!=='READY'||data.stale||age>ttl){base.status=data.status==='DEGRADED'?'DEGRADED':'STALE';return base;}
  const safeText=value=>typeof value==='string'&&/^[\p{L}\p{N} ._$+\-]{1,64}$/u.test(value)?value:'Unknown';
+ base.expires_at_utc=new Date(time+ttl*1000).toISOString();
  for(const row of data.tokens.slice(0,100)){
   if(!row||!CHAINS.has(row.chain)||!validAddress(row.chain,row.address))continue;
   // Token metadata alone does not establish a fresh token observation.
@@ -64,3 +65,57 @@ function createSnapshotLoader({request=fetch,clock=Date.now}={}){
  };
 }
 module.exports={UPSTREAM,projectSnapshot,createSnapshotLoader};
+
+// Authenticated TEST terminal only. Profiles are discovery leads, never trade or risk evidence.
+function profileFallback({request=fetch,clock=Date.now}={}){
+ let next=0,pending=null,cache=null;
+ return async function supplement(snapshot){
+  if(snapshot.status!=='EMPTY')return snapshot;
+  const now=clock();
+  if(pending)return pending;
+  if(now<next)return cache&&now>=cache.at&&now<cache.at+120000?cache.data:snapshot;
+  next=now+120000;cache=null;
+  pending=(async()=>{
+   try{
+    const r=await request('https://api.dexscreener.com/token-profiles/latest/v1',{
+     redirect:'error',headers:{Accept:'application/json'},signal:AbortSignal.timeout(4500)});
+    if(!r.ok){
+     const retry=r.headers.get('Retry-After');
+     if(r.status===429||retry){
+      const seconds=Number(retry);
+      const resume=seconds>0?clock()+seconds*1000:Date.parse(retry);
+      next=Math.max(next,Number.isFinite(resume)?resume:clock()+300000);
+     }
+     await r.body?.cancel();return snapshot;
+    }
+    const chunks=[];let size=0;
+    for await(const part of r.body){
+     size+=part.length;
+     if(size>256000)return snapshot;
+     chunks.push(part);
+    }
+    const rows=JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    if(!Array.isArray(rows)||rows.length>200)return snapshot;
+    const tokens=[],seen=new Set();
+    for(const row of rows){
+     const chain=row?.chainId,address=row?.tokenAddress;
+     if(!CHAINS.has(chain)||!validAddress(chain,address))continue;
+     const key=chain+':'+(chain==='solana'?address:address.toLowerCase());
+     if(seen.has(key))continue;
+     seen.add(key);
+     tokens.push({chain,address,symbol:'Profile',name:'Unverified profile'});
+     if(tokens.length>=30)break;
+    }
+    if(!tokens.length)return snapshot;
+    const at=clock();
+    const data=projectSnapshot({status:'READY',tokens,scan_completed_at_utc:new Date(at).toISOString(),
+     stale:false,stale_after_seconds:120},at);
+    data.source='DEXSCREENER_PROFILE_METADATA_ONLY';
+    cache={data,at};next=at+120000;
+    return data;
+   }catch{return snapshot}
+  })();
+  try{return await pending}finally{pending=null}
+ };
+}
+module.exports.profileFallback=profileFallback;

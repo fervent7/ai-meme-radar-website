@@ -66,7 +66,9 @@ const RELEASE_FILES = [
   '/cached-history.js', '/saved-history-search.js', '/wallet-network.js'
 ];
 
+const REVIEW_ENTRY=new Set(['index.html','nav.js','styles.css','entry.js','forensics.svg','inter.woff2','jetbrains-mono.woff2']);
 const TYPES = {
+  woff2:'font/woff2',
   html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8',
   json: 'application/json; charset=utf-8', js: 'application/javascript; charset=utf-8', webmanifest: 'application/manifest+json',
   txt: 'text/plain; charset=utf-8', webp: 'image/webp', png: 'image/png', svg: 'image/svg+xml'
@@ -90,6 +92,8 @@ const TEST_HEADERS = {
 function testServer({ password, radarKey, request, revision, billing=null, historyCacheMs=3000, dynamic=false, publicMarketGateway=null }) {
   if (!password || !radarKey || password === radarKey) throw Error('Set distinct website and Radar test credentials');
   const loadSnapshot = createSnapshotLoader({ request });
+  const supplement=dynamic&&process.env.RENDER_SERVICE_NAME==='ai-meme-radar-research-gateway-test'
+    ?require('./radar-snapshot.cjs').profileFallback({request}):null;
   const intelligence=dynamic?require('./dynamic-research.cjs').createDynamic(radarKey,request):null;
   const scanToken = createTokenScan({key:radarKey,request});
   const developerMarket=createDeveloperMarket({billing,gateway:publicMarketGateway});
@@ -129,6 +133,14 @@ function testServer({ password, radarKey, request, revision, billing=null, histo
     }
 
     try {
+      if(dynamic&&url.pathname.startsWith('/platform/')){
+        if(!['GET','HEAD'].includes(req.method))return json(405,{status:'METHOD_NOT_ALLOWED'});
+        const file=url.pathname.slice('/platform/'.length)||'index.html';
+        if(!REVIEW_ENTRY.has(file))return json(404,{status:'NOT_FOUND'});
+        return send(200,TYPES[file.split('.').pop()],await readFile(join(__dirname,'reviewer-v4',file)),{
+          'Content-Security-Policy':"default-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'"
+        });
+      }
       if(dynamic&&url.pathname.startsWith('/staging/')){
         if(!['GET','HEAD'].includes(req.method))return json(405,{status:'METHOD_NOT_ALLOWED'});
         const file=url.pathname.slice('/staging/'.length)||'index.html';
@@ -163,7 +175,8 @@ function testServer({ password, radarKey, request, revision, billing=null, histo
       if (url.pathname === '/api/radar/snapshot') {
         if (req.method !== 'GET') return json(405, { status: 'METHOD_NOT_ALLOWED' });
         if (url.search) return json(400, { status: 'INVALID_TARGET' });
-        const snapshot = await loadSnapshot(radarKey);
+        const cached = await loadSnapshot(radarKey);
+        const snapshot = supplement ? await supplement(cached) : cached;
         const code = {READY:200, STALE:200, EMPTY:200, DEGRADED:200, RETRY_LATER:429, BACKEND_TIMEOUT:504}[snapshot.status] ?? 503;
         return json(code, {...snapshot,gateway_revision:commit}, code === 429 ? {'Retry-After':String(snapshot.retry_after_seconds)} : undefined);
       }
@@ -199,6 +212,8 @@ function testServer({ password, radarKey, request, revision, billing=null, histo
       const file = ASSETS.get(url.pathname);
       if (!file) return json(404, { status: 'NOT_FOUND' });
       let body = await readFile(join(__dirname, file));
+      if(dynamic&&file.startsWith('frontend-v4-review/')&&file.endsWith('.html'))
+        body=body.toString().replaceAll('href="../index.html"','href="/platform/"');
       if(dynamic&&/^frontend-v4-review\/pages\/(terminal|wallet|holders|liquidity|risk|passport|pvi|monitor)\.html$/.test(file))
         body=body.toString().replace('</body>','<script defer src="/dynamic-research.js"></script></body>');
       if (file === 'config.js') {

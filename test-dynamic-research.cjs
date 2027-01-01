@@ -154,6 +154,12 @@ test('closed window verifies returning and repeat addresses at the half-open bou
  const row={...body,status:'SAMPLED',pool:'G1aTxqFyW17qnet9J4THEuziimELEvPgnibNurHd9PJo',
   coverage:{matched:0,unresolved:0,sampled_buying_owners:0,sampled_selling_owners:0,complete:false,buyer_growth_verified:false,anchor_slot:15},
   links:[],events:[],trades:[],trader_window:w};
+ const fee={signature:'h'.repeat(88),slot:13,chain_time_utc:attribution[2].chain_time_utc,amounts_raw:{[owner]:'11785519'}};
+ const checkFees=fee_claims=>project({...row,trader_window:{...w,fee_claims}},activity).window;
+ assert.deepEqual(checkFees([fee]).buyers,w.buyers);
+ assert.equal(checkFees([fee]).claims.length,1);
+ for(const invalid of [[fee,fee],[{...fee,slot:16}],[{...fee,signature:attribution[0].signature}],[{...fee,amounts_raw:{[owner]:'0'}}]])
+  assert.throws(()=>checkFees(invalid),/WINDOW_FEE/);
  assert.deepEqual(project(row,activity).window.buyers,w.buyers);
  assert.equal(project(row,activity).window.walletRatio,null);
  const sell={...attribution[2],signature:'d'.repeat(88),direction:'SELL',slot:13};

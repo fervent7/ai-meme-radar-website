@@ -130,7 +130,7 @@ function project(d,q){
   if(result.window&&d.trader_window.liquidity!==undefined){
    const w=d.trader_window,lp=w.liquidity;
    if(!Array.isArray(lp)||lp.length+w.attribution.length>64)throw Error('WINDOW_EVENTS');
-   const swaps=new Set(w.attribution.map(t=>t.signature));
+   const swaps=new Set([...w.attribution,...(w.fee_claims||[])].map(t=>t.signature));
    if(events.some(e=>swaps.has(e.signature)))throw Error('EVENT_SWAP');
    const known=new Map(events.map(e=>[e.signature,e]));
    const included=new Set();
@@ -355,7 +355,20 @@ function traderWindow(w,slot,observed,signature){
   return out;
  }
  const buyers=side('BUY',w.buyers),sellers=side('SELL',w.sellers);
- return {start:w.start,end:w.end,buyers,sellers,proof,
+ const fees=w.fee_claims===undefined?[]:w.fee_claims;
+ if(!Array.isArray(fees)||fees.length+rows.length+(w.liquidity?.length||0)>64)throw Error('WINDOW_FEES');
+ const claims=[];
+ for(const f of fees){
+  const at=Date.parse(f.chain_time_utc);
+  const amounts=Object.entries(f.amounts_raw||{});
+  if(!signature(f.signature)||seen.has(f.signature)||!integer(f.slot)||f.slot<=w.opening_slot||f.slot>slot||
+     !Number.isFinite(at)||!/(Z|\+00:00)$/.test(f.chain_time_utc)||at>Date.parse(observed)||
+     !amounts.length||amounts.length>2||amounts.some(([address,v])=>!ownerAddress(address)||!raw(v)||BigInt(v)===0n))
+   throw Error('WINDOW_FEE');
+  seen.add(f.signature);
+  if(at>=start&&at<end)claims.push({signature:f.signature,slot:f.slot,time:f.chain_time_utc,amounts});
+ }
+ return {start:w.start,end:w.end,buyers,sellers,proof,claims,
   walletRatio:sellers.current?buyers.current/sellers.current:null,
   swapRatio:sellers.transactions?buyers.transactions/sellers.transactions:null};
 }

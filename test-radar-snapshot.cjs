@@ -28,3 +28,25 @@ test('malformed, oversized and transport failures never expose source content or
  }
  const load=createSnapshotLoader({request:async()=>{throw Error('private URL credential');}});const out=await load('fixture-only');assert.ok(!JSON.stringify(out).includes('private'));
 });
+test('profile supplement runs only on EMPTY, coalesces, drops provider fields, never sends engine credentials',async()=>{
+ const {profileFallback}=require('./radar-snapshot.cjs');
+ let calls=0,time=now;
+ const empty={status:'EMPTY',tokens:[]};
+ const supplement=profileFallback({clock:()=>time,request:async(url,options)=>{
+  calls++;
+  assert.equal(url,'https://api.dexscreener.com/token-profiles/latest/v1');
+  assert.deepEqual(options.headers,{Accept:'application/json'});
+  assert.equal(options.redirect,'error');
+  const profile={chainId:'base',tokenAddress:'0x'+'b'.repeat(40),description:'unsafe',liquidity_usd:500};
+  if(calls===2)return new Response('',{status:429,headers:{'Retry-After':'600'}});
+  return Response.json([profile,profile,{...profile,chainId:'unsupported'}]);
+ }});
+ for(const status of ['READY','STALE','UNAVAILABLE','DEGRADED','RETRY_LATER'])assert.equal((await supplement({status})).status,status);
+ assert.equal(calls,0);
+ const [a,b]=await Promise.all([supplement(empty),supplement(empty)]);
+ assert.equal(calls,1);assert.deepEqual(a,b);assert.equal(a.tokens.length,1);
+ assert.equal(a.tokens[0].liquidity_usd,null);assert.equal(a.tokens[0].safety_status,'UNVERIFIED');
+ assert.equal(a.source,'DEXSCREENER_PROFILE_METADATA_ONLY');assert.ok(!JSON.stringify(a).includes('unsafe'));
+ time+=120001;assert.equal(await supplement(empty),empty);
+ time+=300000;assert.equal(await supplement(empty),empty);assert.equal(calls,2);
+});
