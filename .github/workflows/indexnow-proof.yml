@@ -1,0 +1,25 @@
+name: Verify public IndexNow ownership and notify canonical pages
+on:
+  push:
+    branches: [feat/indexnow-verified]
+    paths: [.github/workflows/indexnow-proof.yml]
+permissions:
+  contents: read
+concurrency: scanner-cloudflare-staging
+jobs:
+  verify:
+    if: github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 307cb998e7ca4255ab9c1c4bed205df6b2c11736
+          persist-credentials: false
+      - run: |
+          python release/build.py
+          python release/check.py
+          python -m unittest discover -s release -p 'test_indexnow_submit.py'
+      - run: python release/indexnow_edge.py
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
