@@ -296,7 +296,7 @@
     // Only re-read its journal. A real admission denial must never start another job.
     if(active()&&response.ok&&d.cached===true&&d.status==='RETRY_LATER'&&
        d.chain===chain&&M.same(chain,d.address,address)){
-     chainInfo.textContent='Acquisition deferred · Checking saved results…';
+     chainInfo.textContent='Acquisition pending · Checking job results…';
      for(const wait of [3000,9000]){
       await new Promise(resolve=>setTimeout(resolve,wait));
       if(!active()||signal.aborted)return;
@@ -305,7 +305,7 @@
        headers:{'X-Radar-Research':'1','Content-Type':'application/json'},
        body:JSON.stringify({chain,address,phase:'latest'})});
       d=await response.json();
-      if(!response.ok||d.chain!==chain||!M.same(chain,d.address,address)||d.status!=='UNAVAILABLE')break;
+      if(!response.ok||d.chain!==chain||!M.same(chain,d.address,address)||(d.status!=='UNAVAILABLE'&&!(d.status==='RETRY_LATER'&&d.cached===true)))break;
      }
     }
     if(!active())return;
@@ -515,11 +515,11 @@
   }catch{ /* Storage disabled. Manual submissions remain available. */ }
  });
  function reset(){context=null;cancel();paused=false;round=0;choose.value='';delete chainInfo.dataset.state;}
- field.addEventListener('input',()=>{reset();later(()=>start(),700);});
+ field.addEventListener('input',reset);
  choose.onchange=()=>{if(choose.value)start(true);};
  form.addEventListener('submit',event=>{
   if(event.submitter===saved){
-   clearTimeout(timer);
+   cancel();
    if(!legacy&&root.RadarSavedLookup){
     event.preventDefault();
     root.RadarSavedLookup(field.value.trim(),D.ownerAddress(field.value.trim())?'solana':choose.value);
