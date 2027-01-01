@@ -307,3 +307,15 @@ test('discovery rotates pool coverage without growing the two-batch budget',()=>
  assert.ok(batches.every(b=>b.length===2));
  assert.deepEqual(discoveryPages(2700000),batches[0]);
 });
+test('hosted V4 EVM selections require absent saved evidence per chain and stop at throttling',async()=>{
+ const {evmCandidates}=require('./dynamic-acceptance.cjs');
+ const pool='0x'+'9'.repeat(40);
+ const fresh='0x'+'2'.repeat(40);
+ const pairs=['ethereum','base','bsc'].flatMap(chainId=>[1,2].map(n=>({chainId,pairAddress:pool,
+  baseToken:{address:'0x'+String(n).repeat(40)},txns:{h24:{buys:1,sells:1}},liquidity:{usd:20000}})));
+ let calls=0;
+ const read=async(chain,address)=>({chain,address,status:address===fresh?'UNAVAILABLE':'CONTRACT'});
+ assert.deepEqual(await evmCandidates(async()=>++calls===2?new Response(null,{status:429}):Response.json({pairs}),read),[['ethereum',fresh]]);
+ assert.equal(calls,2);
+ assert.deepEqual(await evmCandidates(async()=>Response.json({pairs}),async()=>null),[]);
+});

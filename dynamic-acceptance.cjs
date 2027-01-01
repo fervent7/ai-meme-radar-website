@@ -152,13 +152,47 @@ async function exercise(browser,origin,password,inputs,follow=false,view="termin
   }
  }finally{await ctx.close();}
 }
+// Discovery hints only. Confirm absence in the authenticated ledger before submission.
+async function evmCandidates(request,readSaved){
+ const inputs=[];
+ for(const [chain,quote] of [['ethereum','WETH'],['base','AERO'],['bsc','WBNB']]){
+  try{
+   const r=await request('https://api.dexscreener.com/latest/dex/search?q='+quote,
+     {signal:AbortSignal.timeout(8000),redirect:'error'});
+   if(r.status===429)break;
+   if(!r.ok)continue;
+   const pairs=(await r.json()).pairs;
+   if(!Array.isArray(pairs)||pairs.length>50)continue;
+   const candidates=new Set(pairs.filter(p=>p?.chainId===chain&&M.valid(chain,p?.baseToken?.address)&&
+    M.valid(chain,p.pairAddress)&&Number.isFinite(p.liquidity?.usd)&&p.liquidity.usd>=10000&&
+    p.txns?.h24?.buys>0&&p.txns?.h24?.sells>0).map(p=>p.baseToken.address.toLowerCase()));
+   for(const address of [...candidates].slice(0,3)){
+    const row=await readSaved(chain,address);
+    if(row?.chain===chain&&row.address===address&&row.status==='UNAVAILABLE'){
+     inputs.push([chain,address]);break;
+    }
+   }
+  }catch{console.warn('DYNAMIC_TEST discovery held',chain);}
+ }
+ return inputs;
+}
 async function run(server,e){
  const remaining=Number(e.DYNAMIC_TEST_UNTIL)-Date.now()/1000;
  if(e.RENDER_SERVICE_NAME!=='ai-meme-radar-research-gateway-test'||e.RADAR_DYNAMIC_RESEARCH!=='1'||
    !/^[0-9a-f]{40}$/.test(e.RENDER_GIT_COMMIT)||e.DYNAMIC_TEST_REVISION!==e.RENDER_GIT_COMMIT||
    !(remaining>0&&remaining<1800))return;
- const inputs=(e.DYNAMIC_TEST_INPUTS||'').split(',').map(p=>p.split(':'));
- const staging=e.DYNAMIC_TEST_STAGING==='1';
+ const discover=e.DYNAMIC_TEST_STAGING==='evm-platform';
+ const inputs=discover?await evmCandidates(fetch,async(chain,address)=>{
+  const reply=await fetch('http://127.0.0.1:'+server.address().port+'/api/radar/intelligence',{
+   method:'POST',redirect:'error',signal:AbortSignal.timeout(49000),
+   headers:{'X-Radar-Research':'1','Content-Type':'application/json',
+    Authorization:'Basic '+Buffer.from('reviewer:'+e.RADAR_WEBSITE_TEST_PASSWORD).toString('base64')},
+   body:JSON.stringify({chain,address,phase:'latest'})});
+  if(reply.ok)return reply.json();
+ }):(e.DYNAMIC_TEST_INPUTS||'').split(',').map(p=>p.split(':'));
+ if(discover)console.info('DYNAMIC_TEST no saved observation',inputs.map(([c])=>c).join(',')||'none');
+ if(!inputs.length)return;
+ const staging=discover?'platform':e.DYNAMIC_TEST_STAGING==='1';
  if(inputs.length>(staging?4:3)||inputs.some(p=>p.length!==2||!['solana','ethereum','base','bsc'].includes(p[0])||!M.valid(...p)))return;
  let browser;
  try{
@@ -174,7 +208,7 @@ async function run(server,e){
   }));
  }finally{await browser?.close();}
 }
-module.exports={run,exercise};
+module.exports={run,exercise,evmCandidates};
 
 module.exports.schedule=async function(server,e){
  const remaining=Number(e.SCHEDULE_TEST_UNTIL)-Date.now()/1000;
