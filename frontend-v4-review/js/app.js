@@ -252,3 +252,72 @@ document.getElementById('radarRows')?.addEventListener('click', event => {
   const button = event.target.closest('button[data-v4-asset]');
   if (button && document.getElementById('demoMode')?.checked) inspectAsset(button.dataset.v4Asset);
 });
+
+// Authenticated TEST only. A feed outage never cancels a server-side observation.
+(()=>{
+ if(document.documentElement.dataset.review!=='authenticated')return;
+ const notice=document.querySelector('.preview-notice');
+ if(!notice)return;
+ const path=location.pathname,home=/\/frontend-v4-review\/(index\.html)?$/.test(path);
+ const monitor=path.endsWith('/monitor.html'),terminal=path.endsWith('/terminal.html');
+ const k='radar.review.target.v1';
+ const remember=record=>{
+  try{
+   if(!record)sessionStorage.removeItem(k);
+   else sessionStorage.setItem(k,JSON.stringify({...record,at:Date.now()}));
+  }catch{}
+ };
+ const target=()=>{
+  try{
+   const t=JSON.parse(sessionStorage.getItem(k)),age=Date.now()-t.at;
+   if(Number.isSafeInteger(t.at)&&age>=0&&age<900000&&['base','ethereum','solana','bsc'].includes(t.chain)&&
+    window.RadarUnifiedSearch?.valid(t.chain,t.address)&&window.RadarUnifiedSearch.valid(t.chain,t.pool))return t;
+  }catch{}
+ };
+ window.RadarReviewScope={remember,target};
+ if(!home&&!monitor&&!terminal)return;
+ const label=document.createElement('span'),retry=document.createElement('button');
+ label.setAttribute('role','status');retry.type='button';retry.className='btn';retry.textContent='Retry feed';
+ notice.replaceChildren(label,' ',retry);
+ let checking=false,stamp='',state='',lastCheck=0;
+ function display(connected,message){
+  state=connected?'ready':'offline';
+  label.textContent=connected?message:'Standby — Live Feed Disconnected'+(stamp?' · Last discovery '+stamp:'');
+  retry.hidden=connected;
+  retry.disabled=checking||!navigator.onLine;
+ }
+ function snapshot(data){
+  if(!navigator.onLine||!['READY','EMPTY','STALE'].includes(data?.status))return display(false);
+  const seen=Date.parse(data.scan_completed_at_utc);
+  stamp=Number.isFinite(seen)&&seen<=Date.now()?new Date(seen).toISOString():'';
+  const fresh=data.status==='READY'&&stamp&&Date.parse(data.expires_at_utc)>Date.now();
+  display(true,fresh?'Discovery connected · Unverified leads · '+stamp:
+   data.status==='EMPTY'?'Discovery connected · No cached candidates':'Discovery connected · Historical metadata only'+(stamp?' · '+stamp:''));
+ }
+ async function check(){
+  if(checking||document.hidden||!navigator.onLine||Date.now()-lastCheck<1500)return;
+  checking=true;retry.disabled=true;lastCheck=Date.now();
+  try{
+   const response=await fetch('/api/radar/snapshot',{cache:'no-store',credentials:'same-origin',redirect:'error',signal:AbortSignal.timeout(12500)});
+   if(!response.ok)throw Error();
+   snapshot(await response.json());
+  }catch{display(false);}
+  finally{checking=false;retry.disabled=!navigator.onLine;}
+ }
+ window.RadarFeed={snapshot,disconnect:()=>display(false)};
+ retry.onclick=()=>terminal&&window.RadarRefreshDiscovery?window.RadarRefreshDiscovery():check();
+ window.addEventListener('offline',()=>display(false));
+ let recover;
+ function resume(){
+  clearTimeout(recover);
+  if(!navigator.onLine||document.hidden||state!=='offline')return;
+  recover=setTimeout(()=>{if(navigator.onLine&&!document.hidden&&state==='offline'&&!checking){retry.disabled=false; retry.click();}},Math.max(0,lastCheck+1510-Date.now()));
+ }
+ window.addEventListener('online',resume);
+ document.addEventListener('visibilitychange',resume);
+ if(!navigator.onLine)display(false);
+ else{
+  label.textContent='Authenticated TEST · Checking discovery…';retry.hidden=true;
+  if(!terminal)check();
+ }
+})();

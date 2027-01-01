@@ -21,7 +21,29 @@
 </div>
 </header><div class="preview-notice">DESIGN PREVIEW • Research capabilities in development. No live data, checkout or trading.</div>
 <main class="container v4"><h1>Research alert configuration</h1>
-<section class="v4-gateway" aria-label="Authenticated research"><p>The existing rule preview evaluates saved evidence without delivering notifications.</p><a href="/automation.html">Open authenticated research rule preview</a></section><article class="card"><form id="rules"><label>Minimum liquidity USD <input min="0" required="" type="number"/></label><label>Minimum verified holders <input min="1" required="" type="number"/></label><label>Telegram research alerts <input type="checkbox"/></label><button class="btn" type="submit">Review draft</button></form><p id="ruleStatus" role="status">No active alerts.</p><script defer="" src="../js/rules.js"></script></article></main><footer class="site-footer">
+<section class="v4-gateway" aria-label="Authenticated research"><p>The existing rule preview evaluates saved evidence without delivering notifications.</p><a href="/automation.html">Open authenticated research rule preview</a></section><form id="ruleForm">
+<section class="card studio-step">
+<h2>Choose the research target</h2>
+<div class="v4form">
+<label>Network<select id="ruleChain"><option value="solana">Solana</option><option value="bsc">BNB Smart Chain</option><option value="base">Base</option><option value="ethereum">Ethereum</option></select></label>
+<label>Token address<input id="ruleToken" required maxlength="44" autocomplete="off" spellcheck="false"></label>
+<label>Exact pool address<input id="rulePool" required maxlength="44" autocomplete="off" spellcheck="false"></label>
+</div>
+</section>
+<section class="card studio-step">
+<h2>Set evidence conditions</h2>
+<p>All conditions must match. Missing or stale evidence leaves the result incomplete.</p>
+<div id="ruleConditions" class="studio-conditions"></div>
+<button id="addCondition" class="btn" type="button">Add AND condition</button>
+</section>
+<section class="card studio-step">
+<h2>Evaluate and inspect the evidence</h2>
+<button id="evaluateRule" class="btn btn-primary" type="submit" disabled>Evaluate saved evidence</button>
+<p id="ruleStatus" role="status">Saved-evidence evaluation requires the authenticated TEST gateway.</p>
+<div id="ruleResult" class="studio-results"></div>
+<p>This preview evaluates the draft once. Alert scheduling and delivery are unavailable.</p>
+</section>
+</form><script defer src="/config.js"></script><script defer src="/automation.js"></script></main><footer class="site-footer">
 <div class="footer-grid">
 <div class="footer-col">
 <img alt="AI Meme Radar" src="/brand-wordmark.webp" class="v4-inline-7"/>
@@ -63,5 +85,5 @@
 </div>
 </footer>
 <script src="../js/app.js"></script>
-</body>
+<script defer src="/unified-search.js"></script><script defer src="../js/rules.js"></script></body>
 </html>

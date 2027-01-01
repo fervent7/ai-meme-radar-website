@@ -55,7 +55,15 @@
  }
  function later(fn,ms){clearTimeout(timer);timer=setTimeout(fn,ms);}
  pause.onclick=()=>{paused=true;clearTimeout(timer);clearTimeout(sampleTimer);progress.textContent=chainInfo.dataset.scheduled==='true'?'Display refresh paused. The bounded server job remains active.':'Automatic follow-up paused.';pause.hidden=true;};
+ function disconnect(){
+  clearTimeout(timer);clearTimeout(sampleTimer);epoch++;control?.abort();
+  pause.hidden=true;
+  progress.textContent='Standby — Live Feed Disconnected · Display paused. Server jobs are unchanged.';
+  root.RadarFeed?.disconnect();
+ }
+ root.addEventListener('offline',disconnect);
  async function start(manual=false,readOnly=false){
+  if(!navigator.onLine){box.hidden=false;disconnect();return;}
   let scheduled=false,observation,observedSample,bindSample;
   const address=field.value.trim(),sol=D.ownerAddress(address);
   if(!sol&&!M.valid('ethereum',address)){cancel();return;}
@@ -275,6 +283,7 @@
   async function coldFetch(url,options,display){
    const waits=[0,2500,7500];
    for(const [index,wait] of waits.entries()){
+    if(signal.aborted||!active()||!navigator.onLine)throw Error('Cancelled');
     if(wait){
      display.textContent='Research service starting · Retrying '+index+' of 2…';
      await new Promise(resolve=>setTimeout(resolve,wait));
@@ -317,7 +326,11 @@
     if(!active())return;
     if(!response.ok||d.chain!==chain||!M.same(chain,d.address,address))throw Error();
     observation=d;
-    if(['FINALIZED','CONTRACT','PARTIAL'].includes(d.status))context={address,chain};
+    if(['FINALIZED','CONTRACT','PARTIAL'].includes(d.status)){
+     context={address,chain};
+     const scopedPool=d.pool||pool;
+     root.RadarReviewScope?.remember(M.valid(chain,scopedPool)?{address,chain,pool:scopedPool}:null);
+    }
     scheduled=d.scheduled===true;
     chainInfo.dataset.state=d.status;
     chainInfo.dataset.scheduled=String(scheduled);
@@ -326,7 +339,11 @@
      chainInfo.textContent=prefix+'Solana · '+d.count+' positive owners · Finalized slot '+d.slot+' · '+time(d.observed)+' · Supply '+d.supply+' raw'+
       (d.pool?' · Verified CPMM '+d.pool:' · Pool attribution unverified');
      await root.RadarMintLookup?.(address,'solana',true);
-     if(active())showMovements(d);
+     if(active()){
+      showMovements(d);
+      const history=root.RadarMintHistory?.(address);
+      root.RadarWatchReview?.(d,history?.holders);
+     }
      if(active()&&!paused&&d.pool){
       if(d.cached||readOnly)void sample({...d,scheduled:true});
       activity.textContent=readOnly?'Reading saved transaction evidence…':scheduled?'Server transaction check scheduled · Results pending.':'A bounded transaction sample will follow while this view remains open.';
@@ -500,6 +517,15 @@
     passport.append(compact);
    }
   }
+  if(!active())return;
+  if(context&&found?.chain===context.chain&&M.same(context.chain,found.token,context.address)){
+   const pool=observation?.pool||found.pool;
+   if(M.valid(context.chain,pool))root.RadarReviewScope?.remember({...context,pool});
+  }
+  if(!observation||!['FINALIZED','CONTRACT','PARTIAL'].includes(observation.status)){
+   pause.hidden=true;progress.textContent='Automatic follow-up paused · Retry research manually.';
+   return;
+  }
   if(paused||round>=2||readOnly&&!scheduled)return;
   pause.textContent=scheduled?'Pause display refresh':'Pause observations';
   progress.textContent='Partial evidence · PVI not issued · Next observation in five minutes while visible ('+(2-round)+' remaining)';
@@ -525,7 +551,7 @@
    sessionStorage.setItem(handoff,JSON.stringify({...context,path:dest.pathname,at:Date.now()}));
   }catch{ /* Storage disabled. Manual submissions remain available. */ }
  });
- function reset(){context=null;cancel();paused=false;round=0;choose.value='';delete chainInfo.dataset.state;}
+ function reset(){root.RadarReviewScope?.remember(null);root.RadarWatchReview?.(null);context=null;cancel();paused=false;round=0;choose.value='';delete chainInfo.dataset.state;}
  field.addEventListener('input',()=>{reset();later(()=>start(),700);});
  choose.onchange=()=>{if(choose.value)start(true);};
  form.addEventListener('submit',event=>{
@@ -583,7 +609,7 @@
   };
   let retryTimer;
   async function load(retried=false){
-   if(pending||Date.now()<cooldown)return;
+   if(!navigator.onLine||pending||Date.now()<cooldown)return;
    clearTimeout(retryTimer);
    pending=true;rows=[];until=0;state='Checking discovery…';root.renderRadarTable();
    try{
@@ -595,19 +621,21 @@
      cooldown=Date.now()+1000*(Number.isSafeInteger(seconds)&&seconds>0&&seconds<=86400?seconds:60);
      setTimeout(()=>root.renderRadarTable(),cooldown-Date.now()+100);
     }
+    if(!navigator.onLine)throw Error('Offline');
     const at=Date.parse(d.scan_completed_at_utc),expires=Date.parse(d.expires_at_utc);
     const stamp=Number.isFinite(at)?' · '+new Date(at).toISOString():'';
-    if(d.status==='EMPTY'&&response.ok){state='No cached candidates';return;}
-    if(d.status==='STALE'){state='Expired discovery'+stamp;return;}
+    if(d.status==='EMPTY'&&response.ok){root.RadarFeed?.snapshot(d);state='No cached candidates';return;}
+    if(d.status==='STALE'){root.RadarFeed?.snapshot(d);state='Expired discovery'+stamp;return;}
     if(!response.ok||d.status!=='READY'||d.security_clearance!==false||d.transaction_authorized!==false||
        !['AUTHENTICATED_RADAR_CACHE_NOT_INDEPENDENT_CHAIN_VERIFICATION','DEXSCREENER_PROFILE_METADATA_ONLY'].includes(d.source)||
        !Array.isArray(d.tokens)||d.tokens.length>100||!(at<=Date.now()&&expires>Date.now()&&expires-at<=300000))
      throw Error('DISCOVERY_HELD');
-    rows=d.tokens;until=expires;state=(d.source==='DEXSCREENER_PROFILE_METADATA_ONLY'?'DexScreener profiles · Unverified leads · Retrieved':'Cached candidates · Metadata only')+stamp;
+    root.RadarFeed?.snapshot(d);rows=d.tokens;until=expires;state=(d.source==='DEXSCREENER_PROFILE_METADATA_ONLY'?'DexScreener profiles · Unverified leads · Retrieved':'Cached candidates · Metadata only')+stamp;
     setTimeout(()=>root.renderRadarTable(),until-Date.now()+50);
    }catch(error){
     state='Standby — Live Feed Disconnected';
-    if(!retried&&error.name==='TimeoutError'){
+    root.RadarFeed?.disconnect();
+    if(navigator.onLine&&!retried&&error.name==='TimeoutError'){
      state+=' · One retry scheduled';
      retryTimer=setTimeout(()=>{
       if(!doc.hidden)load(true);
@@ -617,7 +645,9 @@
    }
    finally{pending=false;root.renderRadarTable();}
   }
-  load();
+  root.RadarRefreshDiscovery=()=>load();
+  root.addEventListener('offline',()=>{clearTimeout(retryTimer);rows=[];until=0;state='Standby — Live Feed Disconnected';root.renderRadarTable();});
+  if(navigator.onLine)load();else root.dispatchEvent(new Event('offline'));
  }
  try{
   const fromScanner='radar.staging.next.v1';

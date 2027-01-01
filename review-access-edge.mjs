@@ -10,13 +10,13 @@ export async function forward(req,send=fetch){
  const post=req.method==='POST';
  if(post){
   if(req.headers.get('Origin')!==site||req.headers.get('Sec-Fetch-Site')!=='same-origin'||
-     !['/api/radar/intelligence','/api/radar/token-scan'].includes(url.pathname)||
+     !['/api/radar/intelligence','/api/radar/token-scan','/api/radar/rules/evaluate'].includes(url.pathname)||
      req.headers.get('content-type')!=='application/json')return deny();
   headers.set('Origin',gateway);
   headers.set('Sec-Fetch-Site','same-origin');
   headers.set('Content-Type','application/json');
  }
- for(const key of ['X-Radar-Scan','X-Radar-Research','X-Radar-Public-Market']){
+ for(const key of ['X-Radar-Scan','X-Radar-Research-Preview','X-Radar-Research','X-Radar-Public-Market']){
   if(req.headers.get(key)==='1')headers.set(key,'1');
  }
  try{

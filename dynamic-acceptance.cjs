@@ -218,6 +218,17 @@ module.exports.schedule=async function(server,e){
  if(e.SCHEDULE_TEST_SUPPLEMENT==='discovery-only')return verifyDiscovery(server,e);
  const resume=e.SCHEDULE_TEST_RESUME;
  if(resume&&!M.valid('solana',resume))return;
+ if(e.SCHEDULE_TEST_SUPPLEMENT==='pages'){
+  const chromium=(await import('@sparticuz/chromium')).default;
+  chromium.setGraphicsMode=false;
+  const browser=await require('playwright-core').chromium.launch({executablePath:await chromium.executablePath(),
+   args:chromium.args.filter(a=>a!=='--single-process'),env:{HOME:'/tmp',PATH:e.PATH,LD_LIBRARY_PATH:e.LD_LIBRARY_PATH||''}});
+  try{await require('./review-pages.cjs').audit(server,e.RADAR_WEBSITE_TEST_PASSWORD,browser);}
+  catch(error){console.warn('V4_REVIEW held',error.name,String(error.message).split('\n')[0].replace(/[^a-zA-Z0-9 ._/-]/g,'').slice(0,90));}
+  finally{await browser.close();}
+  if(resume&&Date.now()/1000<Number(e.SCHEDULE_TEST_UNTIL))return verifyStored(server,e,resume);
+  return;
+ }
  if(e.SCHEDULE_TEST_SUPPLEMENT==='stored'){
   if(!resume)return;
   const wait=Number(e.SCHEDULE_TEST_OBSERVE_AFTER)-Date.now()/1000;
@@ -348,12 +359,16 @@ async function verifyStored(server,e,mint){
   for(const [view,width] of [['passport',390],['wallet',1440]]){
    const ctx=await browser.newContext({viewport:{width,height:900},isMobile:width===390,hasTouch:width===390,
      serviceWorkers:'block',httpCredentials:{origin,username:'reviewer',password:e.RADAR_WEBSITE_TEST_PASSWORD}});
-   let stage='open';
+   let stage='open',rulePool=null;
    try{
     await ctx.route('**/*',route=>{
      const r=route.request(),u=new URL(r.url());
      let body;
      try{if(r.method()==='POST')body=r.postDataJSON();}catch{return route.abort();}
+     if(rulePool&&u.origin===origin&&u.pathname==='/api/radar/rules/evaluate'&&r.method()==='POST'&&
+        body?.target?.chain==='solana'&&body.target.token_address===mint&&body.target.pool_address===rulePool){
+      rulePool=null;return route.continue();
+     }
      return u.origin===origin&&storedRequest(r.method(),u.pathname,body,mint)?route.continue():route.abort();
     });
     const page=await ctx.newPage();
@@ -378,7 +393,24 @@ async function verifyStored(server,e,mint){
      await box.locator('[data-metric=unique_buyers_5m]').click({timeout:20000});
      if(!(await box.locator('.passport-reading').textContent()).includes(a.window?a.window.buyers.current+' distinct buyers':'Partial transaction sample'))throw Error();
     }
+    if(a.window&&view==='passport'){
+     const {start,end,buyers:b,sellers:s,participants}=a.window;
+     console.info('V4_WINDOW',start,end,b.previous,b.current,b.growth_pct,b.returning,b.new_to_window,s.previous,s.current,participants?.[1]?.distinct);
+    }
     console.info('SCHEDULE_TEST stored',view,width,a.slot,h.count,a.matched,a.events.length,a.indexed?.gap||'-',Boolean(a.window));
+    if(view==='wallet'&&e.SCHEDULE_TEST_SUPPLEMENT==='pages'&&M.valid('solana',h.pool)){
+     stage='rule';
+     rulePool=h.pool;
+     await page.goto(origin+'/frontend-v4-review/pages/alerts.html');
+     if(await page.inputValue('#ruleToken')!==mint||await page.inputValue('#rulePool')!==h.pool)throw Error();
+     const [response]=await Promise.all([
+      page.waitForResponse(r=>r.url()===origin+'/api/radar/rules/evaluate',{timeout:15000}),
+      page.locator('#evaluateRule').click({timeout:4000})]);
+     const rule=await response.json();
+     if(!response.ok||rule.status!=='EVALUATED'||rule.identity?.pool_address!==h.pool||rule.identity.token_address!==mint)throw Error();
+     await page.locator('#ruleResult article').first().waitFor({timeout:4000});
+     console.info('V4_REVIEW saved rule',response.status(),rule.decision,rule.conditions.length);
+    }
    }catch{console.warn('SCHEDULE_TEST stored held',view,stage);}
    finally{await ctx.close();}
   }

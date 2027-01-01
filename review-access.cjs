@@ -3,7 +3,7 @@
 const {createPublicKey,verify}=require('node:crypto');
 const methods={
  GET:new Set(['snapshot','holder-history','onchain-history','history','history-pools','history-targets']),
- POST:new Set(['intelligence','token-scan'])
+ POST:new Set(['intelligence','token-scan','rules/evaluate'])
 };
 function eligible(method,path){
  if(path.startsWith('/api/radar/'))return methods[method]?.has(path.slice(11))===true;

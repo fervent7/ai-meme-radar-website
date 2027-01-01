@@ -216,7 +216,9 @@ function testServer({ password, radarKey, request, revision, access=null, billin
       if (!file) return json(404, { status: 'NOT_FOUND' });
       let body = await readFile(join(__dirname, file));
       if(dynamic&&file.startsWith('frontend-v4-review/')&&file.endsWith('.html'))
-        body=body.toString().replaceAll('href="../index.html"','href="/platform/"');
+        body=body.toString().replace('<html lang="en">','<html lang="en" data-review="authenticated">')
+         .replace('DESIGN PREVIEW • Research capabilities in development. No live data, checkout or trading.',
+          'Authenticated TEST · Evidence availability varies by network. No trading or live billing.');
       if(dynamic&&/^frontend-v4-review\/pages\/(terminal|wallet|holders|liquidity|risk|passport|pvi|monitor)\.html$/.test(file))
         body=body.toString().replace('</body>','<script defer src="/dynamic-research.js"></script></body>');
       if (file === 'config.js') {
