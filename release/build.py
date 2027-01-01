@@ -79,3 +79,13 @@ for name,(title,desc) in pages.items():
 (root/'sitemap.xml').write_text('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+''.join('<url><loc>'+u+'</loc></url>' for u in urls)+'</urlset>')
 h=root/'_headers'
 h.write_text(h.read_text().replace('  X-Robots-Tag: noindex, nofollow\n','')+'  X-Frame-Options: DENY\n  Permissions-Policy: camera=(), microphone=(), geolocation=()\n')
+
+# Public package only. Scanner staging retains its original Access configuration.
+shutil.copyfile('release/analytics-loader.js',root/'analytics-loader.js')
+for file in [root/'index.html',*sorted((root/'pages').glob('*.html'))]:
+    page=file.read_text()
+    page,count=re.subn(r"""<script defer src="(https://static\.cloudflareinsights\.com/beacon\.min\.js)" data-cf-beacon='\{"token":"([a-f0-9]{32})"\}'></script>""",
+        r'<script defer src="/analytics-loader.js" data-source="\1" data-site="\2"></script>',page)
+    if count!=1:
+        raise RuntimeError('Expected exactly one legacy beacon on '+file.name)
+    file.write_text(page)
