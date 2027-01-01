@@ -1,0 +1,38 @@
+name: Verify public beacon identities without exposing tokens
+on:
+  push:
+    branches: [feat/indexnow-verified]
+    paths: [.github/workflows/beacon-identity.yml]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 307cb998e7ca4255ab9c1c4bed205df6b2c11736
+          persist-credentials: false
+      - run: |
+          PYTHONPATH=release:deploy-stage python - <<'PY'
+          import json,re,html
+          from check import origin,read
+          from deploy import call,Stop
+          code,body,h=read(origin+'/')
+          assert code==200
+          ids=[]
+          for tag in re.findall(r'<script\b[^>]*static\.cloudflareinsights\.com/beacon\.min\.js[^>]*>',body.decode(),re.I):
+              m=re.search(r'''data-cf-beacon=(["'])(.*?)\1''',tag)
+              if m:ids.append(json.loads(html.unescape(m[2]))['token'])
+          print('::notice::Readable beacon identifiers',len(ids),'distinct',len(set(ids)),'CSP present',bool(h.get('Content-Security-Policy')))
+          zone=call('/zones?name=aimemeradar.com')[0]
+          try:
+              sites=call('/accounts/'+zone['account']['id']+'/rum/site_info/list')
+              for i,token in enumerate(ids):
+                  matches=[s for s in sites if s.get('site_token')==token]
+                  print('::notice::Beacon',i+1,'matching entries',len(matches),'auto installed',any(s.get('auto_install') for s in matches))
+          except Stop: print('::notice::RUM settings read unavailable')
+          PY
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
