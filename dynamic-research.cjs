@@ -303,8 +303,14 @@ function project(d,q){
 function createDynamic(key,request=fetch){
  return async(req,res,url,json)=>{
   if(req.method!=='POST'||url.search||req.headers['x-radar-research']!=='1'||req.headers['content-type']!=='application/json'||
-     (req.headers['sec-fetch-site']&&req.headers['sec-fetch-site']!=='same-origin')||
-     (req.headers.origin&&new URL(req.headers.origin).host!==req.headers.host))return json(403,{status:'REJECTED'});
+     (req.headers['sec-fetch-site']&&req.headers['sec-fetch-site']!=='same-origin'))return json(403,{status:'REJECTED'});
+  if(req.headers.origin!==undefined){
+   try{
+    const origin=new URL(req.headers.origin);
+    if(origin.origin!==req.headers.origin||!['https:','http:'].includes(origin.protocol)||origin.host!==req.headers.host)
+     return json(403,{status:'REJECTED'});
+   }catch{return json(403,{status:'REJECTED'});}
+  }
   let q;
   try{
    const chunks=[];let size=0;
